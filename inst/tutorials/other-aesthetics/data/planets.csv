@@ -1,0 +1,9 @@
+name,type,position,radius_km,orbit_million_km
+Mercury,Inner,1,2440,57.9
+Venus,Inner,2,6052,108.2
+Earth,Inner,3,6378,149.6
+Mars,Inner,4,3390,227.9
+Jupiter,Outer,5,71400,778.3
+Saturn,Outer,6,60330,1427.0
+Uranus,Outer,7,25559,2871.0
+Neptune,Outer,8,24764,4497.1

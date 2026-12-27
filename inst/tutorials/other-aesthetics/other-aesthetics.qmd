@@ -1,0 +1,1074 @@
+---
+title: "Other Aesthetics"
+subtitle: "Area versus radius size scaling, binned size guides, hollow and bordered point shapes, linewidth versus point size, line types, manual legends, and identity scales."
+format: live-html
+engine: knitr
+toc: true
+toc-depth: 2
+learnr2:
+  ordering: 12
+---
+
+{{< include _extensions/r-wasm/live/_knitr.qmd >}}
+
+```{r}
+#| label: setup
+#| include: false
+knitr::opts_chunk$set(out.width = "90%")
+library(tidyverse)
+library(scales)
+planets <- read_csv("data/planets.csv", show_col_types = FALSE)
+```
+
+## Student Information
+
+```{r}
+#| label: student-information-1
+#| echo: false
+learnr2::student_info()
+```
+
+## Introduction
+
+This tutorial covers [Chapter 12: Other aesthetics](https://ggplot2-book.org/scales-other.html) from [*ggplot2: Elegant Graphics for Data Analysis*](https://ggplot2-book.org/) by Hadley Wickham, Danielle Navarro, and Thomas Lin Pedersen. You will learn how **[ggplot2](https://ggplot2.tidyverse.org/)** scales point area versus physical radius, binned size guides, hollow and bordered point shapes, line widths versus point sizes, dashed line types, named manual legends, and literal identity scales across Solar System planets, EPA vehicles, New York summer temperatures, macroeconomic indicators, Lake Huron water levels, and R's perceptual color space. Open this tutorial in Chrome or Edge so its voice questions work.
+
+### Exercise 1
+
+You should be doing this tutorial in a repo named `other-aesthetics`. If you are not, create one and then connect to it.
+
+Create a new file, `analysis.qmd`, with the title `"Other Aesthetics"` and your name as the author. In a bash Terminal, render it:
+
+```bash
+quarto render analysis.qmd
+```
+
+Open `analysis.html` with Live Server (right-click it in the Explorer → **Open with Live Server**) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to "Render" when we want you to take these steps.
+
+Create a `.gitignore` with `analysis_files` followed by a blank line. Commit and push. Use AI however you like.
+
+If `show_file()` fails, it is probably because you have not yet loaded `library(learnr2)` in the R Terminal.
+
+In the R Terminal, run `show_file(".gitignore")`. CP/CR.
+
+```{r}
+#| label: introduction-1
+#| echo: false
+learnr2::question(
+  "You should be doing this tutorial in a repo named other-aesthetics. If you are not, create one and then connect to it. Create a new file, analysis.qmd, with the title \"Other Aesthetics\" and your name as the author. In a bash Terminal, render it: quarto render analysis.qmd Open analysis.html with Live Server (right-click it in the Explorer -> Open with Live Server) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to \"Render\" when we want you to take these steps. Create a .gitignore with analysis_files followed by a blank line. Commit and push. Use AI however you like. If show_file() fails, it is probably because you have not yet loaded library(learnr2) in the R Terminal. In the R Terminal, run show_file(\".gitignore\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+analysis_files
+```
+
+###
+
+Beyond x-y coordinates and color, **ggplot2** maps variables onto marker size, point glyph shape, stroke width, and line dash pattern, and also supports manual lookup tables and pre-scaled identity values.
+
+### Exercise 2
+
+Add a chunk to `analysis.qmd` that loads **[tidyverse](https://www.tidyverse.org/)** and **[scales](https://scales.r-lib.org/)**, with `#| message: false` so startup messages stay out of the rendered page. Add `execute: echo: false` to the YAML header. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: introduction-2
+#| echo: false
+learnr2::question(
+  "Add a chunk to analysis.qmd that loads tidyverse and scales, with #| message: false so startup messages stay out of the rendered page. Add execute: echo: false to the YAML header. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+#| message: false
+library(tidyverse)
+library(scales)
+```
+
+###
+
+Loading **tidyverse** attaches **ggplot2**, **[readr](https://readr.tidyverse.org/)**, **[dplyr](https://dplyr.tidyverse.org/)**, and **[forcats](https://forcats.tidyverse.org/)**, while **scales** formats axis and legend breaks with comma separators and unit labels.
+
+### Exercise 3
+
+Create a `data` directory at the top level of the `other-aesthetics` repo. In the bash Terminal, run `ls`. CP/CR.
+
+```{r}
+#| label: introduction-3
+#| echo: false
+learnr2::question(
+  "Create a data directory at the top level of the other-aesthetics repo. In the bash Terminal, run ls. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+other-aesthetics $ ls
+analysis.html  analysis.qmd  data
+```
+
+###
+
+Keeping downloaded CSV files inside a dedicated `data/` folder separates raw external measurements from your Quarto source document and rendered HTML output.
+
+## Size, binned guides, and point shapes
+
+When should a scatter marker grow linearly in circle *area*, and when must its *radius* grow linearly instead? This section tests area versus radius scaling on NASA's eight Solar System planets (`data/planets.csv`) before exploring binned size guides and hollow versus filled-border point shapes on `mpg`.
+
+### Exercise 1
+
+Download `planets.csv` from the URL below into `data/planets.csv`:
+
+```default
+https://github.com/learnr2-tutorials/wickham.ggplot2/raw/refs/heads/main/inst/tutorials/other-aesthetics/data/planets.csv
+```
+
+In the bash Terminal, run `ls data`. CP/CR.
+
+```{r}
+#| label: size-binned-guides-and-point-shapes-1
+#| echo: false
+learnr2::question(
+  "Download planets.csv from https://github.com/learnr2-tutorials/wickham.ggplot2/raw/refs/heads/main/inst/tutorials/other-aesthetics/data/planets.csv into data/planets.csv and then, in the bash Terminal, run ls data. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+other-aesthetics $ ls data
+planets.csv
+```
+
+###
+
+`planets.csv` compiles equatorial radii (`radius_km`) and mean solar orbital distances (`orbit_million_km`) from NASA's Planetary Fact Sheet for all `8` Solar System planets across the rocky `Inner` and giant `Outer` regions.
+
+### Exercise 2
+
+Start a new chunk in `analysis.qmd` that reads `data/planets.csv` quietly (suppressing column-type messages) and prints the table. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: size-binned-guides-and-point-shapes-2
+#| echo: false
+learnr2::question(
+  "Start a new chunk in analysis.qmd that reads data/planets.csv quietly (suppressing column-type messages) and prints the table. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: size-binned-guides-and-point-shapes-2-answer
+#| echo: true
+read_csv("data/planets.csv", show_col_types = FALSE)
+```
+
+###
+
+Planetary radii span `29.3`-fold from `Mercury` (`2,440` km) up to `Jupiter` (`71,400` km), while mean distance from the Sun stretches `77.7`-fold from `57.9` million km at `Mercury` to `4,497.1` million km at `Neptune`.
+
+### Exercise 3
+
+Compare each planet's radius and cross-sectional disc area relative to `Earth` (`6,378` km). Replace the code in that chunk to read `data/planets.csv` quietly, compute `earth_radii` (`radius_km / 6378` rounded to two decimals) and `earth_area` (`(radius_km / 6378)^2` rounded to two decimals), and display `name`, `type`, `radius_km`, `earth_radii`, and `earth_area`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: size-binned-guides-and-point-shapes-3
+#| echo: false
+learnr2::question(
+  "Compare each planet's radius and cross-sectional disc area relative to Earth (6,378 km). Replace the code in that chunk to read data/planets.csv quietly, compute earth_radii (radius_km / 6378 rounded to two decimals) and earth_area ((radius_km / 6378)^2 rounded to two decimals), and display name, type, radius_km, earth_radii, and earth_area. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: size-binned-guides-and-point-shapes-3-answer
+#| echo: true
+read_csv("data/planets.csv", show_col_types = FALSE) |>
+  mutate(
+    earth_radii = round(radius_km / 6378, 2),
+    earth_area = round((radius_km / 6378)^2, 2)
+  ) |>
+  select(name, type, radius_km, earth_radii, earth_area)
+```
+
+###
+
+`Jupiter` has `11.19` times `Earth`'s radius (`125.26` times `Earth`'s disc area), and the `11,070` km radius difference between `Jupiter` (`71,400` km) and `Saturn` (`60,330` km) is `1.74` times `Earth`'s radius—nearly `Earth`'s entire diameter (`12,756` km)!
+
+### Exercise 4
+
+See what happens when planetary `radius_km` is mapped to **ggplot2**'s default continuous size scale. Replace the code in that chunk to read `data/planets.csv` quietly and plot `name` (kept in solar order from `Mercury` to `Neptune`) on the y-axis at a constant `x = 1` with x-axis breaks hidden, mapping `radius_km` to default point size. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: size-binned-guides-and-point-shapes-4
+#| echo: false
+learnr2::question(
+  "See what happens when planetary radius_km is mapped to ggplot2's default continuous size scale. Replace the code in that chunk to read data/planets.csv quietly and plot name (kept in solar order from Mercury to Neptune) on the y-axis at a constant x = 1 with x-axis breaks hidden, mapping radius_km to default point size. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: size-binned-guides-and-point-shapes-4-answer
+#| echo: true
+#| fig-alt: "Dot plot of the eight Solar System planets aligned vertically at x = 1 with default area-scaled point sizes mapped to radius_km. Jupiter (71,400 km) and Saturn (60,330 km) appear nearly identical in size, while Mercury (2,440 km) is drawn much larger than 1/29th of Jupiter's diameter."
+read_csv("data/planets.csv", show_col_types = FALSE) |>
+  mutate(name = fct_rev(fct_inorder(name))) |>
+  ggplot(aes(x = 1, y = name, size = radius_km)) +
+  geom_point() +
+  scale_x_continuous(breaks = NULL) +
+  labs(x = NULL, y = NULL, size = "Radius (km)")
+```
+
+###
+
+Default continuous size scales map data linearly to circle *area* across diameters `1` to `6` mm because human vision judges abstract quantities by surface area. On physical radii, however, taking the square root of `radius_km` plus a `1` mm minimum floor makes `Jupiter` and `Saturn` look nearly identical while inflating `Mercury`!
+
+### Exercise 5
+
+Fix that geometric distortion so drawn disc diameters match true planetary proportions. Replace the code in that chunk so point *radius* rather than area scales linearly from `0` mm at zero kilometers up to `14` mm at the maximum planet (`0` anchored as the lower limit), formatting legend breaks with commas. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: size-binned-guides-and-point-shapes-5
+#| echo: false
+learnr2::question(
+  "Fix that geometric distortion so drawn disc diameters match true planetary proportions. Replace the code in that chunk so point radius rather than area scales linearly from 0 mm at zero kilometers up to 14 mm at the maximum planet (0 anchored as the lower limit), formatting legend breaks with commas. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: size-binned-guides-and-point-shapes-5-answer
+#| echo: true
+#| fig-alt: "Dot plot of the eight Solar System planets aligned vertically from Mercury at the top to Neptune at the bottom using zero-anchored linear radius scaling up to 14 mm. Jupiter visibly dwarfs Saturn, Uranus and Neptune appear intermediate, and the four rocky Inner planets shrink to tiny dots."
+read_csv("data/planets.csv", show_col_types = FALSE) |>
+  mutate(name = fct_rev(fct_inorder(name))) |>
+  ggplot(aes(x = 1, y = name, size = radius_km)) +
+  geom_point() +
+  scale_x_continuous(breaks = NULL) +
+  scale_radius(limits = c(0, NA), range = c(0, 14), labels = label_comma()) +
+  labs(x = NULL, y = NULL, size = "Radius (km)")
+```
+
+###
+
+Anchoring linear radius scaling at zero (`limits = c(0, NA)`, `range = c(0, 14)`) preserves exact `1:1` diameter ratios across all eight worlds: `Jupiter` visibly outstrips `Saturn`, `Uranus` and `Neptune` sit near `4` Earth radii, and the four terrestrial `Inner` planets become pinpoint specks.
+
+### Exercise 6
+
+In your own words, explain why default area scaling works well for abstract counts or totals, and why planetary radii require radius scaling anchored at zero instead.
+
+```{r}
+#| label: size-binned-guides-and-point-shapes-6
+#| echo: false
+learnr2::question(
+  "In your own words, explain why default area scaling works well for abstract counts or totals, and why planetary radii require radius scaling anchored at zero instead.",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+Human vision perceives marker magnitude primarily through two-dimensional surface area rather than diameter, so scaling circle area linearly prevents large abstract counts from looking overwhelmingly huge. When the variable itself is a physical radius, however, scaling area takes the square root of the radius and distorts true geometric proportions unless radius scales linearly from zero.
+
+###
+
+For abstract count or dollar variables where a value of `0` should vanish completely, zero-anchored area scaling (`scale_size_area()`) maps `0` to zero area while keeping area proportional to data magnitude.
+
+### Exercise 7
+
+Explore binned size scales and their axis-aligned legend on `mpg`. Replace the code in that chunk to plot `manufacturer` (reordered by median `hwy` from lowest to highest) on the y-axis against `displ` on the x-axis with semi-transparent points (`alpha = 0.25`), binning continuous `hwy` into discrete point-size intervals and styling the binned size guide horizontally with tick marks shown at both outer limits. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: size-binned-guides-and-point-shapes-7
+#| echo: false
+learnr2::question(
+  "Explore binned size scales and their axis-aligned legend on mpg. Replace the code in that chunk to plot manufacturer (reordered by median hwy from lowest to highest) on the y-axis against displ on the x-axis with semi-transparent points (alpha = 0.25), binning continuous hwy into discrete point-size intervals and styling the binned size guide horizontally with tick marks shown at both outer limits. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: size-binned-guides-and-point-shapes-7-answer
+#| echo: true
+#| fig-alt: "Dot plot of 15 vehicle manufacturers ordered by median highway mpg against engine displacement in liters, with point size binned by highway mpg and a horizontal binned axis legend showing outer limit ticks at 12 and 44 mpg. Honda, Volkswagen, and Hyundai cluster at small displacements with large high-mpg circles, while Lincoln, Land Rover, and Dodge sit lower with larger engines and small circles."
+mpg |>
+  mutate(manufacturer = fct_reorder(manufacturer, hwy, .fun = median)) |>
+  ggplot(aes(x = displ, y = manufacturer, size = hwy)) +
+  geom_point(alpha = 0.25) +
+  scale_size_binned() +
+  guides(size = guide_bins(direction = "horizontal", show.limits = TRUE))
+```
+
+###
+
+Unlike standard discrete legends that arrange keys in an unaligned grid, a binned size guide (`guide_bins()`) places circles between numeric axis ticks—and `show.limits = TRUE` adds explicit `12` and `44` mpg endpoints so readers see the exact data range of every size bin.
+
+### Exercise 8
+
+Inspect the discrete cylinder counts in `mpg` before encoding them with point shapes. Replace the code in that chunk to summarize `cars` (vehicle count), `min_hwy`, `mean_hwy` (rounded to one decimal), and `max_hwy` for each value of `cyl`, sorted from `4` to `8` cylinders. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: size-binned-guides-and-point-shapes-8
+#| echo: false
+learnr2::question(
+  "Inspect the discrete cylinder counts in mpg before encoding them with point shapes. Replace the code in that chunk to summarize cars (vehicle count), min_hwy, mean_hwy (rounded to one decimal), and max_hwy for each value of cyl, sorted from 4 to 8 cylinders. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: size-binned-guides-and-point-shapes-8-answer
+#| echo: true
+mpg |>
+  summarize(
+    cars = n(),
+    min_hwy = min(hwy),
+    mean_hwy = round(mean(hwy), 1),
+    max_hwy = max(hwy),
+    .by = cyl
+  ) |>
+  arrange(cyl)
+```
+
+###
+
+`mpg` contains exactly four cylinder groups—`4` (`81` cars, `28.8` mpg mean), `5` (`4` `2008` Volkswagen models, `28.8` mpg), `6` (`79` cars, `22.8` mpg), and `8` (`70` cars, `17.6` mpg)—well inside **ggplot2**'s six-level limit for discrete point shapes.
+
+### Exercise 9
+
+Compare hollow point outlines against solid opaque shapes where observations overlap. Replace the code in that chunk with a scatterplot of `hwy` on the y-axis against `displ` on the x-axis that maps categorical `cyl` to point shape using the all-hollow discrete shape palette (`size = 2.4`). Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: size-binned-guides-and-point-shapes-9
+#| echo: false
+learnr2::question(
+  "Compare hollow point outlines against solid opaque shapes where observations overlap. Replace the code in that chunk with a scatterplot of hwy on the y-axis against displ on the x-axis that maps categorical cyl to point shape using the all-hollow discrete shape palette (size = 2.4). Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: size-binned-guides-and-point-shapes-9-answer
+#| echo: true
+#| fig-alt: "Scatterplot of highway mpg against engine displacement in liters using four hollow point shapes (open circle, open triangle, plus sign, and cross) for 4, 5, 6, and 8 cylinders. Overlapping vehicles at identical displacement and mpg coordinates remain visible through the unfilled outlines."
+ggplot(mpg, aes(x = displ, y = hwy, shape = factor(cyl))) +
+  geom_point(size = 2.4) +
+  scale_shape(solid = FALSE)
+```
+
+###
+
+Switching the discrete shape palette from its default mix of solid and hollow markers to six unfilled outlines (`solid = FALSE`) prevents stacked cars at popular `(displ, hwy)` grid points from merging into solid black blobs.
+
+### Exercise 10
+
+R provides `25` integer point glyphs (`1`–`25`), where glyphs `21` through `25` pair a border `color` with an independent interior `fill`. Replace the code in that chunk so categorical `cyl` maps to both point shape and interior fill on the `hwy` versus `displ` scatterplot, manually assigning circle (`21`) to `"4"`, diamond (`23`) to `"5"`, upward triangle (`24`) to `"6"`, and square (`22`) to `"8"` with dark grey borders (`color = "grey20"`, `size = 2.6`). Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: size-binned-guides-and-point-shapes-10
+#| echo: false
+learnr2::question(
+  "R provides 25 integer point glyphs (1-25), where glyphs 21 through 25 pair a border color with an independent interior fill. Replace the code in that chunk so categorical cyl maps to both point shape and interior fill on the hwy versus displ scatterplot, manually assigning circle (21) to \"4\", diamond (23) to \"5\", upward triangle (24) to \"6\", and square (22) to \"8\" with dark grey borders (color = \"grey20\", size = 2.6). Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: size-binned-guides-and-point-shapes-10-answer
+#| echo: true
+#| fig-alt: "Scatterplot of highway mpg against engine displacement in liters where 4, 5, 6, and 8 cylinder vehicles are redundantly encoded by filled-border shapes (circle 21, diamond 23, upward triangle 24, square 22) and distinct fill colors under a merged legend. Four-cylinder circles sit highest in mpg at 1.6-2.5 L, four 5-cylinder diamonds cluster at 2.5 L and 28-29 mpg, and 8-cylinder squares occupy 4.0-7.0 L."
+ggplot(mpg, aes(x = displ, y = hwy, shape = factor(cyl), fill = factor(cyl))) +
+  geom_point(size = 2.6, color = "grey20") +
+  scale_shape_manual(values = c("4" = 21, "5" = 23, "6" = 24, "8" = 22)) +
+  labs(shape = "Cylinders", fill = "Cylinders")
+```
+
+###
+
+Giving `shape` and `fill` the exact same variable and legend label merges both aesthetics into a single combined legend—and keeps the four `2.5`-liter, `5`-cylinder diamonds immediately distinguishable in both color and black-and-white print.
+
+### Exercise 11
+
+Return to `data/planets.csv` to build a rough Solar System plot combining orbital distance and proportional planet radius. Replace the code in that chunk to read `data/planets.csv` quietly and plot `name` (ordered from `Mercury` at the top to `Neptune` at the bottom) on the y-axis against `orbit_million_km` on a base-`10` logarithmic x-axis, coloring points by `type` and scaling point radius linearly from `0` to `14` mm (`0` anchored as the lower limit). Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: size-binned-guides-and-point-shapes-11
+#| echo: false
+learnr2::question(
+  "Return to data/planets.csv to build a rough Solar System plot combining orbital distance and proportional planet radius. Replace the code in that chunk to read data/planets.csv quietly and plot name (ordered from Mercury at the top to Neptune at the bottom) on the y-axis against orbit_million_km on a base-10 logarithmic x-axis, coloring points by type and scaling point radius linearly from 0 to 14 mm (0 anchored as the lower limit). Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: size-binned-guides-and-point-shapes-11-answer
+#| echo: true
+#| fig-alt: "Dot plot of the eight Solar System planets from Mercury to Neptune against mean orbital distance in millions of kilometers on a log10 horizontal axis, colored by Inner versus Outer planet type with point radii scaled linearly from zero. The planets step rightward in roughly even multiplicative increments on the log10 distance axis, jumping sharply in disc diameter from Mars to Jupiter."
+read_csv("data/planets.csv", show_col_types = FALSE) |>
+  mutate(name = fct_rev(fct_inorder(name))) |>
+  ggplot(aes(x = orbit_million_km, y = name, size = radius_km, color = type)) +
+  geom_point(alpha = 0.85) +
+  scale_x_log10() +
+  scale_radius(limits = c(0, NA), range = c(0, 14))
+```
+
+###
+
+Without a base-`10` logarithmic x-axis, all four `Inner` planets (`57.9` to `227.9` million km) would pile onto the left `5%` of the frame next to `Neptune` (`4,497.1` million km). On a logarithmic axis, consecutive planetary orbits step rightward in nearly uniform multiplicative intervals!
+
+### Exercise 12
+
+Polish the Solar System diagram into a publication-ready graphic. Keep `name` ordered from `Mercury` at the top to `Neptune` at the bottom, format both the base-`10` x-axis and radius legend breaks with comma separators, color `Inner` (`"#D55E00"`) and `Outer` (`"#0072B2"`) planets with high-contrast colors, apply `theme_minimal()`, and add a Title-Case title, a takeaway subtitle noting `Jupiter`'s `71,400` km radius (`11.2x` `Earth`'s `6,378` km) across `58` to `4,497` million km orbits, readable axis and legend labels with units, and a NASA source caption. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: size-binned-guides-and-point-shapes-12
+#| echo: false
+learnr2::question(
+  "Polish the Solar System diagram into a publication-ready graphic. Keep name ordered from Mercury at the top to Neptune at the bottom, format both the base-10 x-axis and radius legend breaks with comma separators, color Inner (\"#D55E00\") and Outer (\"#0072B2\") planets with high-contrast colors, apply theme_minimal(), and add a Title-Case title, a takeaway subtitle noting Jupiter's 71,400 km radius (11.2x Earth's 6,378 km) across 58 to 4,497 million km orbits, readable axis and legend labels with units, and a NASA source caption. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: size-binned-guides-and-point-shapes-12-answer
+#| echo: true
+#| fig-alt: "Dot plot of the eight Solar System planets from Mercury down to Neptune against log10 orbital distance (57.9 to 4,497.1 million km), colored orange for Inner rocky planets and blue for Outer giant planets with proportional disc radii scaled linearly from 0 to 14 mm. Jupiter's 71,400 km radius is 11.2 times Earth's 6,378 km radius, while all four Outer giants orbit between 778 and 4,497 million km from the Sun."
+read_csv("data/planets.csv", show_col_types = FALSE) |>
+  mutate(name = fct_rev(fct_inorder(name))) |>
+  ggplot(aes(x = orbit_million_km, y = name, size = radius_km, color = type)) +
+  geom_point(alpha = 0.9) +
+  scale_x_log10(labels = label_comma()) +
+  scale_radius(limits = c(0, NA), range = c(0, 14), labels = label_comma()) +
+  scale_color_manual(values = c("Inner" = "#D55E00", "Outer" = "#0072B2")) +
+  theme_minimal() +
+  labs(
+    title = "Solar System Planetary Radii Across Orbital Distances",
+    subtitle = "Jupiter's 71,400 km radius is 11.2x Earth's across 58 to 4,497 million km orbits",
+    x = "Mean Distance from the Sun (millions of km, log10 scale)",
+    y = NULL,
+    size = "Equatorial Radius (km)",
+    color = "Planet Region",
+    caption = "Source: NASA Planetary Fact Sheet (8 Solar System planets)"
+  )
+```
+
+###
+
+Pairing a logarithmic distance scale with zero-anchored linear radius scaling displays two wildly skewed physical spans—`77.7x` in orbital distance and `29.3x` in radius—truthfully in one compact frame.
+
+### Exercise 13
+
+Look at your finished Solar System graphic in `analysis.html`. Describe what this graphic shows.
+
+```{r}
+#| label: size-binned-guides-and-point-shapes-13
+#| echo: false
+learnr2::question(
+  "Look at your finished Solar System graphic in analysis.html. Describe what this graphic shows.",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+This dot plot displays the eight Solar System planets from `Mercury` down to `Neptune` against mean distance from the Sun in millions of kilometers on a logarithmic horizontal axis, colored orange for `Inner` rocky worlds and blue for `Outer` giants with circle diameters scaled linearly to equatorial radius. The four `Inner` planets sit below `228` million km with small radii up to `Earth`'s `6,378` km, while the four `Outer` giants span `778` to `4,497` million km led by `Jupiter` at `71,400` km (`11.2` times `Earth`'s radius).
+
+###
+
+Dropping the redundant y-axis title (`y = NULL`) when tick labels are self-explanatory planet names frees space without losing any context.
+
+### Exercise 14
+
+Commit `analysis.qmd` and `data/planets.csv` with the message below, and push.
+
+```default
+Compare planetary radius scaling, binned guides, and point shapes
+```
+
+In the bash Terminal, run `git log --oneline -3`. CP/CR.
+
+```{r}
+#| label: size-binned-guides-and-point-shapes-14
+#| echo: false
+learnr2::question(
+  "Commit analysis.qmd and data/planets.csv with the message below, and push. Compare planetary radius scaling, binned guides, and point shapes In the bash Terminal, run git log --oneline -3. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+other-aesthetics $ git log --oneline -3
+9b34e1c Compare planetary radius scaling, binned guides, and point shapes
+4c18a02 Initial setup with analysis.qmd and .gitignore
+```
+
+###
+
+With point size, binned guides, and discrete shapes committed, we turn next to stroke aesthetics (`linewidth` and `linetype`), named manual legends, and literal identity scales.
+
+## Linewidth, line types, manual legends, and identity scales
+
+Lines carry two non-positional visual channels—stroke thickness (`linewidth`) and dash-gap pattern (`linetype`)—while manual and identity scales customize multi-layer legends and pre-scaled R aesthetic values. This section analyzes daily New York summer temperatures in `airquality`, five macroeconomic indicators in `economics_long`, `98` years of `LakeHuron` water levels, and R's `657` named colors in `luv_colours`.
+
+### Exercise 1
+
+Start a new chunk at the bottom of `analysis.qmd` that summarizes `airquality` across `Month` (`5` through `9`), computing `days` (observation count), `min_temp`, `median_temp`, and `max_temp` of `Temp`, ordered from May (`5`) to September (`9`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: linewidth-line-types-manual-legends-and-identity-scales-1
+#| echo: false
+learnr2::question(
+  "Start a new chunk at the bottom of analysis.qmd that summarizes airquality across Month (5 through 9), computing days (observation count), min_temp, median_temp, and max_temp of Temp, ordered from May (5) to September (9). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: linewidth-line-types-manual-legends-and-identity-scales-1-answer
+#| echo: true
+airquality |>
+  summarize(
+    days = n(),
+    min_temp = min(Temp),
+    median_temp = median(Temp),
+    max_temp = max(Temp),
+    .by = Month
+  ) |>
+  arrange(Month)
+```
+
+###
+
+Across `153` consecutive daily New York City observations from May through September `1973`, median daily highs rise from `66` degrees F in May (`56`–`81` range) to `84` degrees F in July (`73`–`92`) and `82` degrees F in August (`72`–`97`) before cooling to `76` degrees F in September (`63`–`93`).
+
+### Exercise 2
+
+Composite interval layers like point-ranges draw both a center dot and a vertical bar, which is why modern **ggplot2** (`>= 3.4.0`) separates point `size` from stroke `linewidth`. Replace the code in that second chunk to summarize `min_temp`, `median_temp`, and `max_temp` by `Month` on `airquality` and draw vertical point-range intervals (`y = median_temp`, `ymin = min_temp`, `ymax = max_temp`) against categorical `Month`, setting center-dot size to `1.1` and vertical bar thickness to `1.8`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: linewidth-line-types-manual-legends-and-identity-scales-2
+#| echo: false
+learnr2::question(
+  "Composite interval layers like point-ranges draw both a center dot and a vertical bar, which is why modern ggplot2 (>= 3.4.0) separates point size from stroke linewidth. Replace the code in that second chunk to summarize min_temp, median_temp, and max_temp by Month on airquality and draw vertical point-range intervals (y = median_temp, ymin = min_temp, ymax = max_temp) against categorical Month, setting center-dot size to 1.1 and vertical bar thickness to 1.8. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: linewidth-line-types-manual-legends-and-identity-scales-2-answer
+#| echo: true
+#| fig-alt: "Point-range plot of monthly New York City daily high temperatures from May (5) to September (9) 1973 showing median dots and min-to-max vertical bars with independent dot size and line thickness. Median highs peak in July (84 F) and August (82 F), while September spans a wide 30-degree range from 63 to 93 F."
+airquality |>
+  summarize(
+    min_temp = min(Temp),
+    median_temp = median(Temp),
+    max_temp = max(Temp),
+    .by = Month
+  ) |>
+  ggplot(aes(x = factor(Month), y = median_temp, ymin = min_temp, ymax = max_temp)) +
+  geom_pointrange(size = 1.1, linewidth = 1.8) +
+  labs(x = "Month (1973)", y = "Daily High Temperature (F)")
+```
+
+###
+
+Before **ggplot2** `3.4.0` introduced `linewidth`, a single `size` parameter controlled both the dot and the interval stroke, making thick range bars with compact median dots—or crisp hairlines with prominent dots—impossible inside one layer.
+
+### Exercise 3
+
+Map stroke thickness directly onto a numeric variable across daily trajectories. Replace the code in that second chunk to plot daily `Temp` on the y-axis against `Day` (`1` to `31`) on the x-axis grouped by `Month` in `airquality`, mapping numeric `Month` (`5`–`9`) to line thickness scaled from `0.4` to `2.2` mm and coloring lines by categorical `Month`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: linewidth-line-types-manual-legends-and-identity-scales-3
+#| echo: false
+learnr2::question(
+  "Map stroke thickness directly onto a numeric variable across daily trajectories. Replace the code in that second chunk to plot daily Temp on the y-axis against Day (1 to 31) on the x-axis grouped by Month in airquality, mapping numeric Month (5-9) to line thickness scaled from 0.4 to 2.2 mm and coloring lines by categorical Month. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: linewidth-line-types-manual-legends-and-identity-scales-3-answer
+#| echo: true
+#| fig-alt: "Line chart of daily New York City high temperatures across Days 1 to 31 for Months 5 through 9, where stroke thickness increases linearly from thin May lines (0.4 mm) to thick September lines (2.2 mm). Late August (Days 28-31) reaches 97 F, and early September drops sharply from above 90 F into the 60s."
+ggplot(airquality, aes(x = Day, y = Temp, group = Month, color = factor(Month))) +
+  geom_line(aes(linewidth = Month)) +
+  scale_linewidth(range = c(0.4, 2.2)) +
+  labs(color = "Month", linewidth = "Month")
+```
+
+###
+
+Unlike point `size` (which scales circle *area* by default so diameter grows with the square root of the data), continuous `linewidth` scales stroke width *linearly* with the numeric variable from `0.4` mm in May (`5`) to `2.2` mm in September (`9`).
+
+### Exercise 4
+
+Test how well dashed and dotted line types distinguish five noisy time series at once. Replace the code in that second chunk to plot `0`–`1` rescaled `value01` on the y-axis against `date` on the x-axis across all five indicators in `economics_long`, mapping `variable` solely to line type. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: linewidth-line-types-manual-legends-and-identity-scales-4
+#| echo: false
+learnr2::question(
+  "Test how well dashed and dotted line types distinguish five noisy time series at once. Replace the code in that second chunk to plot 0-1 rescaled value01 on the y-axis against date on the x-axis across all five indicators in economics_long, mapping variable solely to line type. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: linewidth-line-types-manual-legends-and-identity-scales-4-answer
+#| echo: true
+#| fig-alt: "Line chart of five normalized US macroeconomic series from 1967 to 2015 in economics_long distinguished only by solid, dashed, dotted, dot-dash, and long-dash line types. Smooth upward curves for pce and pop stay legible, whereas oscillating psavert, uempmed, and unemploy lines tangle into hard-to-read dash patterns."
+ggplot(economics_long, aes(x = date, y = value01, linetype = variable)) +
+  geom_line()
+```
+
+###
+
+Although **scales** provides `13` dash-gap line types (customizable via named strings like `"dashed"` or even-length hexadecimal on-off strings like `"44"` and `"1343"`), five crossing series turn broken strokes into visual static—confirming that line type works cleanly only for `2` to `4` curves.
+
+### Exercise 5
+
+Inspect the `98`-year annual July water-level record in `LakeHuron` (`1875`–`1972`, measured in feet above sea level) before building a multi-layer reference chart. Replace the code in that second chunk to construct a two-column table of `year` (`1875:1972`) and numeric `level` from `LakeHuron`, and summarize `years` (row count), `min_level`, `mean_level` (rounded to two decimals), `max_level`, and `years_outside_2ft` (count of years more than `2` feet from the mean). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: linewidth-line-types-manual-legends-and-identity-scales-5
+#| echo: false
+learnr2::question(
+  "Inspect the 98-year annual July water-level record in LakeHuron (1875-1972, measured in feet above sea level) before building a multi-layer reference chart. Replace the code in that second chunk to construct a two-column table of year (1875:1972) and numeric level from LakeHuron, and summarize years (row count), min_level, mean_level (rounded to two decimals), max_level, and years_outside_2ft (count of years more than 2 feet from the mean). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: linewidth-line-types-manual-legends-and-identity-scales-5-answer
+#| echo: true
+tibble(year = 1875:1972, level = as.numeric(LakeHuron)) |>
+  summarize(
+    years = n(),
+    min_level = min(level),
+    mean_level = round(mean(level), 2),
+    max_level = max(level),
+    years_outside_2ft = sum(abs(level - mean(level)) > 2)
+  )
+```
+
+###
+
+Lake Huron averaged exactly `579.00` feet across `1875`–`1972`, dropping nearly `6` feet from its `1876` peak (`581.86` ft) to its `1964` low (`575.96` ft), with `17` of the `98` years (`6` high years in the `1870s`–`1880s` and `11` low years after `1925`) falling outside the `577`–`581` foot (`mean +/- 2` ft) band.
+
+### Exercise 6
+
+Build an automatic unified legend across multiple separate line layers on `LakeHuron` (`1875`–`1972`) using named manual color and line-type scales. Replace the code in that second chunk to plot annual `level`, a smooth LOESS trend (`se = FALSE`), and horizontal lines at `581` feet and `577` feet (`mean +/- 2` ft), mapping descriptive labels (`"Annual Level"`, `"LOESS Trend"`, `"+/- 2 ft Band"`) to both `color` and `linetype` inside the layers and pairing them with named manual color (`"grey35"`, `"#0072B2"`, `"#D55E00"`) and line-type (`"solid"`, `"solid"`, `"dashed"`) scales under the shared legend title `"Series"`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: linewidth-line-types-manual-legends-and-identity-scales-6
+#| echo: false
+learnr2::question(
+  "Build an automatic unified legend across multiple separate line layers on LakeHuron (1875-1972) using named manual color and line-type scales. Replace the code in that second chunk to plot annual level, a smooth LOESS trend (se = FALSE), and horizontal lines at 581 feet and 577 feet (mean +/- 2 ft), mapping descriptive labels (\"Annual Level\", \"LOESS Trend\", \"+/- 2 ft Band\") to both color and linetype inside the layers and pairing them with named manual color (\"grey35\", \"#0072B2\", \"#D55E00\") and line-type (\"solid\", \"solid\", \"dashed\") scales under the shared legend title \"Series\". Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: linewidth-line-types-manual-legends-and-identity-scales-6-answer
+#| echo: true
+#| fig-alt: "Multi-layer line chart of Lake Huron July water levels in feet from 1875 to 1972 showing a solid grey annual series, a solid blue LOESS trend descending from above 581 feet in the 1870s to near 578 feet by mid-century, and orange dashed +/- 2 ft reference lines at 577 and 581 feet with a single merged Series legend."
+tibble(year = 1875:1972, level = as.numeric(LakeHuron)) |>
+  ggplot(aes(x = year)) +
+  geom_line(aes(y = level, color = "Annual Level", linetype = "Annual Level"), linewidth = 0.6) +
+  geom_line(aes(y = 581, color = "+/- 2 ft Band", linetype = "+/- 2 ft Band"), linewidth = 0.7) +
+  geom_line(aes(y = 577, color = "+/- 2 ft Band", linetype = "+/- 2 ft Band"), linewidth = 0.7) +
+  geom_smooth(
+    aes(y = level, color = "LOESS Trend", linetype = "LOESS Trend"),
+    method = "loess",
+    formula = y ~ x,
+    se = FALSE,
+    linewidth = 1.1
+  ) +
+  scale_color_manual(
+    "Series",
+    values = c("Annual Level" = "grey35", "LOESS Trend" = "#0072B2", "+/- 2 ft Band" = "#D55E00")
+  ) +
+  scale_linetype_manual(
+    "Series",
+    values = c("Annual Level" = "solid", "LOESS Trend" = "solid", "+/- 2 ft Band" = "dashed")
+  ) +
+  labs(x = "Year", y = "Water Elevation (feet above sea level)")
+```
+
+###
+
+Because **ggplot2** builds legends strictly from mapped aesthetics rather than standalone legend commands, mapping descriptive strings inside each layer and matching them with a named `values = c(...)` vector merges color and dash style into one self-documenting legend.
+
+### Exercise 7
+
+Explore *identity* scales on `luv_colours`, where every row's `col` column already stores a valid R color name alongside its perceptual CIE Luv lightness (`L`) and chromaticity (`u`, `v`) coordinates. Replace the code in that second chunk to summarize `colors` (row count), `min_L`, `max_L`, `min_u`, and `max_u` (each rounded to one decimal), plus `achromatic_greys` (count of neutral colors where both `u` and `v` are essentially zero, within `1e-6` of `0`) on `luv_colours`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: linewidth-line-types-manual-legends-and-identity-scales-7
+#| echo: false
+learnr2::question(
+  "Explore identity scales on luv_colours, where every row's col column already stores a valid R color name alongside its perceptual CIE Luv lightness (L) and chromaticity (u, v) coordinates. Replace the code in that second chunk to summarize colors (row count), min_L, max_L, min_u, and max_u (each rounded to one decimal), plus achromatic_greys (count of neutral colors where both u and v are essentially zero, within 1e-6 of 0) on luv_colours. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: linewidth-line-types-manual-legends-and-identity-scales-7-answer
+#| echo: true
+luv_colours |>
+  summarize(
+    colors = n(),
+    min_L = round(min(L), 1),
+    max_L = round(max(L), 1),
+    min_u = round(min(u), 1),
+    max_u = round(max(u), 1),
+    achromatic_greys = sum(abs(u) < 1e-6 & abs(v) < 1e-6)
+  )
+```
+
+###
+
+`luv_colours` positions all `657` built-in R colors across lightness `L` (`0` black to `9,341.6` white) and opponent chromaticity axes `u` (`-7,971.7` green to `18,325.9` red) and `v` (`-15,649.9` blue to `10,194.4` yellow), with `214` neutral black, white, and `"grey0"`/`"gray100"` synonyms stacked directly at `(u = 0, v = 0)`.
+
+### Exercise 8
+
+In your own words, explain how named manual scales create a single legend across multiple layers and why an identity scale hides its legend by default.
+
+```{r}
+#| label: linewidth-line-types-manual-legends-and-identity-scales-8
+#| echo: false
+learnr2::question(
+  "In your own words, explain how named manual scales create a single legend across multiple layers and why an identity scale hides its legend by default.",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+Mapping descriptive label strings to aesthetics inside each layer and matching those names in manual color and line-type scales tells **ggplot2** which visual styles belong to each label and merges them under a shared legend title. Identity scales are used when the column values themselves are already literal R colors, shapes, or sizes, so no lookup legend is needed because each rendered mark represents itself directly.
+
+###
+
+Whenever you *do* want a legend on an identity scale—for instance when three literal hex colors represent `"Low"`, `"Medium"`, and `"High"`—setting `guide = "legend"` with custom `breaks` and `labels` restores it.
+
+### Exercise 9
+
+Make a rough scatterplot of R's `657` named colors in perceptual `(u, v)` chromaticity space. Replace the code in that second chunk to plot `v` on the y-axis against `u` on the x-axis from `luv_colours`, mapping `col` directly to its literal R color via an identity color scale (`size = 2`) with a `1:1` fixed coordinate aspect ratio. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: linewidth-line-types-manual-legends-and-identity-scales-9
+#| echo: false
+learnr2::question(
+  "Make a rough scatterplot of R's 657 named colors in perceptual (u, v) chromaticity space. Replace the code in that second chunk to plot v on the y-axis against u on the x-axis from luv_colours, mapping col directly to its literal R color via an identity color scale (size = 2) with a 1:1 fixed coordinate aspect ratio. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: linewidth-line-types-manual-legends-and-identity-scales-9-answer
+#| echo: true
+#| fig-alt: "Scatterplot of 657 built-in R colors plotted by CIE Luv coordinates u (-7,972 to 18,326) and v (-15,650 to 10,194) with a 1:1 aspect ratio, where each point is drawn in its literal R color without a legend. Reds extend far to the right, greens to the upper left, yellows upward, blues and magentas downward, and greys converge near (0, 0)."
+ggplot(luv_colours, aes(x = u, y = v, color = col)) +
+  geom_point(size = 2) +
+  scale_color_identity() +
+  coord_fixed()
+```
+
+###
+
+Notice the asymmetric gamut of computer RGB monitors projected into perceptual CIE Luv space: saturated reds (`u > 15,000`) and deep blues (`v < -14,000`) reach twice as far from the neutral `(0, 0)` origin as greens (`u` near `-8,000`).
+
+### Exercise 10
+
+Polish the `luv_colours` chromaticity diagram into a finished graphic. Sort `luv_colours` by ascending lightness `L` so bright colors draw cleanly on top of dark ones, place dashed grey reference lines at `u = 0` and `v = 0` behind the points to mark the neutral origin, map `col` via an identity color scale (`size = 2.2`), format both axes with comma separators under a `1:1` fixed aspect ratio, apply `theme_minimal()`, and add a Title-Case title, a takeaway subtitle noting hues fanning across red-green (`u`) and yellow-blue (`v`) axes around `214` greys at `(0, 0)`, readable axis labels naming the color-opponent directions, and a source caption. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: linewidth-line-types-manual-legends-and-identity-scales-10
+#| echo: false
+learnr2::question(
+  "Polish the luv_colours chromaticity diagram into a finished graphic. Sort luv_colours by ascending lightness L so bright colors draw cleanly on top of dark ones, place dashed grey reference lines at u = 0 and v = 0 behind the points to mark the neutral origin, map col via an identity color scale (size = 2.2), format both axes with comma separators under a 1:1 fixed aspect ratio, apply theme_minimal(), and add a Title-Case title, a takeaway subtitle noting hues fanning across red-green (u) and yellow-blue (v) axes around 214 greys at (0, 0), readable axis labels naming the color-opponent directions, and a source caption. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: linewidth-line-types-manual-legends-and-identity-scales-10-answer
+#| echo: true
+#| fig-alt: "Scatterplot of R's 657 built-in named colors in perceptual CIE Luv space (v from -15,650 to 10,194 against u from -7,972 to 18,326) with a 1:1 fixed aspect ratio and dashed crosshairs at (0, 0). Chromatic hues fan outward toward red (+u), green (-u), yellow (+v), and blue (-v) around 214 achromatic greys stacked at the origin."
+luv_colours |>
+  arrange(L) |>
+  ggplot(aes(x = u, y = v, color = col)) +
+  geom_hline(yintercept = 0, linetype = "dashed", color = "grey65", linewidth = 0.4) +
+  geom_vline(xintercept = 0, linetype = "dashed", color = "grey65", linewidth = 0.4) +
+  geom_point(size = 2.2) +
+  scale_color_identity() +
+  scale_x_continuous(labels = label_comma()) +
+  scale_y_continuous(labels = label_comma()) +
+  coord_fixed() +
+  theme_minimal() +
+  labs(
+    title = "R's 657 Built-In Colors in Perceptual CIE Luv Space",
+    subtitle = "Hues fan across red-green (u) and yellow-blue (v) axes around 214 greys at (0, 0)",
+    x = "Chromaticity u* (Green <-- 0 --> Red)",
+    y = "Chromaticity v* (Blue <-- 0 --> Yellow)",
+    caption = "Source: Built-in R colors() in CIE Luv coordinates via ggplot2::luv_colours (657 colors)"
+  )
+```
+
+###
+
+Sorting by ascending `L` before plotting prevents dark `"red4"` or `"royalblue4"` variants from burying vibrant `"red1"` and `"gold"` tints—and because `u*` and `v*` form the polar plane of HCL (`hue = atan2(v, u)`, `chroma = sqrt(u^2 + v^2)`), radial distance from `(0, 0)` directly visualizes perceptual color saturation!
+
+### Exercise 11
+
+Look at your finished CIE Luv color-space graphic in `analysis.html`. Describe what this graphic shows.
+
+```{r}
+#| label: linewidth-line-types-manual-legends-and-identity-scales-11
+#| echo: false
+learnr2::question(
+  "Look at your finished CIE Luv color-space graphic in analysis.html. Describe what this graphic shows.",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+This `1:1` scatterplot maps all `657` built-in R colors in perceptual CIE Luv space with red-green chromaticity `u*` on the horizontal axis and yellow-blue chromaticity `v*` on the vertical axis, rendering every dot in its literal R color via an identity scale. All `214` neutral black, white, and grey shades stack at the `(0, 0)` crosshair intersection, while saturated reds, yellows, greens, blues, and magentas fan outward in radial spokes according to hue angle and chroma.
+
+###
+
+Notice how radial spokes of four or five dots (`"firebrick1"` through `"firebrick4"`, `"chartreuse1"` through `"chartreuse4"`) reveal X11's discrete numbered shade families embedded inside R's built-in color list.
+
+## Summary
+
+This tutorial covered [Chapter 12: Other aesthetics](https://ggplot2-book.org/scales-other.html) from [*ggplot2: Elegant Graphics for Data Analysis*](https://ggplot2-book.org/) by Hadley Wickham, Danielle Navarro, and Thomas Lin Pedersen. You learned how **ggplot2** scales point area versus physical radius, binned size guides, hollow and bordered point shapes, line widths versus point sizes, dashed line types, named manual legends, and literal identity scales across Solar System planets, EPA vehicles, New York summer temperatures, macroeconomic indicators, Lake Huron water levels, and R's perceptual color space.
+
+For complete specifications of numbered point glyphs (`0`–`25`), hexadecimal dash-gap line types, and millimeter size units, read the [`ggplot2-specs` aesthetic vignette](https://ggplot2.tidyverse.org/articles/ggplot2-specs.html), and verify current Solar System planetary data at [NASA's Planetary Fact Sheet](https://nssdc.gsfc.nasa.gov/planetary/factsheet/).
+
+### Exercise 1
+
+Render one last time. Commit and push.
+
+Open your repo on GitHub, click `analysis.qmd`, and paste the URL of that page below.
+
+```{r}
+#| label: summary-1
+#| echo: false
+learnr2::question(
+  "Render one last time. Commit and push. Open your repo on GitHub, click analysis.qmd, and paste the URL of that page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+Your answer should look like `https://github.com/your-github-username/other-aesthetics/blob/main/analysis.qmd`.
+
+###
+
+Your finished Quarto report pairs a zero-anchored Solar System radius and log-distance chart (`2,440` km `Mercury` up to `71,400` km `Jupiter`) with a `1:1` perceptual CIE Luv map of all `657` built-in R colors.
+
+### Exercise 2
+
+Publish your analysis to GitHub Pages. In a bash Terminal, run:
+
+```bash
+quarto publish gh-pages analysis.qmd
+```
+
+Paste the URL of your published page.
+
+```{r}
+#| label: summary-2
+#| echo: false
+learnr2::question(
+  "Publish your analysis to GitHub Pages. In a bash Terminal, run: quarto publish gh-pages analysis.qmd Paste the URL of your published page.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+Your answer should look like `https://your-github-username.github.io/other-aesthetics/`.
+
+###
+
+The next tutorial, "Build a Plot Layer by Layer," opens Part IV on the grammar of graphics by showing how data, aesthetic mappings, geometric objects, statistical transformations, and position adjustments combine inside every layer.
+
+## Your Answers
+
+```{r}
+#| label: your-answers-1
+#| echo: false
+learnr2::question(
+  "How many minutes, approximately, did it take you to complete this
+  tutorial? For example, an hour and a half would be 90 minutes.",
+  type = "reflection_editable",
+  validate = "integer"
+)
+```
+
+```{r}
+#| label: your-answers-2
+#| echo: false
+learnr2::download_answers_button(filename_prefix = "other-aesthetics")
+```

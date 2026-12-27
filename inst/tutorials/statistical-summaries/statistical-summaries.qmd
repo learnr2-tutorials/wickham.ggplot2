@@ -1,0 +1,903 @@
+---
+title: "Statistical Summaries"
+subtitle: "Uncertainty intervals, population-weighted county summaries, fine-grained binning, hexagonal 2D overplotting, and contour surfaces."
+format: live-html
+engine: knitr
+toc: true
+toc-depth: 2
+learnr2:
+  ordering: 5
+---
+
+{{< include _extensions/r-wasm/live/_knitr.qmd >}}
+
+```{r}
+#| label: setup
+#| include: false
+knitr::opts_chunk$set(out.width = "90%")
+library(tidyverse)
+library(hexbin)
+library(scales)
+```
+
+## Student Information
+
+```{r}
+#| label: student-information-1
+#| echo: false
+learnr2::student_info()
+```
+
+## Introduction
+
+This tutorial covers [Chapter 5: Statistical summaries](https://ggplot2-book.org/statistical-summaries.html) from [*ggplot2: Elegant Graphics for Data Analysis*](https://ggplot2-book.org/) by Hadley Wickham, Danielle Navarro, and Thomas Lin Pedersen. You will learn how **[ggplot2](https://ggplot2.tidyverse.org/)** displays uncertainty bounds, weights county-level summaries by population size, exposes hidden data-entry anomalies through narrow histogram bins, tames `53,940`-point overplotting with **[hexbin](https://cran.r-project.org/package=hexbin)** and 2D summary bins, and renders 2D density surfaces. Open this tutorial in Chrome or Edge so its voice questions work.
+
+### Exercise 1
+
+You should be doing this tutorial in a repo named `statistical-summaries`. If you are not, create one and then connect to it.
+
+Create a new file, `analysis.qmd`, with the title `"Statistical Summaries"` and your name as the author. In a bash Terminal, render it:
+
+```bash
+quarto render analysis.qmd
+```
+
+Open `analysis.html` with Live Server (right-click it in the Explorer → **Open with Live Server**) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to "Render" when we want you to take these steps.
+
+Create a `.gitignore` with `analysis_files` followed by a blank line. Commit and push. Use AI however you like.
+
+If `show_file()` fails, it is probably because you have not yet loaded `library(learnr2)` in the R Terminal.
+
+In the R Terminal, run `show_file(".gitignore")`. CP/CR.
+
+```{r}
+#| label: introduction-1
+#| echo: false
+learnr2::question(
+  "You should be doing this tutorial in a repo named statistical-summaries. If you are not, create one and then connect to it. Create a new file, analysis.qmd, with the title \"Statistical Summaries\" and your name as the author. In a bash Terminal, render it: quarto render analysis.qmd Open analysis.html with Live Server (right-click it in the Explorer -> Open with Live Server) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to \"Render\" when we want you to take these steps. Create a .gitignore with analysis_files followed by a blank line. Commit and push. Use AI however you like. If show_file() fails, it is probably because you have not yet loaded library(learnr2) in the R Terminal. In the R Terminal, run show_file(\".gitignore\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+analysis_files
+```
+
+###
+
+Raw point clouds break down when observations carry pre-aggregated population counts, estimation uncertainty, or tens of thousands of overlapping coordinates. Statistical summary layers bridge raw rows and interpretable visual structure.
+
+### Exercise 2
+
+Add a chunk to `analysis.qmd` that loads **[tidyverse](https://www.tidyverse.org/)**, **hexbin**, and **[scales](https://scales.r-lib.org/)**, with `#| message: false` so startup messages stay out of the rendered page. Add `execute: echo: false` to the YAML header. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: introduction-2
+#| echo: false
+learnr2::question(
+  "Add a chunk to analysis.qmd that loads tidyverse, hexbin, and scales, with #| message: false so startup messages stay out of the rendered page. Add execute: echo: false to the YAML header. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+#| message: false
+library(tidyverse)
+library(hexbin)
+library(scales)
+```
+
+###
+
+Following Dan Carr's 1987 bivariate binning design, **hexbin** partitions dense scatterplots into regular hexagons rather than axis-aligned squares so human eyes do not trace artificial horizontal and vertical streaks.
+
+## Uncertainty intervals and population weights
+
+In county-level Census tables like `midwest`, treating every row equally gives a `5,000`-person rural county the exact same vote as `Cook County, IL` (`5.11` million residents). This section displays discrete uncertainty bounds across states and shows how population weighting reshapes histograms and regression slopes.
+
+### Exercise 1
+
+Start a new chunk in `analysis.qmd` that prints `midwest`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: uncertainty-intervals-and-population-weights-1
+#| echo: false
+learnr2::question(
+  "Start a new chunk in analysis.qmd that prints midwest. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: uncertainty-intervals-and-population-weights-1-answer
+#| echo: true
+midwest
+```
+
+###
+
+`midwest` records demographic percentages (`percollege`, `percwhite`, `percbelowpoverty`) alongside total population (`poptotal`) and land area (`area`) across `437` counties in five Midwestern states (`IL`, `IN`, `MI`, `OH`, `WI`).
+
+### Exercise 2
+
+Inspect the `5` most populous counties in `midwest` (`county`, `state`, `poptotal`, `percollege`, `percbelowpoverty`) by replacing the code in that chunk. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: uncertainty-intervals-and-population-weights-2
+#| echo: false
+learnr2::question(
+  "Inspect the 5 most populous counties in midwest (county, state, poptotal, percollege, percbelowpoverty) by replacing the code in that chunk. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: uncertainty-intervals-and-population-weights-2-answer
+#| echo: true
+midwest |>
+  slice_max(poptotal, n = 5) |>
+  select(county, state, poptotal, percollege, percbelowpoverty)
+```
+
+###
+
+`Cook` County (`IL`, `5,105,067` residents) and `Wayne` County (`MI`, `2,111,687` residents) hold more people by themselves than the entire state of Wisconsin (`4.89` million across `72` counties)!
+
+### Exercise 3
+
+Summarize each `state`'s county count (`counties`), total population in millions (`pop_m`), unweighted county-mean poverty rate (`mean_pov`), standard error (`se_pov`), and population-weighted poverty rate (`wt_mean_pov`), ordered from highest to lowest `mean_pov`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: uncertainty-intervals-and-population-weights-3
+#| echo: false
+learnr2::question(
+  "Summarize each state's county count (counties), total population in millions (pop_m), unweighted county-mean poverty rate (mean_pov), standard error (se_pov), and population-weighted poverty rate (wt_mean_pov), ordered from highest to lowest mean_pov. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: uncertainty-intervals-and-population-weights-3-answer
+#| echo: true
+midwest |>
+  summarize(
+    counties = n(),
+    pop_m = sum(poptotal) / 1e6,
+    mean_pov = mean(percbelowpoverty),
+    se_pov = sd(percbelowpoverty) / sqrt(n()),
+    wt_mean_pov = weighted.mean(percbelowpoverty, poptotal),
+    .by = state
+  ) |>
+  arrange(desc(mean_pov))
+```
+
+###
+
+Weighting by population lowers average poverty in `IL` (`13.1%` unweighted vs `11.9%` population-weighted), `MI` (`14.2%` vs `13.1%`), `WI` (`11.9%` vs `10.7%`), and `OH` (`13.0%` vs `12.6%`) because large suburban collar counties have lower poverty than small rural counties, while `IN` ticks slightly upward (`10.3%` to `10.7%`).
+
+### Exercise 4
+
+Look at that five-state poverty summary table in `analysis.html`. Describe what this table shows.
+
+```{r}
+#| label: uncertainty-intervals-and-population-weights-4
+#| echo: false
+learnr2::question(
+  "Look at that five-state poverty summary table in analysis.html. Describe what this table shows.",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+This five-row table summarizes county counts, total population in millions, unweighted county-mean poverty rates with standard errors, and population-weighted poverty rates across `MI`, `IL`, `OH`, `WI`, and `IN`. Michigan has the highest unweighted county poverty at `14.2%` (`13.1%` weighted), Illinois has the largest population at `11.4` million (`13.1%` unweighted vs `11.9%` weighted), and Indiana has the lowest unweighted rate at `10.3%`.
+
+###
+
+Next, let's plot those discrete standard-error intervals alongside the population-weighted averages.
+
+### Exercise 5
+
+Display discrete uncertainty intervals (`ymin` and `ymax` at $\pm 1.96$ standard errors around `mean_pov`) across the `5` states ordered by `mean_pov`, overlaying the population-weighted state poverty rate as a red triangle so both numbers sit on one chart! Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: uncertainty-intervals-and-population-weights-5
+#| echo: false
+learnr2::question(
+  "Display discrete uncertainty intervals (ymin and ymax at +/- 1.96 standard errors around mean_pov) across the 5 states ordered by mean_pov, overlaying the population-weighted state poverty rate as a red triangle. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: uncertainty-intervals-and-population-weights-5-answer
+#| echo: true
+#| fig-alt: "Pointrange chart of unweighted county-mean poverty percentage (+/- 1.96 SE) across five Midwestern states from IN (10.3%) to MI (14.2%), overlaid with red triangles showing population-weighted state poverty rates sitting near or below the lower 95% county-mean bounds in IL, MI, and WI."
+midwest |>
+  summarize(
+    mean_pov = mean(percbelowpoverty),
+    se_pov = sd(percbelowpoverty) / sqrt(n()),
+    wt_mean_pov = weighted.mean(percbelowpoverty, poptotal),
+    .by = state
+  ) |>
+  mutate(state = fct_reorder(state, mean_pov)) |>
+  ggplot(aes(x = state, y = mean_pov)) +
+  geom_pointrange(aes(ymin = mean_pov - 1.96 * se_pov, ymax = mean_pov + 1.96 * se_pov)) +
+  geom_point(aes(y = wt_mean_pov), shape = 17, size = 3, color = "#cb181d")
+```
+
+###
+
+**ggplot2** provides four uncertainty families parameterized by `ymin` and `ymax`: `errorbar` and `linerange` (discrete x, extent only), `crossbar` and `pointrange` (discrete x, center plus extent), `ribbon` (continuous x, extent only), and `smooth` with `stat = "identity"` (continuous x, center plus ribbon).
+
+### Exercise 6
+
+Compare the distribution of *counties* versus the distribution of *people* across `percbelowpoverty`. Replace the code in that chunk with a population-weighted histogram (`weight = poptotal`, `binwidth = 1`) of `percbelowpoverty`, scaling the y-axis in millions of residents (`poptotal / 1e6`). Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: uncertainty-intervals-and-population-weights-6
+#| echo: false
+learnr2::question(
+  "Compare the distribution of people across percbelowpoverty. Replace the code in that chunk with a population-weighted histogram (weight = poptotal / 1e6, binwidth = 1) of percbelowpoverty so bar heights measure millions of residents per 1-point poverty bin. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: uncertainty-intervals-and-population-weights-6-answer
+#| echo: true
+#| fig-alt: "Population-weighted histogram of county poverty percentage (binwidth = 1) across 437 Midwestern counties with bar height in millions of residents. Sharp spikes appear at 14-15% (led by Cook County's 5.1M residents) and 20% (Wayne County's 2.1M residents)."
+ggplot(midwest, aes(x = percbelowpoverty, weight = poptotal / 1e6)) +
+  geom_histogram(binwidth = 1, color = "white", fill = "#2b6cb0") +
+  labs(y = "Residents (millions)")
+```
+
+###
+
+Passing `weight` to a statistical geom changes what every bin counts—from *how many counties* sit at `14%`–`15%` poverty to *how many millions of Midwesterners* live in counties at `14%`–`15%` poverty (`>7` million in that single bin thanks to `Cook` and `Cuyahoga` counties!).
+
+### Exercise 7
+
+Check quantitatively how population weighting shifts the linear regression of `percbelowpoverty` on college attainment (`percollege`). Replace the code in that chunk to fit both unweighted and `poptotal`-weighted linear models of `percbelowpoverty ~ percollege` on `midwest` and print a two-row comparison tibble (`model`, `intercept`, `slope`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: uncertainty-intervals-and-population-weights-7
+#| echo: false
+learnr2::question(
+  "Check quantitatively how population weighting shifts the linear regression of percbelowpoverty on percollege. Replace the code in that chunk to fit both unweighted and poptotal-weighted linear models of percbelowpoverty ~ percollege on midwest and print a two-row comparison tibble (model, intercept, slope). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: uncertainty-intervals-and-population-weights-7-answer
+#| echo: true
+fit_unw <- lm(percbelowpoverty ~ percollege, data = midwest)
+fit_wt <- lm(percbelowpoverty ~ percollege, data = midwest, weights = poptotal)
+
+tibble(
+  model = c("Unweighted (counties)", "Population-weighted (residents)"),
+  intercept = c(coef(fit_unw)[[1]], coef(fit_wt)[[1]]),
+  slope = c(coef(fit_unw)[[2]], coef(fit_wt)[[2]])
+)
+```
+
+###
+
+Across unweighted counties, each `1`-point rise in college attainment is associated with `-0.231` points lower poverty, whereas weighting by residents flattens the slope by `28%` to `-0.167` because large urban centers like `Cook` (`28.0%` college, `14.2%` poverty) combine high college shares with concentrated urban poverty!
+
+### Exercise 8
+
+Build a rough scatterplot of `percbelowpoverty` against `percollege` on `midwest` sizing points by `poptotal / 1e6` (using zero-anchored area scaling) and overlaying both the unweighted linear line (dashed) and the `poptotal`-weighted linear line (solid) without confidence ribbons. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: uncertainty-intervals-and-population-weights-8
+#| echo: false
+learnr2::question(
+  "Build a rough scatterplot of percbelowpoverty against percollege on midwest sizing points by poptotal / 1e6 (with zero-anchored area scaling) and overlaying both the unweighted linear line (dashed) and the poptotal-weighted linear line (solid) without confidence ribbons. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: uncertainty-intervals-and-population-weights-8-answer
+#| echo: true
+#| fig-alt: "Bubble scatterplot of county poverty percentage against college degree percentage across 437 Midwestern counties sized by population in millions, comparing a steeper dashed unweighted regression line against a flatter solid population-weighted regression line pulled upward by large urban counties."
+ggplot(midwest, aes(x = percollege, y = percbelowpoverty)) +
+  geom_point(aes(size = poptotal / 1e6), alpha = 0.45) +
+  geom_smooth(method = "lm", formula = y ~ x, se = FALSE, linetype = "dashed", color = "grey35") +
+  geom_smooth(aes(weight = poptotal), method = "lm", formula = y ~ x, se = FALSE, color = "#cb181d") +
+  scale_size_area()
+```
+
+###
+
+Notice that `weight` is an invisible statistical aesthetic: it generates no legend of its own, yet pairing it with point `size` lets readers see *why* `Cook` (`5.1M`) and `Wayne` (`2.1M`) pull the solid red line above the dashed county-equal line at higher college percentages.
+
+### Exercise 9
+
+Polish that population-weighted `midwest` graphic for publication. Format both x and y axes with percentage labels (`scale = 1`), size bubbles by `poptotal / 1e6` with breaks at `c(0.5, 1, 2, 5)` million, label the two regression lines `"Unweighted Counties (-0.23/pt)"` and `"Population-Weighted (-0.17/pt)"` via a clean color/linetype legend, apply `theme_minimal()`, and add a Title-Case title, takeaway subtitle, readable axis and legend labels, and a source caption. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: uncertainty-intervals-and-population-weights-9
+#| echo: false
+learnr2::question(
+  "Polish that population-weighted midwest graphic for publication. Format both x and y axes with percentage labels (scale = 1), size bubbles by poptotal / 1e6 with breaks at c(0.5, 1, 2, 5) million, label the two regression lines \"Unweighted Counties (-0.23/pt)\" and \"Population-Weighted (-0.17/pt)\" in a clean legend, apply theme_minimal(), and add a Title-Case title, takeaway subtitle, readable axis and legend labels, and a source caption. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: uncertainty-intervals-and-population-weights-9-answer
+#| echo: true
+#| fig-alt: "Finished bubble scatterplot of county poverty rate (2% to 49%) against adult college attainment (7% to 48%) across 437 Midwestern counties sized by population up to 5.1M. Weighting by population flattens the linear poverty-college slope from -0.23 to -0.17 percentage points per point of college attainment."
+ggplot(midwest, aes(x = percollege, y = percbelowpoverty)) +
+  geom_point(aes(size = poptotal / 1e6), alpha = 0.4, color = "#334155") +
+  geom_smooth(
+    aes(color = "Unweighted Counties (-0.23/pt)", linetype = "Unweighted Counties (-0.23/pt)"),
+    method = "lm", formula = y ~ x, se = FALSE, linewidth = 0.9
+  ) +
+  geom_smooth(
+    aes(weight = poptotal, color = "Population-Weighted (-0.17/pt)", linetype = "Population-Weighted (-0.17/pt)"),
+    method = "lm", formula = y ~ x, se = FALSE, linewidth = 1.05
+  ) +
+  scale_x_continuous(labels = label_percent(scale = 1)) +
+  scale_y_continuous(labels = label_percent(scale = 1)) +
+  scale_size_area(breaks = c(0.5, 1, 2, 5), labels = label_number(suffix = "M")) +
+  scale_color_manual(values = c("Unweighted Counties (-0.23/pt)" = "#475569", "Population-Weighted (-0.17/pt)" = "#dc2626")) +
+  scale_linetype_manual(values = c("Unweighted Counties (-0.23/pt)" = "dashed", "Population-Weighted (-0.17/pt)" = "solid")) +
+  theme_minimal() +
+  labs(
+    title = "County Poverty Rate by Adult College Attainment Across the Midwest",
+    subtitle = "Weighting by county population flattens the linear slope by 28% (-0.23 to -0.17 points per 1% college)",
+    x = "Adults with a College Degree",
+    y = "Residents Living Below the Poverty Line",
+    size = "Population",
+    color = "Linear Fit",
+    linetype = "Linear Fit",
+    caption = "Source: US Census Bureau via ggplot2::midwest (437 counties in IL, IN, MI, OH, WI)"
+  )
+```
+
+###
+
+Giving `color` and `linetype` the exact same legend title (`"Linear Fit"`) and category names merges both visual channels into one clean two-item legend automatically!
+
+### Exercise 10
+
+Look at your finished population-weighted `midwest` graphic in `analysis.html`. Describe what this graphic shows.
+
+```{r}
+#| label: uncertainty-intervals-and-population-weights-10
+#| echo: false
+learnr2::question(
+  "Look at your finished population-weighted midwest graphic in analysis.html. Describe what this graphic shows.",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+This bubble scatterplot plots county poverty rate on the vertical axis against college-degree attainment on the horizontal axis for `437` Midwestern counties sized by population in millions. Poverty declines as college attainment rises, and weighting by population flattens the linear slope from `-0.23` to `-0.17` points per percent college because populous urban counties like Cook and Wayne combine moderate-to-high college rates with higher urban poverty.
+
+###
+
+Whenever rows aggregate unequal numbers of people, schools, or firms, always ask whether your question is about *units* (unweighted) or *individuals* (`weight` aesthetic).
+
+### Exercise 11
+
+Commit `analysis.qmd` with the message below, and push.
+
+```default
+Compare unweighted and population-weighted Midwest summaries
+```
+
+In the bash Terminal, run `git log --oneline -3`. CP/CR.
+
+```{r}
+#| label: uncertainty-intervals-and-population-weights-11
+#| echo: false
+learnr2::question(
+  "Commit analysis.qmd with the message below, and push. Compare unweighted and population-weighted Midwest summaries In the bash Terminal, run git log --oneline -3. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+statistical-summaries $ git log --oneline -3
+7c31d09 Compare unweighted and population-weighted Midwest summaries
+1f04e82 Initial setup with analysis.qmd and .gitignore
+```
+
+###
+
+Now let's tackle `53,940`-row distributions, hexagonal overplotting, 2D conditional summaries, and contour surfaces.
+
+## Fine binning, hexagonal overplotting, and 2D surfaces
+
+Large datasets reward narrower 1D bins and require 2D binning or summary surfaces when tens of thousands of points pile on top of one another. This section explores `diamonds` (`53,940` stones) and `faithfuld` (`5,625` 2D density grid cells).
+
+### Exercise 1
+
+Start a new chunk at the bottom of `analysis.qmd` that summarizes `diamonds$depth` (`n`, `min_depth`, `q01_depth`, `median_depth`, `q99_depth`, `max_depth`, and `outside_55_70 = sum(depth < 55 | depth > 70)`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: fine-binning-hexagonal-overplotting-and-2d-surfaces-1
+#| echo: false
+learnr2::question(
+  "Start a new chunk at the bottom of analysis.qmd that summarizes diamonds$depth (n, min_depth, q01_depth, median_depth, q99_depth, max_depth, and outside_55_70 = sum(depth < 55 | depth > 70)). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: fine-binning-hexagonal-overplotting-and-2d-surfaces-1-answer
+#| echo: true
+diamonds |>
+  summarize(
+    n = n(),
+    min_depth = min(depth),
+    q01_depth = quantile(depth, 0.01),
+    median_depth = median(depth),
+    q99_depth = quantile(depth, 0.01 * 99),
+    max_depth = max(depth),
+    outside_55_70 = sum(depth < 55 | depth > 70)
+  )
+```
+
+###
+
+Ninety-eight percent of all `53,940` diamonds sit tightly between `57.9%` and `65.6%` total depth (`61.8%` median), while just `45` extreme outliers stretch the full axis from `43%` to `79%`.
+
+### Exercise 2
+
+Zoom into `depth` between `55` and `70` (filtering `between(depth, 55, 70)`) and draw a fine-grained histogram with `binwidth = 0.1` to reveal tenth-of-a-percent measurement patterns hidden by `30` coarse bins! Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: fine-binning-hexagonal-overplotting-and-2d-surfaces-2
+#| echo: false
+learnr2::question(
+  "Filter diamonds to depth between 55 and 70 and draw a fine-grained histogram with binwidth = 0.1. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: fine-binning-hexagonal-overplotting-and-2d-surfaces-2-answer
+#| echo: true
+#| fig-alt: "High-resolution histogram of diamond total depth percentage between 55 and 70 at binwidth = 0.1 across 53,895 diamonds, peaking sharply near 61.8-62.0% with fine comb-like rounding spikes."
+diamonds |>
+  filter(between(depth, 55, 70)) |>
+  ggplot(aes(x = depth)) +
+  geom_histogram(binwidth = 0.1, fill = "#1e3a8a")
+```
+
+###
+
+Dropping `binwidth` to `0.1` exposes both the sharp `61.8%`–`62.0%` ideal-proportion peak and subtle rounding teeth that `30` wide bins completely smooth over. Always report important smoothing or `binwidth` choices in a published plot's caption or subtitle!
+
+### Exercise 3
+
+Compare conditional `depth` shares across `cut` grades between `58` and `68` (`between(depth, 58, 68)`) using a proportional stacked histogram (`position = "fill"`, `binwidth = 0.2`), where every `0.2`-point bin sums to `100%`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: fine-binning-hexagonal-overplotting-and-2d-surfaces-3
+#| echo: false
+learnr2::question(
+  "Filter diamonds to depth between 58 and 68 and draw a proportional stacked histogram (position = \"fill\", binwidth = 0.2) filled by cut so every 0.2-point depth bin sums to 1.0. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: fine-binning-hexagonal-overplotting-and-2d-surfaces-3-answer
+#| echo: true
+#| fig-alt: "Conditional density plot (position = fill, binwidth = 0.2) of diamond cut proportions across total depth from 58% to 68%. Ideal cut dominates over 65% of stones between 61% and 62.5% depth, while Fair and Good dominate below 59% and above 65%."
+diamonds |>
+  filter(between(depth, 58, 68)) |>
+  ggplot(aes(x = depth, fill = cut)) +
+  geom_histogram(binwidth = 0.2, position = "fill") +
+  scale_y_continuous(labels = label_percent())
+```
+
+###
+
+A `"fill"` histogram acts as a discrete conditional probability chart: `Ideal` cut makes up the vast majority of diamonds right inside the narrow `61.0%`–`62.5%` sweet spot, whereas `Fair` and `Good` cuts dominate shallow (`<59%`) and overly deep (`>65%`) proportions!
+
+### Exercise 4
+
+In your own words, explain why relying on default `30`-bin histograms or unweighted scatterplots on `53,940` observations can hide key patterns, and name two ways **ggplot2** handles severe overplotting.
+
+```{r}
+#| label: fine-binning-hexagonal-overplotting-and-2d-surfaces-4
+#| echo: false
+learnr2::question(
+  "In your own words, explain why relying on default 30-bin histograms or raw scatterplots on 53,940 observations can hide key patterns, and name two ways ggplot2 handles severe overplotting.",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+Coarse `30`-bin histograms average away narrow spikes and rounding artifacts when a few extreme outliers stretch the range, while raw scatterplots of tens of thousands of rows stack solid ink until dense cores and sparse regions look identical. **ggplot2** mitigates overplotting through transparency (`alpha`), smaller or hollow glyphs, jittering discrete values, or 2D square and hexagonal binning (`hexbin`).
+
+###
+
+Let's apply hexagonal 2D binning (`geom_hex()`) and 2D summary statistics (`stat_summary_2d()`) directly to `diamonds`, then inspect 2D contour surfaces on `faithfuld`.
+
+### Exercise 5
+
+Replace the code in that second chunk to draw a hexagonal 2D density plot (`bins = 45`) of `price` against `carat` for diamonds up to `3` carats (`carat <= 3`), using a base-10 logarithmic fill scale so both `5,000`-stone cores and `1`-stone fringes remain visible. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: fine-binning-hexagonal-overplotting-and-2d-surfaces-5
+#| echo: false
+learnr2::question(
+  "Replace the code in that second chunk to draw a hexagonal 2D count plot (bins = 45) of price against carat for diamonds with carat <= 3, using a base-10 logarithmic viridis fill scale. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: fine-binning-hexagonal-overplotting-and-2d-surfaces-5-answer
+#| echo: true
+#| fig-alt: "Hexagonal 2D binned count plot of diamond price ($326 to $18,823) against carat weight (0.2 to 3.0) with log10 viridis counts. Vertical bright yellow concentration ridges appear just at 0.3, 0.5, 0.7, 1.0, 1.5, and 2.0 carats."
+diamonds |>
+  filter(carat <= 3) |>
+  ggplot(aes(x = carat, y = price)) +
+  geom_hex(bins = 45) +
+  scale_fill_viridis_c(trans = "log10", labels = label_comma())
+```
+
+###
+
+Hexagonal binning uncovers human market behavior instantly: cutters deliberately finish stones right at psychological carat thresholds (`0.50`, `0.70`, `1.00`, `1.50`, `2.00` carats), producing bright vertical columns with almost empty valleys just below `1.00` carat (`0.98`–`0.99`)!
+
+### Exercise 6
+
+Instead of *counting* observations per 2D cell, compute a *conditional summary* (`fun = mean`) of a third variable `z = price` across `table` (`50` to `70`) and `depth` (`55` to `70`) on `diamonds` (`between(table, 50, 70)`, `between(depth, 55, 70)`) using `binwidth = 1` 2D summary tiles! Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: fine-binning-hexagonal-overplotting-and-2d-surfaces-6
+#| echo: false
+learnr2::question(
+  "Filter diamonds to table between 50 and 70 and depth between 55 and 70, and draw 1-by-1 2D summary tiles showing mean price (z = price, fun = mean) across table and depth. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: fine-binning-hexagonal-overplotting-and-2d-surfaces-6-answer
+#| echo: true
+#| fig-alt: "Two-dimensional summary tile map of mean diamond price across table percentage (50 to 70) and depth percentage (55 to 70) in 1-unit cells. Higher average prices appear in outer higher-table cells where larger rough stones are cut."
+diamonds |>
+  filter(between(table, 50, 70), between(depth, 55, 70)) |>
+  ggplot(aes(x = table, y = depth, z = price)) +
+  stat_summary_2d(binwidth = 1, fun = mean) +
+  scale_fill_viridis_c(labels = label_dollar())
+```
+
+###
+
+Where 2D histograms count rows (`stat_bin_2d()`), `stat_summary_2d()` applies *any* aggregation function (`mean`, `median`, `sd`) to a third variable `z` inside each 2D grid cell—just as `stat_summary_bin()` summarizes `y` across 1D `x` bins.
+
+### Exercise 7
+
+Explore 3D surface representations in 2D using `faithfuld` (`5,625` pre-evaluated 2D kernel density cells of Old Faithful `eruptions` duration in minutes and `waiting` time in minutes). First summarize `cells = n()`, `min_eruptions`, `max_eruptions`, `min_waiting`, `max_waiting`, and the `waiting` and `eruptions` coordinates of the single highest-density peak in `faithfuld`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: fine-binning-hexagonal-overplotting-and-2d-surfaces-7
+#| echo: false
+learnr2::question(
+  "Summarize faithfuld with cells = n(), min_eruptions, max_eruptions, min_waiting, max_waiting, peak_eruptions (eruptions at max density), and peak_waiting (waiting at max density). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: fine-binning-hexagonal-overplotting-and-2d-surfaces-7-answer
+#| echo: true
+faithfuld |>
+  summarize(
+    cells = n(),
+    min_eruptions = min(eruptions),
+    max_eruptions = max(eruptions),
+    min_waiting = min(waiting),
+    max_waiting = max(waiting),
+    peak_eruptions = eruptions[which.max(density)],
+    peak_waiting = waiting[which.max(density)]
+  )
+```
+
+###
+
+`faithfuld` evaluates a `75`-by-`75` grid (`5,625` cells) from `1.6` to `5.1` minutes of eruption duration and `43` to `96` minutes of waiting time, reaching its global density maximum at `4.39` minutes eruption and `80.2` minutes waiting.
+
+### Exercise 8
+
+Build a rough surface plot of `faithfuld` combining a continuous `density` raster heatmap underneath white contour lines (`z = density`) so both smooth color gradients and exact iso-density elevation rings appear together. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: fine-binning-hexagonal-overplotting-and-2d-surfaces-8
+#| echo: false
+learnr2::question(
+  "Build a rough surface plot of faithfuld combining a continuous density raster heatmap underneath white contour lines (z = density). Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: fine-binning-hexagonal-overplotting-and-2d-surfaces-8-answer
+#| echo: true
+#| fig-alt: "Raster heatmap with white contour rings of Old Faithful 2D eruption density across eruption duration (1.6 to 5.1 min) and waiting time (43 to 96 min), revealing two distinct bimodal peaks near (2.0 min, 54 min) and (4.4 min, 80 min)."
+ggplot(faithfuld, aes(x = eruptions, y = waiting)) +
+  geom_raster(aes(fill = density)) +
+  geom_contour(aes(z = density), color = "white", alpha = 0.7)
+```
+
+###
+
+When coloring contours alone without a background raster, modern **ggplot2** references internally computed contour elevation via `after_stat(level)` rather than the retired `..level..` notation.
+
+### Exercise 9
+
+Polish that bimodal Old Faithful raster-and-contour surface into a publication-ready graphic: map `fill = density` with `scale_fill_viridis_c(option = "magma")`, overlay crisp white contour rings (`bins = 8`, `linewidth = 0.45`), eliminate padded border whitespace with `scale_x_continuous(expand = c(0, 0))` and `scale_y_continuous(expand = c(0, 0))`, apply `theme_minimal()`, and add a Title-Case title, takeaway subtitle describing the two distinct eruption modes (`~2.0` min / `54` min wait vs `4.4` min / `80` min wait), readable axis and legend labels with units, and a source caption. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: fine-binning-hexagonal-overplotting-and-2d-surfaces-9
+#| echo: false
+learnr2::question(
+  "Polish that bimodal Old Faithful raster-and-contour surface into a publication-ready graphic: use the magma viridis fill scale, overlay 8 crisp white contour rings, remove axis padding with expand = c(0, 0) on both axes, apply theme_minimal(), and add a Title-Case title, takeaway subtitle describing the two distinct eruption modes (~2.0 min / 54 min wait vs 4.4 min / 80 min wait), readable axis and legend labels with units, and a source caption. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: fine-binning-hexagonal-overplotting-and-2d-surfaces-9-answer
+#| echo: true
+#| fig-alt: "Finished magma raster and white contour surface of Old Faithful geyser joint density across eruption duration (minutes) and waiting time (minutes). Activity concentrates into two separated modes: short ~2.0-minute eruptions followed by ~54-minute waits, and long ~4.4-minute eruptions followed by ~80-minute waits."
+ggplot(faithfuld, aes(x = eruptions, y = waiting)) +
+  geom_raster(aes(fill = density)) +
+  geom_contour(aes(z = density), bins = 8, color = "white", linewidth = 0.45, alpha = 0.85) +
+  scale_x_continuous(expand = c(0, 0)) +
+  scale_y_continuous(expand = c(0, 0)) +
+  scale_fill_viridis_c(option = "magma") +
+  theme_minimal() +
+  labs(
+    title = "Joint Density Surface of Old Faithful Eruption Duration and Waiting Time",
+    subtitle = "Geyser activity splits into short (~2.0 min, 54-min wait) and long (~4.4 min, 80-min wait) modes",
+    x = "Eruption Duration (minutes)",
+    y = "Waiting Time to Next Eruption (minutes)",
+    fill = "2D Density",
+    caption = "Source: Azzalini and Bowman (1990) via ggplot2::faithfuld (75 x 75 kernel density grid)"
+  )
+```
+
+###
+
+Flush `expand = c(0, 0)` axes remove the `5%` grey border around rectangular rasters, while white elevation contours trace exact equal-density slices over the continuous `"magma"` surface.
+
+### Exercise 10
+
+Look at your finished Old Faithful surface plot in `analysis.html`. Describe what this graphic shows.
+
+```{r}
+#| label: fine-binning-hexagonal-overplotting-and-2d-surfaces-10
+#| echo: false
+learnr2::question(
+  "Look at your finished Old Faithful surface plot in analysis.html. Describe what this graphic shows.",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+This 2D raster and contour plot shows waiting time in minutes on the vertical axis against eruption duration in minutes on the horizontal axis for Old Faithful geyser, colored from dark purple to bright yellow by joint density. Instead of one central peak, eruptions cluster into two separate islands: short eruptions around `2.0` minutes followed by `54`-minute waits, and long eruptions around `4.4` minutes followed by `80`-minute waits, with almost nothing in between.
+
+###
+
+Notice why marginal means (`3.5` minutes eruption, `71` minutes wait) would mislead a visitor: almost *no* eruption sits at the overall average!
+
+## Summary
+
+This tutorial covered [Chapter 5: Statistical summaries](https://ggplot2-book.org/statistical-summaries.html) from [*ggplot2: Elegant Graphics for Data Analysis*](https://ggplot2-book.org/) by Hadley Wickham, Danielle Navarro, and Thomas Lin Pedersen. You learned how **ggplot2** displays uncertainty bounds, weights county-level summaries by population size, exposes hidden data-entry anomalies through narrow histogram bins, tames `53,940`-point overplotting with **hexbin** and 2D summary bins, and renders 2D density surfaces.
+
+For deeper reading on bivariate hexagonal binning and statistical summary layers, consult Dan Carr et al.'s seminal paper *Scatterplot Matrix Techniques for Large N* (*JASA*, 1987) and the official [**ggplot2** summary-layer reference](https://ggplot2.tidyverse.org/reference/stat_summary_2d.html).
+
+### Exercise 1
+
+Render one last time. Commit and push.
+
+Open your repo on GitHub, click `analysis.qmd`, and paste the URL of that page below.
+
+```{r}
+#| label: summary-1
+#| echo: false
+learnr2::question(
+  "Render one last time. Commit and push. Open your repo on GitHub, click analysis.qmd, and paste the URL of that page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+Your answer should look like `https://github.com/your-github-username/statistical-summaries/blob/main/analysis.qmd`.
+
+###
+
+Your finished Quarto page pairs a population-weighted `midwest` poverty-by-college bubble regression (`-0.23` unweighted vs `-0.17` population-weighted) with a bimodal raster-and-contour surface of Old Faithful eruptions.
+
+### Exercise 2
+
+Publish your analysis to GitHub Pages. In a bash Terminal, run:
+
+```bash
+quarto publish gh-pages analysis.qmd
+```
+
+Paste the URL of your published page.
+
+```{r}
+#| label: summary-2
+#| echo: false
+learnr2::question(
+  "Publish your analysis to GitHub Pages. In a bash Terminal, run: quarto publish gh-pages analysis.qmd Paste the URL of your published page.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+Your answer should look like `https://your-github-username.github.io/statistical-summaries/`.
+
+###
+
+The next tutorial, "Maps," extends **ggplot2** to spatial polygon and simple-feature geometries, coordinate reference systems, map projections, and multipolygon islands.
+
+## Your Answers
+
+```{r}
+#| label: your-answers-1
+#| echo: false
+learnr2::question(
+  "How many minutes, approximately, did it take you to complete this
+  tutorial? For example, an hour and a half would be 90 minutes.",
+  type = "reflection_editable",
+  validate = "integer"
+)
+```
+
+```{r}
+#| label: your-answers-2
+#| echo: false
+learnr2::download_answers_button(filename_prefix = "statistical-summaries")
+```

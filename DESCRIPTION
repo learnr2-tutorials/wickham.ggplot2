@@ -1,0 +1,58 @@
+Package: wickham.ggplot2
+Title: Tutorials for ggplot2: Elegant Graphics for Data Analysis
+Version: 0.1.0
+Authors@R:
+    c(
+    person(given = "David",
+           family = "Kane",
+           role = c("aut", "cre", "cph"),
+           email = "dave.kane@gmail.com",
+           comment = c(ORCID = "0000-0002-6660-3934")))
+Description: Collection of tutorials, one per chapter, accompanying 'ggplot2: Elegant Graphics for Data Analysis' (3rd edition) by Hadley Wickham, Danielle Navarro, and Thomas Lin Pedersen. Students work through aesthetic mappings, individual and collective geoms, statistical summaries, spatial maps, network graphs, annotations, multi-plot patchwork layouts, position and color scales, the layered grammar of graphics, coordinate systems, faceting, themes, tidy-evaluation plot functions, and 'ggproto' and 'grid' extensions in R, using AI to build an analysis in their own Quarto document. Built with the 'learnr2' package.
+Depends: R (>= 4.1.0)
+License: MIT + file LICENSE
+Encoding: UTF-8
+Roxygen: list(markdown = TRUE)
+Config/testthat/edition: 3
+BugReports: https://github.com/learnr2-tutorials/wickham.ggplot2/issues
+URL: https://learnr2-tutorials.github.io/wickham.ggplot2/, https://github.com/learnr2-tutorials/wickham.ggplot2
+Imports:
+    learnr2
+Suggests:
+    RColorBrewer,
+    babynames,
+    broom,
+    colorspace,
+    ggforce,
+    gghighlight,
+    ggnewscale,
+    ggplot2,
+    ggraph,
+    ggrepel,
+    ggtext,
+    ggthemes,
+    gtable,
+    hexbin,
+    hms,
+    knitr,
+    mapproj,
+    maps,
+    mgcv,
+    munsell,
+    nlme,
+    ozmaps,
+    palmerpenguins,
+    patchwork,
+    purrr,
+    quarto,
+    rlang,
+    scales,
+    scico,
+    sf,
+    testthat,
+    tidygraph,
+    tidyverse,
+    viridisLite
+SystemRequirements: Quarto command line tool
+    (https://github.com/quarto-dev/quarto-cli).
+Config/roxygen2/version: 8.1.2

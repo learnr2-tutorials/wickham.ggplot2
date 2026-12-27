@@ -1,0 +1,1086 @@
+---
+title: "Maps"
+subtitle: "Polygon vertex tables, OGC simple features, layered Australian electorates, coordinate reference systems, interior holes, and island multipolygons."
+format: live-html
+engine: knitr
+toc: true
+toc-depth: 2
+learnr2:
+  ordering: 6
+---
+
+{{< include _extensions/r-wasm/live/_knitr.qmd >}}
+
+```{r}
+#| label: setup
+#| include: false
+knitr::opts_chunk$set(out.width = "90%")
+library(tidyverse)
+library(sf)
+library(ozmaps)
+library(maps)
+library(scales)
+```
+
+## Student Information
+
+```{r}
+#| label: student-information-1
+#| echo: false
+learnr2::student_info()
+```
+
+## Introduction
+
+This tutorial covers [Chapter 6: Maps](https://ggplot2-book.org/maps.html) from [*ggplot2: Elegant Graphics for Data Analysis*](https://ggplot2-book.org/) by Hadley Wickham, Danielle Navarro, and Thomas Lin Pedersen. You will learn how to map boundary vertex tables and Open Geospatial Consortium simple features in **[ggplot2](https://ggplot2.tidyverse.org/)** and **[sf](https://r-spatial.github.io/sf/)**, layer states, electoral divisions, and capital cities from **[ozmaps](https://github.com/mdsumner/ozmaps)**, reproject maps across coordinate reference systems, and unpack interior holes and coastal island archipelagos. Open this tutorial in Chrome or Edge so its voice questions work.
+
+### Exercise 1
+
+You should be doing this tutorial in a repo named `maps`. If you are not, create one and then connect to it.
+
+Create a new file, `analysis.qmd`, with the title `"Maps"` and your name as the author. In a bash Terminal, render it:
+
+```bash
+quarto render analysis.qmd
+```
+
+Open `analysis.html` with Live Server (right-click it in the Explorer → **Open with Live Server**) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to "Render" when we want you to take these steps.
+
+Create a `.gitignore` with `analysis_files` followed by a blank line. Commit and push. Use AI however you like.
+
+If `show_file()` fails, it is probably because you have not yet loaded `library(learnr2)` in the R Terminal.
+
+In the R Terminal, run `show_file(".gitignore")`. CP/CR.
+
+```{r}
+#| label: introduction-1
+#| echo: false
+learnr2::question(
+  "You should be doing this tutorial in a repo named maps. If you are not, create one and then connect to it. Create a new file, analysis.qmd, with the title \"Maps\" and your name as the author. In a bash Terminal, render it: quarto render analysis.qmd Open analysis.html with Live Server (right-click it in the Explorer -> Open with Live Server) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to \"Render\" when we want you to take these steps. Create a .gitignore with analysis_files followed by a blank line. Commit and push. Use AI however you like. If show_file() fails, it is probably because you have not yet loaded library(learnr2) in the R Terminal. In the R Terminal, run show_file(\".gitignore\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+analysis_files
+```
+
+###
+
+Geospatial graphics combine two distinct inputs: boundary coordinates that trace geographic regions and attribute tables that record demographic, political, or environmental measurements for each region.
+
+### Exercise 2
+
+Add a chunk to `analysis.qmd` that loads **[tidyverse](https://www.tidyverse.org/)**, **sf**, **ozmaps**, **[maps](https://cran.r-project.org/package=maps)**, and **[scales](https://scales.r-lib.org/)**, with `#| message: false` so startup messages stay out of the rendered page. Add `execute: echo: false` to the YAML header. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: introduction-2
+#| echo: false
+learnr2::question(
+  "Add a chunk to analysis.qmd that loads tidyverse, sf, ozmaps, maps, and scales, with #| message: false so startup messages stay out of the rendered page. Add execute: echo: false to the YAML header. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+#| message: false
+library(tidyverse)
+library(sf)
+library(ozmaps)
+library(maps)
+library(scales)
+```
+
+###
+
+Loading **tidyverse** provides **ggplot2** and **[dplyr](https://dplyr.tidyverse.org/)**, while **sf** supplies modern simple-feature geometry operations and **ozmaps** provides Australian state and federal electoral boundaries.
+
+## Polygon vertices and simple features
+
+Why did older R workflows need `1,472` coordinate rows just to outline Michigan's `83` counties, whereas modern spatial tables keep exactly one row per region? This section contrasts vertex-row county polygons joined to census college-degree rates from `midwest` against Open Geospatial Consortium simple features in `ozmap_states` and `abs_ced`, culminating in a layered electoral map of Greater Sydney.
+
+### Exercise 1
+
+Start a new chunk in `analysis.qmd` that extracts the `"michigan"` `"county"` boundary vertex table from **ggplot2**'s **maps** lookup data, converts it to a tibble, and prints it. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: polygon-vertices-and-simple-features-1
+#| echo: false
+learnr2::question(
+  "Start a new chunk in analysis.qmd that extracts the \"michigan\" \"county\" boundary vertex table from ggplot2's maps lookup data, converts it to a tibble, and prints it. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: polygon-vertices-and-simple-features-1-answer
+#| echo: true
+map_data("county", "michigan") |>
+  as_tibble()
+```
+
+###
+
+`map_data("county", "michigan")` returns `1,472` rows across `6` columns (`long`, `lat`, `group`, `order`, `region`, `subregion`), storing one row per boundary corner rather than one row per county. Michigan's `83` counties average `17.7` vertex rows apiece, with `group` identifying each closed polygon ring.
+
+### Exercise 2
+
+Visualize what those `1,472` rows physically represent before connecting them into polygons. Replace the code in that chunk with a scatterplot of `lat` on the y-axis against `long` on the x-axis (`size = 0.4`) using quick latitude-corrected map aspect scaling. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: polygon-vertices-and-simple-features-2
+#| echo: false
+learnr2::question(
+  "Visualize what those 1,472 rows physically represent before connecting them into polygons. Replace the code in that chunk with a scatterplot of lat on the y-axis against long on the x-axis (size = 0.4) using quick latitude-corrected map aspect scaling. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: polygon-vertices-and-simple-features-2-answer
+#| echo: true
+#| fig-alt: "Scatterplot of 1,472 county boundary vertices across Michigan's Upper and Lower Peninsulas from 90.4 degrees W to 82.4 degrees W and 41.7 degrees N to 47.5 degrees N. Dense strings of dots trace coastlines along Lakes Michigan, Superior, and Huron while sparser corners mark straight inland county lines."
+map_data("county", "michigan") |>
+  ggplot(aes(x = long, y = lat)) +
+  geom_point(size = 0.4) +
+  coord_quickmap()
+```
+
+###
+
+Every dot marks a polygon corner along Michigan's Upper and Lower Peninsula county lines. `coord_quickmap()` scales `1` degree of longitude by the cosine of the map's center latitude so Michigan is not stretched horizontally like an uncorrected Cartesian plot.
+
+### Exercise 3
+
+Inspect the `1990` US Census education data we want to join onto those `83` Michigan counties. Replace the code in that chunk to filter `midwest` to Michigan (`state == "MI"`) and summarize `counties`, `min_college`, `median_college`, `mean_college`, and `max_college` from adult college attainment (`percollege`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: polygon-vertices-and-simple-features-3
+#| echo: false
+learnr2::question(
+  "Inspect the 1990 US Census education data we want to join onto those 83 Michigan counties. Replace the code in that chunk to filter midwest to Michigan (state == \"MI\") and summarize counties, min_college, median_college, mean_college, and max_college from adult college attainment (percollege). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: polygon-vertices-and-simple-features-3-answer
+#| echo: true
+midwest |>
+  filter(state == "MI") |>
+  summarize(
+    counties = n(),
+    min_college = min(percollege),
+    median_college = median(percollege),
+    mean_college = mean(percollege),
+    max_college = max(percollege)
+  )
+```
+
+###
+
+Across Michigan's `83` counties, adult college attainment (`percollege`) spans more than a fourfold gap from `11.3%` in rural Lake County to `48.1%` in Washtenaw County, home to Ann Arbor and the University of Michigan. The county median (`17.4%`) sits two percentage points below the county mean (`19.4%`) because university and suburban Detroit counties pull the upper tail upward.
+
+### Exercise 4
+
+Join the Michigan county vertex table to the `83` Michigan rows of `midwest` by matching `subregion` to lowercase `county`, and draw a county polygon choropleth filled by `percollege` with `group = group`, thin white borders (`linewidth = 0.2`), and quick map aspect scaling. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: polygon-vertices-and-simple-features-4
+#| echo: false
+learnr2::question(
+  "Join the Michigan county vertex table to the 83 Michigan rows of midwest by matching subregion to lowercase county, and draw a county polygon choropleth filled by percollege with group = group, thin white borders (linewidth = 0.2), and quick map aspect scaling. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: polygon-vertices-and-simple-features-4-answer
+#| echo: true
+#| fig-alt: "Choropleth polygon map of 83 Michigan counties colored by adult college-degree percentage from 11.3% (dark blue) to 48.1% (light blue). Bright light-blue pockets highlight Washtenaw (48.1%), Oakland (37.0%), and Ingham (36.8%) in southern Michigan against darker rural northern counties."
+map_data("county", "michigan") |>
+  left_join(
+    midwest |>
+      filter(state == "MI") |>
+      mutate(subregion = str_to_lower(county)),
+    by = "subregion"
+  ) |>
+  ggplot(aes(x = long, y = lat, group = group, fill = percollege)) +
+  geom_polygon(color = "white", linewidth = 0.2) +
+  coord_quickmap()
+```
+
+###
+
+Mapping `group = group` inside `geom_polygon()` prevents boundary lines from tearing diagonally across counties, lighting up Washtenaw (`48.1%`), Oakland (`37.0%`), and Ingham (`36.8%`) across southern Michigan. Yet joining `83` county records onto `1,472` vertex rows duplicates every census variable nearly `18` times and discards geodetic projection metadata.
+
+### Exercise 5
+
+In your own words, explain why vertex-table polygon maps require `group = group` and why joining `midwest` onto the Michigan county vertex table inflates `83` counties into `1,472` rows.
+
+```{r}
+#| label: polygon-vertices-and-simple-features-5
+#| echo: false
+learnr2::question(
+  "In your own words, explain why vertex-table polygon maps require group = group and why joining midwest onto the Michigan county vertex table inflates 83 counties into 1,472 rows.",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+Because a vertex table stores one row per corner rather than one row per region, omitting `group = group` connects all `1,472` corners as a single tangled polygon across county lines. Joining county-level census data onto that table repeats each of the `83` counties' attributes on every corner of its border.
+
+###
+
+The Open Geospatial Consortium (OGC) **simple features** standard solves both flaws by packing an entire region's boundary into a single `geometry` cell so each geographic unit occupies one row.
+
+### Exercise 6
+
+Replace the code in that chunk to print `ozmap_states` from **ozmaps** and inspect how an **sf** table stores Australian states and territories. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: polygon-vertices-and-simple-features-6
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk to print ozmap_states from ozmaps and inspect how an sf table stores Australian states and territories. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: polygon-vertices-and-simple-features-6-answer
+#| echo: true
+ozmap_states
+```
+
+###
+
+`ozmap_states` is a `9`-row, `2`-column tibble (`NAME` and `geometry`) with one row for each of Australia's `6` states, `2` mainland territories, and `"Other Territories"`. Its header records `MULTIPOLYGON` geometry, bounding box (`105.55°E` to `168.00°E`, `43.63°S` to `9.23°S`), and the `GDA94` geodetic coordinate reference system.
+
+### Exercise 7
+
+Draw a simple-features map of `ozmap_states` by replacing the code in that chunk, without manually specifying longitude, latitude, or polygon group aesthetics. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: polygon-vertices-and-simple-features-7
+#| echo: false
+learnr2::question(
+  "Draw a simple-features map of ozmap_states by replacing the code in that chunk, without manually specifying longitude, latitude, or polygon group aesthetics. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: polygon-vertices-and-simple-features-7-answer
+#| echo: true
+#| fig-alt: "Simple-features map of nine Australian state and territory boundaries spanning 105 degrees E to 168 degrees E and 44 degrees S to 9 degrees S with degree graticule labels. Distant offshore islands in Other Territories extend the map frame far west and east of mainland Australia."
+ggplot(ozmap_states) +
+  geom_sf()
+```
+
+###
+
+`geom_sf()` automatically binds to the `geometry` column and pairs with `coord_sf()` to label degree graticules (`°E`, `°S`) at an accurate aspect ratio. Notice how tiny offshore islands inside `"Other Territories"` (Christmas Island near `105.6°E` and Norfolk Island near `168.0°E`) stretch the horizontal frame far past mainland Australia.
+
+### Exercise 8
+
+High-resolution boundary files often contain far more vertices than a continental overview map can display. Replace the code in that chunk to build a one-row summary tibble on `abs_ced` reporting `divisions` (row count), `raw_vertices` (total coordinate rows across `abs_ced`), and `simplified_vertices` after simplifying `abs_ced` with a `2,000`-meter tolerance (`dTolerance = 2000`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: polygon-vertices-and-simple-features-8
+#| echo: false
+learnr2::question(
+  "High-resolution boundary files often contain far more vertices than a continental overview map can display. Replace the code in that chunk to build a one-row summary tibble on abs_ced reporting divisions (row count), raw_vertices (total coordinate rows across abs_ced), and simplified_vertices after simplifying abs_ced with a 2,000-meter tolerance (dTolerance = 2000). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: polygon-vertices-and-simple-features-8-answer
+#| echo: true
+tibble(
+  divisions = nrow(abs_ced),
+  raw_vertices = nrow(st_coordinates(abs_ced)),
+  simplified_vertices = nrow(st_coordinates(st_simplify(abs_ced, dTolerance = 2000)))
+)
+```
+
+###
+
+`abs_ced` holds `151` Commonwealth Electoral Divisions across `142,292` boundary vertices, and `st_simplify()` with `dTolerance = 2000` trims `93%` of those corners down to `10,032` vertices for brisk continental rendering while keeping all `151` divisions intact.
+
+### Exercise 9
+
+Layer three spatial datasets onto one national Australian map by replacing the code in that chunk: first `ozmap_states` excluding `"Other Territories"` filled by `NAME` (`alpha = 0.35`, legend hidden), second `abs_ced` simplified at a `2,000`-meter tolerance with transparent `fill = NA` and thin grey borders (`linewidth = 0.2`), and third dark-red points (`size = 2`) for the `8` capital cities (`Sydney` at `151.21, -33.87`, `Melbourne` at `144.96, -37.81`, `Brisbane` at `153.03, -27.47`, `Perth` at `115.86, -31.95`, `Adelaide` at `138.60, -34.93`, `Canberra` at `149.13, -35.28`, `Hobart` at `147.33, -42.88`, and `Darwin` at `130.85, -12.46`). Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: polygon-vertices-and-simple-features-9
+#| echo: false
+learnr2::question(
+  "Layer three spatial datasets onto one national Australian map by replacing the code in that chunk: first ozmap_states excluding \"Other Territories\" filled by NAME (alpha = 0.35, legend hidden), second abs_ced simplified at a 2,000-meter tolerance with transparent fill = NA and thin grey borders (linewidth = 0.2), and third dark-red points (size = 2) for the 8 capital cities (Sydney at 151.21, -33.87, Melbourne at 144.96, -37.81, Brisbane at 153.03, -27.47, Perth at 115.86, -31.95, Adelaide at 138.60, -34.93, Canberra at 149.13, -35.28, Hobart at 147.33, -42.88, and Darwin at 130.85, -12.46). Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: polygon-vertices-and-simple-features-9-answer
+#| echo: true
+#| fig-alt: "Layered map of mainland Australia and Tasmania showing eight pastel-shaded states and territories, thin grey borders for 151 federal electoral divisions, and eight dark-red capital city dots. Electoral borders pack densely into dark clusters around Sydney, Melbourne, Brisbane, Perth, and Adelaide while outback divisions span vast interiors."
+ggplot() +
+  geom_sf(
+    data = filter(ozmap_states, NAME != "Other Territories"),
+    aes(fill = NAME),
+    alpha = 0.35,
+    show.legend = FALSE
+  ) +
+  geom_sf(
+    data = st_simplify(abs_ced, dTolerance = 2000),
+    fill = NA,
+    color = "grey35",
+    linewidth = 0.2
+  ) +
+  geom_point(
+    data = tibble(
+      capital = c("Sydney", "Melbourne", "Brisbane", "Perth", "Adelaide", "Canberra", "Hobart", "Darwin"),
+      lon = c(151.21, 144.96, 153.03, 115.86, 138.60, 149.13, 147.33, 130.85),
+      lat = c(-33.87, -37.81, -27.47, -31.95, -34.93, -35.28, -42.88, -12.46)
+    ),
+    aes(x = lon, y = lat),
+    color = "firebrick",
+    size = 2
+  ) +
+  coord_sf()
+```
+
+###
+
+Stacking two `geom_sf()` layers beneath an ordinary `geom_point()` layer shows that Australia's `151` population-equalized electorates crowd so tightly around the five largest state capitals that metropolitan seats appear as solid dark smudges at continental scale.
+
+### Exercise 10
+
+Zoom into that dense Sydney cluster to resolve individual metropolitan electorates! Replace the code in that chunk to plot full-resolution `abs_ced` (`fill = "grey93"`, `color = "grey35"`, `linewidth = 0.25`) overlaid with a dark-red point at central Sydney (`lon = 151.21`, `lat = -33.87`), restricting the spatial coordinate window to `xlim = c(150.85, 151.34)` and `ylim = c(-34.08, -33.70)`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: polygon-vertices-and-simple-features-10
+#| echo: false
+learnr2::question(
+  "Zoom into that dense Sydney cluster to resolve individual metropolitan electorates! Replace the code in that chunk to plot full-resolution abs_ced (fill = \"grey93\", color = \"grey35\", linewidth = 0.25) overlaid with a dark-red point at central Sydney (lon = 151.21, lat = -33.87), restricting the spatial coordinate window to xlim = c(150.85, 151.34) and ylim = c(-34.08, -33.70). Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: polygon-vertices-and-simple-features-10-answer
+#| echo: true
+#| fig-alt: "Zoomed map of 25 Greater Sydney federal electoral divisions between 150.85 degrees E and 151.34 degrees E and 34.08 degrees S and 33.70 degrees S with a dark-red dot at central Sydney near Port Jackson. Compact inner-harbor divisions surround the red dot while larger suburban divisions fan outward to the west, north, and south."
+ggplot() +
+  geom_sf(data = abs_ced, fill = "grey93", color = "grey35", linewidth = 0.25) +
+  geom_point(
+    data = tibble(lon = 151.21, lat = -33.87),
+    aes(x = lon, y = lat),
+    color = "firebrick",
+    size = 2.5
+  ) +
+  coord_sf(xlim = c(150.85, 151.34), ylim = c(-34.08, -33.70))
+```
+
+###
+
+Passing `xlim` and `ylim` inside `coord_sf()` crops the viewport cleanly onto `25` Greater Sydney divisions around Port Jackson and Botany Bay without tearing coastal polygons. When annotating zoomed maps with `geom_sf_label()` or `geom_sf_text()`, **sf** warns if the data use unprojected longitude/latitude because `st_point_on_surface()` assumes flat planar coordinates unless you project first.
+
+### Exercise 11
+
+Polish the Greater Sydney electoral map into a finished choropleth. Compute each division's land area in square kilometers (`area_km2`), fill divisions on a base-`10` logarithmic viridis scale with `" km²"` comma-formatted labels and crisp white borders (`linewidth = 0.25`), mark central Sydney (`151.21`, `-33.87`) with a dark-red point, zoom to `xlim = c(150.85, 151.34)` and `ylim = c(-34.08, -33.70)`, apply `theme_void()`, and add a Title-Case title, a takeaway subtitle noting inner-harbor `Grayndler` (`27.0` km²) and `Wentworth` (`28.5` km²), a readable legend title, and a source caption. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: polygon-vertices-and-simple-features-11
+#| echo: false
+learnr2::question(
+  "Polish the Greater Sydney electoral map into a finished choropleth. Compute each division's land area in square kilometers (area_km2), fill divisions on a base-10 logarithmic viridis scale with \" km²\" comma-formatted labels and crisp white borders (linewidth = 0.25), mark central Sydney (151.21, -33.87) with a dark-red point, zoom to xlim = c(150.85, 151.34) and ylim = c(-34.08, -33.70), apply theme_void(), and add a Title-Case title, a takeaway subtitle noting inner-harbor Grayndler (27.0 km²) and Wentworth (28.5 km²), a readable legend title, and a source caption. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: polygon-vertices-and-simple-features-11-answer
+#| echo: true
+#| fig-alt: "Polished choropleth map of Greater Sydney federal electoral divisions colored on a log10 viridis scale by land area in square kilometers, with a dark-red dot at central Sydney. Deep purple inner-harbor divisions including Grayndler (27.0 km2) and Wentworth (28.5 km2) cluster around Sydney Harbour, transitioning to teal and yellow outer suburban divisions."
+abs_ced |>
+  mutate(area_km2 = as.numeric(st_area(geometry)) / 1e6) |>
+  ggplot() +
+  geom_sf(aes(fill = area_km2), color = "white", linewidth = 0.25) +
+  geom_point(
+    data = tibble(lon = 151.21, lat = -33.87),
+    aes(x = lon, y = lat),
+    color = "firebrick",
+    size = 2.8
+  ) +
+  coord_sf(xlim = c(150.85, 151.34), ylim = c(-34.08, -33.70)) +
+  scale_fill_viridis_c(trans = "log10", labels = label_comma(suffix = " km²")) +
+  theme_void() +
+  labs(
+    title = "Federal Electoral Divisions Across Greater Sydney",
+    subtitle = "Inner-harbor Grayndler (27.0 km²) and Wentworth (28.5 km²) pack a full voter quota into compact urban seats",
+    fill = "Land Area",
+    caption = "Source: Australian Bureau of Statistics (2016) via ozmaps::abs_ced (red dot marks central Sydney)"
+  )
+```
+
+###
+
+Finished maps use `theme_void()` to clear away coordinate tick clutter so the coastline and geographic gradient speak directly: inner-harbor `Grayndler` (`27.0` km²) and `Wentworth` (`28.5` km²) cover less than a twentieth of outer-ring Sydney divisions while representing the same voter quota.
+
+### Exercise 12
+
+Look at your finished Greater Sydney electoral map in `analysis.html`. Describe what this graphic shows.
+
+```{r}
+#| label: polygon-vertices-and-simple-features-12
+#| echo: false
+learnr2::question(
+  "Look at your finished Greater Sydney electoral map in analysis.html. Describe what this graphic shows.",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+This zoomed choropleth maps Greater Sydney's federal electoral divisions colored by land area on a logarithmic viridis scale around a red marker at central Sydney. High-density harbor-side seats like `Grayndler` (`27.0` km²), `Wentworth` (`28.5` km²), `Barton` (`39.7` km²), and `Sydney` (`41.0` km²) appear in deep purple at the urban core, expanding into green and yellow divisions toward the metropolitan fringe.
+
+###
+
+Having layered states, electorates, and point markers in geographic coordinates, we are ready to commit our progress and examine map projections and complex `MULTIPOLYGON` geometries.
+
+### Exercise 13
+
+Commit `analysis.qmd` with the message below, and push.
+
+```default
+Map Michigan counties and Greater Sydney electoral divisions
+```
+
+In the bash Terminal, run `git log --oneline -3`. CP/CR.
+
+```{r}
+#| label: polygon-vertices-and-simple-features-13
+#| echo: false
+learnr2::question(
+  "Commit analysis.qmd with the message below, and push. Map Michigan counties and Greater Sydney electoral divisions In the bash Terminal, run git log --oneline -3. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+maps $ git log --oneline -3
+8b4e21a Map Michigan counties and Greater Sydney electoral divisions
+3c19d04 Initial setup with analysis.qmd and .gitignore
+```
+
+###
+
+Next we inspect how geodetic datums, conformal conic projections, interior rings, and island casting work inside **sf**.
+
+## Map projections and multipolygon geometry
+
+Why can no flat map preserve both exact local shapes and exact surface areas across an ellipsoidal planet, and how do simple features pack enclaves and `69`-island archipelagos into single rows? This section compares `EPSG:4283` and `EPSG:3112` on `abs_ced`, dissects `Eden-Monaro`'s interior capital hole and `Dawson`'s Queensland islands, and maps the `60,404`-fold area disparity across Australia's `151` federal electorates.
+
+### Exercise 1
+
+Start a new chunk at the bottom of `analysis.qmd` that extracts and prints the coordinate reference system metadata of `abs_ced`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: map-projections-and-multipolygon-geometry-1
+#| echo: false
+learnr2::question(
+  "Start a new chunk at the bottom of analysis.qmd that extracts and prints the coordinate reference system metadata of abs_ced. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: map-projections-and-multipolygon-geometry-1-answer
+#| echo: true
+st_crs(abs_ced)
+```
+
+###
+
+`st_crs(abs_ced)` prints the Well-Known Text (WKT) definition for `EPSG:4283` (`GDA94`), an ellipsoidal geodetic datum measuring coordinates in degrees on the `GRS 1980` reference ellipsoid (`st_crs(abs_ced) == st_crs(4283)` evaluates to `TRUE`). Regional datums such as North America's `NAD83` (`EPSG:4269`) and global `WGS84` (`EPSG:4326`) pair similar ellipsoids with distinct tectonic anchor points.
+
+### Exercise 2
+
+Reproject Australia's electoral divisions from geographic longitude/latitude (`EPSG:4283`) into the Geoscience Australia Lambert projection (`EPSG:3112`). Replace the code in that second chunk to simplify `abs_ced` with a `3,000`-meter tolerance (`dTolerance = 3000`) and plot it (`fill = "grey92"`, `color = "grey35"`, `linewidth = 0.2`) using `EPSG:3112` in the spatial coordinate system. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: map-projections-and-multipolygon-geometry-2
+#| echo: false
+learnr2::question(
+  "Reproject Australia's electoral divisions from geographic longitude/latitude (EPSG:4283) into the Geoscience Australia Lambert projection (EPSG:3112). Replace the code in that second chunk to simplify abs_ced with a 3,000-meter tolerance (dTolerance = 3000) and plot it (fill = \"grey92\", color = \"grey35\", linewidth = 0.2) using EPSG:3112 in the spatial coordinate system. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: map-projections-and-multipolygon-geometry-2-answer
+#| echo: true
+#| fig-alt: "Map of Australia's 151 federal electoral divisions reprojected into EPSG:3112 Geoscience Australia Lambert conic projection. Longitude meridians converge gently southward around 134 degrees E and parallels curve smoothly across the continent from Western Australia to Norfolk Island."
+abs_ced |>
+  st_simplify(dTolerance = 3000) |>
+  ggplot() +
+  geom_sf(fill = "grey92", color = "grey35", linewidth = 0.2) +
+  coord_sf(crs = st_crs(3112))
+```
+
+###
+
+Setting `coord_sf(crs = st_crs(3112))` reprojects every layer into Geoscience Australia Lambert (`Lambert Conic Conformal`), curving parallels and converging meridians symmetrically around `134°E` between standard parallels `18°S` and `36°S`. Because no flat map can simultaneously preserve both local shapes (conformal projections like `EPSG:3112`) and exact surface areas (equal-area projections like Australian Albers `EPSG:3577`), choosing a CRS means choosing which geometric property matters most.
+
+### Exercise 3
+
+Inspect how a single `MULTIPOLYGON` row encodes disconnected islands and interior holes! Replace the code in that second chunk to filter `abs_ced` to `"Eden-Monaro"`, extract its `geometry` column, cast it into individual `"POLYGON"` pieces, and build a tibble showing `polygon_id`, `rings` (number of coordinate rings per polygon), `area_km2` rounded to `2` decimal places, and `geometry`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: map-projections-and-multipolygon-geometry-3
+#| echo: false
+learnr2::question(
+  "Inspect how a single MULTIPOLYGON row encodes disconnected islands and interior holes! Replace the code in that second chunk to filter abs_ced to \"Eden-Monaro\", extract its geometry column, cast it into individual \"POLYGON\" pieces, and build a tibble showing polygon_id, rings (number of coordinate rings per polygon), area_km2 rounded to 2 decimal places, and geometry. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: map-projections-and-multipolygon-geometry-3-answer
+#| echo: true
+tibble(
+  geometry = abs_ced |>
+    filter(NAME == "Eden-Monaro") |>
+    pull(geometry) |>
+    st_cast("POLYGON")
+) |>
+  mutate(
+    polygon_id = row_number(),
+    rings = lengths(geometry),
+    area_km2 = round(as.numeric(st_area(geometry)) / 1e6, 2),
+    .before = geometry
+  )
+```
+
+###
+
+`st_cast("POLYGON")` splits `Eden-Monaro` into `2` polygons: polygon `1` has `1` ring covering `0.82` km², while polygon `2` spans `41,305.53` km² and has `2` rings—an outer boundary plus an interior hole!
+
+### Exercise 4
+
+See what fills that interior hole inside `Eden-Monaro`! Replace the code in that second chunk to layer `"Eden-Monaro"` from `abs_ced` (`fill = "steelblue"`, `alpha = 0.45`, `color = "steelblue4"`, `linewidth = 0.5`) beneath the `"Australian Capital Territory"` boundary from `ozmap_states` (`fill = NA`, `color = "firebrick"`, `linewidth = 0.6`). Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: map-projections-and-multipolygon-geometry-4
+#| echo: false
+learnr2::question(
+  "See what fills that interior hole inside Eden-Monaro! Replace the code in that second chunk to layer \"Eden-Monaro\" from abs_ced (fill = \"steelblue\", alpha = 0.45, color = \"steelblue4\", linewidth = 0.5) beneath the \"Australian Capital Territory\" boundary from ozmap_states (fill = NA, color = \"firebrick\", linewidth = 0.6). Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: map-projections-and-multipolygon-geometry-4-answer
+#| echo: true
+#| fig-alt: "Simple-features map of the Eden-Monaro electoral division in southeastern New South Wales shaded in semi-transparent blue with an unshaded interior cutout outlined in dark red. The red Australian Capital Territory border fits snugly inside Eden-Monaro's northwest hole."
+ggplot() +
+  geom_sf(
+    data = filter(abs_ced, NAME == "Eden-Monaro"),
+    fill = "steelblue",
+    alpha = 0.45,
+    color = "steelblue4",
+    linewidth = 0.5
+  ) +
+  geom_sf(
+    data = filter(ozmap_states, NAME == "Australian Capital Territory"),
+    fill = NA,
+    color = "firebrick",
+    linewidth = 0.6
+  ) +
+  coord_sf()
+```
+
+###
+
+Because Australian federal electoral divisions never cross state or territory borders, `Eden-Monaro` wraps completely around the `2,348.15` km² Australian Capital Territory (`Canberra`), leaving a white interior cutout traced exactly by the red territory line.
+
+### Exercise 5
+
+Locate `Eden-Monaro`'s tiny `0.82` km² first polygon along the Pacific coast! Replace the code in that second chunk to plot `"Eden-Monaro"` zoomed tightly to `xlim = c(150.10, 150.28)` and `ylim = c(-36.32, -36.18)`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: map-projections-and-multipolygon-geometry-5
+#| echo: false
+learnr2::question(
+  "Locate Eden-Monaro's tiny 0.82 km² first polygon along the Pacific coast! Replace the code in that second chunk to plot \"Eden-Monaro\" zoomed tightly to xlim = c(150.10, 150.28) and ylim = c(-36.32, -36.18). Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: map-projections-and-multipolygon-geometry-5-answer
+#| echo: true
+#| fig-alt: "Zoomed coastal map of Eden-Monaro from 150.10 degrees E to 150.28 degrees E and 36.32 degrees S to 36.18 degrees S. The mainland coastline occupies the left half while small oval Montague Island sits offshore near 150.23 degrees E, 36.25 degrees S."
+abs_ced |>
+  filter(NAME == "Eden-Monaro") |>
+  ggplot() +
+  geom_sf(fill = "steelblue", alpha = 0.5, color = "steelblue4", linewidth = 0.5) +
+  coord_sf(xlim = c(150.10, 150.28), ylim = c(-36.32, -36.18))
+```
+
+###
+
+Zooming to `150.10°E`–`150.28°E` reveals Montague Island (`Barunguba`, `0.82` km²) sitting `9` kilometers east of the Narooma mainland coast, stored cleanly alongside the enclave-punctured mainland inside one `MULTIPOLYGON`.
+
+### Exercise 6
+
+Now unpack an entire island archipelago inside Queensland's coastal `"Dawson"` division! Replace the code in that second chunk to extract `"Dawson"`'s `geometry` from `abs_ced`, cast it to `"POLYGON"`, and build a tibble of `polygon_id`, `area_km2` rounded to `2` decimal places, and `geometry`, sorted from largest to smallest area. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: map-projections-and-multipolygon-geometry-6
+#| echo: false
+learnr2::question(
+  "Now unpack an entire island archipelago inside Queensland's coastal \"Dawson\" division! Replace the code in that second chunk to extract \"Dawson\"'s geometry from abs_ced, cast it to \"POLYGON\", and build a tibble of polygon_id, area_km2 rounded to 2 decimal places, and geometry, sorted from largest to smallest area. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: map-projections-and-multipolygon-geometry-6-answer
+#| echo: true
+tibble(
+  geometry = abs_ced |>
+    filter(NAME == "Dawson") |>
+    pull(geometry) |>
+    st_cast("POLYGON")
+) |>
+  mutate(
+    polygon_id = row_number(),
+    area_km2 = round(as.numeric(st_area(geometry)) / 1e6, 2),
+    .before = geometry
+  ) |>
+  arrange(desc(area_km2))
+```
+
+###
+
+`Dawson` decomposes into `70` constituent polygons: polygon `#69` is the `11,100.16` km² Queensland mainland division between Mackay and Townsville, while the other `69` polygons are Whitsunday and Great Barrier Reef islands totaling `365.83` km², led by Whitsunday Island (`106.05` km²) and Hook Island (`53.70` km²).
+
+### Exercise 7
+
+Isolate and map only `Dawson`'s `69` offshore islands! Replace the code in that second chunk to wrap `Dawson`'s cast `"POLYGON"` geometries in an **sf** table, compute `area_km2`, filter to polygons under `1,000` km² (excluding the `11,100.16` km² mainland), and map the `69` islands colored by `area_km2` on a log10 viridis fill scale. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: map-projections-and-multipolygon-geometry-7
+#| echo: false
+learnr2::question(
+  "Isolate and map only Dawson's 69 offshore islands! Replace the code in that second chunk to wrap Dawson's cast \"POLYGON\" geometries in an sf table, compute area_km2, filter to polygons under 1,000 km² (excluding the 11,100.16 km² mainland), and map the 69 islands colored by area_km2 on a log10 viridis fill scale. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: map-projections-and-multipolygon-geometry-7-answer
+#| echo: true
+#| fig-alt: "Simple-features map of 69 offshore Whitsunday and coastal islands in Queensland's Dawson electorate from 148.4 degrees E to 149.7 degrees E and 21.2 degrees S to 20.0 degrees S, colored on a log10 viridis scale by island area. Bright yellow Whitsunday Island (106.05 km2) and green Hook Island (53.70 km2) anchor the northern cluster above dozens of smaller purple and teal islands."
+st_sf(
+  geometry = abs_ced |>
+    filter(NAME == "Dawson") |>
+    pull(geometry) |>
+    st_cast("POLYGON")
+) |>
+  mutate(area_km2 = as.numeric(st_area(geometry)) / 1e6) |>
+  filter(area_km2 < 1000) |>
+  ggplot(aes(fill = area_km2)) +
+  geom_sf(color = "grey20", linewidth = 0.25) +
+  scale_fill_viridis_c(trans = "log10") +
+  coord_sf()
+```
+
+###
+
+Removing mainland polygon `#69` zooms automatically onto the `69`-island Whitsunday chain along `148.4°E`–`149.7°E`, contrasting bright-yellow Whitsunday Island (`106.05` km²) and Hook Island (`53.70` km²) against tiny `0.11` km² coral islets.
+
+### Exercise 8
+
+In your own words, explain why both `Eden-Monaro` and `Dawson` require `MULTIPOLYGON` geometries and what changes when you switch the map's spatial coordinate system from `EPSG:4283` to `EPSG:3112`.
+
+```{r}
+#| label: map-projections-and-multipolygon-geometry-8
+#| echo: false
+learnr2::question(
+  "In your own words, explain why both Eden-Monaro and Dawson require MULTIPOLYGON geometries and what changes when you switch the map's spatial coordinate system from EPSG:4283 to EPSG:3112.",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+`Eden-Monaro` combines an offshore island (`0.82` km²) with a mainland polygon pierced by an interior hole for the Australian Capital Territory, while `Dawson` unites `1` coastal mainland tract with `69` offshore Whitsunday islands inside a single row. Switching from `EPSG:4283` (`GDA94` longitude/latitude degrees) to `EPSG:3112` projects those ellipsoidal coordinates onto Geoscience Australia's conformal Lambert cone in planar meters.
+
+###
+
+Alongside vector polygons, geospatial workflows often layer satellite or elevation GeoTIFF rasters read via **[stars](https://r-spatial.github.io/stars/)** or **[terra](https://rspatial.github.io/terra/)**, using `st_transform()` so vector boundaries and points match the raster's coordinate reference system.
+
+### Exercise 9
+
+Quantify the land-area gulf across all `151` Australian federal electoral divisions! Replace the code in that second chunk to compute `area_km2` for every row of `abs_ced`, drop the geometry column, convert to a tibble, and summarize `divisions`, `under_50_km2` (count below `50` km²), `over_100k_km2` (count above `100,000` km²), `min_km2`, `median_km2`, and `max_km2` (each rounded to `1` decimal place). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: map-projections-and-multipolygon-geometry-9
+#| echo: false
+learnr2::question(
+  "Quantify the land-area gulf across all 151 Australian federal electoral divisions! Replace the code in that second chunk to compute area_km2 for every row of abs_ced, drop the geometry column, convert to a tibble, and summarize divisions, under_50_km2 (count below 50 km²), over_100k_km2 (count above 100,000 km²), min_km2, median_km2, and max_km2 (each rounded to 1 decimal place). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: map-projections-and-multipolygon-geometry-9-answer
+#| echo: true
+abs_ced |>
+  mutate(area_km2 = as.numeric(st_area(geometry)) / 1e6) |>
+  st_drop_geometry() |>
+  as_tibble() |>
+  summarize(
+    divisions = n(),
+    under_50_km2 = sum(area_km2 < 50),
+    over_100k_km2 = sum(area_km2 > 100000),
+    min_km2 = round(min(area_km2), 1),
+    median_km2 = round(median(area_km2), 1),
+    max_km2 = round(max(area_km2), 1)
+  )
+```
+
+###
+
+Equal voter quotas across extreme population-density differences create a `60,404`-fold range in electorate size: `11` inner-city divisions cover less than `50` km² (down to `27.0` km² in `Grayndler`), the median seat spans `349.4` km², and `10` outback divisions top `100,000` km²—peaking at `1,630,444.2` km² (`1.63` million km²) in Western Australia's `Durack` and `1,352,041.2` km² in Northern Territory's `Lingiari`!
+
+### Exercise 10
+
+Test what happens when you map such extreme right-skewed spatial areas on a default linear fill scale. Replace the code in that second chunk to compute `area_km2` on `abs_ced`, simplify geometries at a `3,000`-meter tolerance, and plot all `151` divisions filled by raw `area_km2` with thin white borders (`linewidth = 0.12`) in `EPSG:3112`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: map-projections-and-multipolygon-geometry-10
+#| echo: false
+learnr2::question(
+  "Test what happens when you map such extreme right-skewed spatial areas on a default linear fill scale. Replace the code in that second chunk to compute area_km2 on abs_ced, simplify geometries at a 3,000-meter tolerance, and plot all 151 divisions filled by raw area_km2 with thin white borders (linewidth = 0.12) in EPSG:3112. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: map-projections-and-multipolygon-geometry-10-answer
+#| echo: true
+#| fig-alt: "Projected EPSG:3112 choropleth map of 151 Australian federal electoral divisions filled on a default linear scale by land area up to 1.63 million km2. Outback Durack and Lingiari appear in pale blue while more than 140 coastal and regional divisions collapse into an almost uniform dark navy."
+abs_ced |>
+  mutate(area_km2 = as.numeric(st_area(geometry)) / 1e6) |>
+  st_simplify(dTolerance = 3000) |>
+  ggplot(aes(fill = area_km2)) +
+  geom_sf(color = "white", linewidth = 0.12) +
+  coord_sf(crs = st_crs(3112))
+```
+
+###
+
+On an unlogged linear scale, `Durack` (`1.63` million km²) and `Lingiari` (`1.35` million km²) monopolize the pale end of the color bar while `90%` of Australia's divisions compress into an indistinguishable dark-navy band.
+
+### Exercise 11
+
+Polish the projected `EPSG:3112` electoral-area map into a publication-ready graphic. Layer `abs_ced` (computing `area_km2` before `3,000`-meter simplification, with thin white borders `linewidth = 0.1`) beneath crisp dark-grey state boundaries from `ozmap_states` excluding `"Other Territories"` (`fill = NA`, `linewidth = 0.35`), reproject into `EPSG:3112`, map `area_km2` onto a base-`10` logarithmic viridis fill scale with comma labels, apply `theme_void()`, and add a Title-Case title, a takeaway subtitle contrasting `11` urban divisions under `50` km² (`Grayndler` at `27.0` km²) against outback `Durack` at `1.63` million km², a readable legend title (`"Area (km²)"`), and a source caption. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: map-projections-and-multipolygon-geometry-11
+#| echo: false
+learnr2::question(
+  "Polish the projected EPSG:3112 electoral-area map into a publication-ready graphic. Layer abs_ced (computing area_km2 before 3,000-meter simplification, with thin white borders linewidth = 0.1) beneath crisp dark-grey state boundaries from ozmap_states excluding \"Other Territories\" (fill = NA, linewidth = 0.35), reproject into EPSG:3112, map area_km2 onto a base-10 logarithmic viridis fill scale with comma labels, apply theme_void(), and add a Title-Case title, a takeaway subtitle contrasting 11 urban divisions under 50 km² (Grayndler at 27.0 km²) against outback Durack at 1.63 million km², a readable legend title (\"Area (km²)\"), and a source caption. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: map-projections-and-multipolygon-geometry-11-answer
+#| echo: true
+#| fig-alt: "Polished EPSG:3112 Lambert-projected choropleth map of 151 Australian federal electoral divisions colored on a log10 viridis scale by land area from 27.0 km2 to 1.63 million km2, overlaid with dark-grey state boundaries. Deep purple specks mark compact metropolitan divisions around Sydney and Melbourne, stepping through teal farming belts to bright yellow outback Durack, Lingiari, Grey, and O'Connor."
+ggplot() +
+  geom_sf(
+    data = abs_ced |>
+      mutate(area_km2 = as.numeric(st_area(geometry)) / 1e6) |>
+      st_simplify(dTolerance = 3000),
+    aes(fill = area_km2),
+    color = "white",
+    linewidth = 0.1
+  ) +
+  geom_sf(
+    data = filter(ozmap_states, NAME != "Other Territories"),
+    fill = NA,
+    color = "grey15",
+    linewidth = 0.35
+  ) +
+  coord_sf(crs = st_crs(3112)) +
+  scale_fill_viridis_c(trans = "log10", labels = label_comma()) +
+  theme_void() +
+  labs(
+    title = "Land Area of Australian Federal Electoral Divisions",
+    subtitle = "Eleven inner-city divisions cover under 50 km² (Grayndler: 27.0 km²), while outback Durack spans 1.63 million km²",
+    fill = "Area (km²)",
+    caption = "Source: Australian Bureau of Statistics (2016) via ozmaps::abs_ced (151 divisions, EPSG:3112 Lambert projection)"
+  )
+```
+
+###
+
+Combining a `log10` viridis scale with `EPSG:3112` and `theme_void()` resolves nearly five orders of magnitude cleanly across the continent—from purple metropolitan dots below `50` km² through green wheat-belt seats (`1,000`–`50,000` km²) to bright-yellow outback electorates exceeding `1,000,000` km².
+
+### Exercise 12
+
+Look at your finished projected Australian electoral-area map in `analysis.html`. Describe what this graphic shows.
+
+```{r}
+#| label: map-projections-and-multipolygon-geometry-12
+#| echo: false
+learnr2::question(
+  "Look at your finished projected Australian electoral-area map in analysis.html. Describe what this graphic shows.",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+This Lambert-projected (`EPSG:3112`) choropleth maps the land area in square kilometers of Australia's `151` federal electoral divisions on a base-`10` logarithmic color scale, bounded by state and territory borders. Because every division represents roughly equal voter populations, dense coastal capitals shrink seats below `50` km² (`27.0` km² in `Grayndler`), whereas sparsely populated interior divisions expand past one million square kilometers in `Lingiari` (`1.35` million km²) and `Durack` (`1.63` million km²).
+
+###
+
+Computing `st_area()` on the original `GDA94` ellipsoidal geometry *before* calling `st_simplify()` ensures that simplifying borders for fast visual rendering never distorts the underlying physical area values.
+
+## Summary
+
+This tutorial covered [Chapter 6: Maps](https://ggplot2-book.org/maps.html) from [*ggplot2: Elegant Graphics for Data Analysis*](https://ggplot2-book.org/) by Hadley Wickham, Danielle Navarro, and Thomas Lin Pedersen. You learned how to map boundary vertex tables and Open Geospatial Consortium simple features in **ggplot2** and **sf**, layer states, electoral divisions, and capital cities from **ozmaps**, reproject maps across coordinate reference systems, and unpack interior holes and coastal island archipelagos.
+
+For deeper coverage of map projections, spatial joins, and raster-vector workflows in R, read [*Geocomputation with R*](https://r.geocompx.org/) by Robin Lovelace, Jakub Nowosad, and Jannes Muenchow, and explore global and US Census vector boundaries via **[rnaturalearth](https://docs.ropensci.org/rnaturalearth/)** and **[tigris](https://github.com/walkerke/tigris)**.
+
+### Exercise 1
+
+Render one last time. Commit and push.
+
+Open your repo on GitHub, click `analysis.qmd`, and paste the URL of that page below.
+
+```{r}
+#| label: summary-1
+#| echo: false
+learnr2::question(
+  "Render one last time. Commit and push. Open your repo on GitHub, click analysis.qmd, and paste the URL of that page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+Your answer should look like `https://github.com/your-github-username/maps/blob/main/analysis.qmd`.
+
+###
+
+Your completed Quarto report pairs a zoomed Greater Sydney electoral map (`27.0` km² `Grayndler` and `28.5` km² `Wentworth`) with a Lambert-projected continental choropleth spanning `151` divisions up to `1.63` million km² `Durack`.
+
+### Exercise 2
+
+Publish your analysis to GitHub Pages. In a bash Terminal, run:
+
+```bash
+quarto publish gh-pages analysis.qmd
+```
+
+Paste the URL of your published page.
+
+```{r}
+#| label: summary-2
+#| echo: false
+learnr2::question(
+  "Publish your analysis to GitHub Pages. In a bash Terminal, run: quarto publish gh-pages analysis.qmd Paste the URL of your published page.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+Your answer should look like `https://your-github-username.github.io/maps/`.
+
+###
+
+The next tutorial, "Networks," introduces tidy graph tables and node-edge layouts for visualizing relational data and hierarchical trees.
+
+## Your Answers
+
+```{r}
+#| label: your-answers-1
+#| echo: false
+learnr2::question(
+  "How many minutes, approximately, did it take you to complete this
+  tutorial? For example, an hour and a half would be 90 minutes.",
+  type = "reflection_editable",
+  validate = "integer"
+)
+```
+
+```{r}
+#| label: your-answers-2
+#| echo: false
+learnr2::download_answers_button(filename_prefix = "maps")
+```

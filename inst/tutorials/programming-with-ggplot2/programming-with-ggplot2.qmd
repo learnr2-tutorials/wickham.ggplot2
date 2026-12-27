@@ -1,0 +1,1059 @@
+---
+title: "Programming with ggplot2"
+subtitle: "Reusable component objects, ... argument forwarding, conditional list() bundles, tidy-evaluation embracing, data-prep helpers, and functional purrr pipelines."
+format: live-html
+engine: knitr
+toc: true
+toc-depth: 2
+learnr2:
+  ordering: 18
+---
+
+{{< include _extensions/r-wasm/live/_knitr.qmd >}}
+
+```{r}
+#| label: setup
+#| include: false
+knitr::opts_chunk$set(out.width = "90%")
+library(tidyverse)
+library(palmerpenguins)
+library(patchwork)
+library(scales)
+library(ggthemes)
+```
+
+## Student Information
+
+```{r}
+#| label: student-information-1
+#| echo: false
+learnr2::student_info()
+```
+
+## Introduction
+
+This tutorial covers [Chapter 18: Programming with ggplot2](https://ggplot2-book.org/programming.html) from [*ggplot2: Elegant Graphics for Data Analysis*](https://ggplot2-book.org/) by Hadley Wickham, Danielle Navarro, and Thomas Lin Pedersen. You will learn how to eliminate fragile copy-pasted plotting code by saving single **ggplot2** components, writing flexible wrapper functions that forward `...`, bundling conditional multi-layer lists (`NULL` elements ignored automatically), embracing user-supplied column names inside `aes()` (`{{{ var }}}`), separating data-reshaping helpers from plot constructors, and mapping **[purrr](https://purrr.tidyverse.org/)** + **[patchwork](https://patchwork.data-imaginist.com/)** over variable lists. Open this tutorial in Chrome or Edge so its voice questions work.
+
+### Exercise 1
+
+You should be doing this tutorial in a repo named `programming-with-ggplot2`. If you are not, create one and then connect to it.
+
+Create a new file, `analysis.qmd`, with the title `"Programming with ggplot2"` and your name as the author. In a bash Terminal, render it:
+
+```bash
+quarto render analysis.qmd
+```
+
+Open `analysis.html` with Live Server (right-click it in the Explorer → **Open with Live Server**) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to "Render" when we want you to take these steps.
+
+Create a `.gitignore` with `analysis_files` followed by a blank line. Commit and push. Use AI however you like.
+
+If `show_file()` fails, it is probably because you have not yet loaded `library(learnr2)` in the R Terminal.
+
+In the R Terminal, run `show_file(".gitignore")`. CP/CR.
+
+```{r}
+#| label: introduction-1
+#| echo: false
+learnr2::question(
+  "You should be doing this tutorial in a repo named programming-with-ggplot2. If you are not, create one and then connect to it. Create a new file, analysis.qmd, with the title \"Programming with ggplot2\" and your name as the author. In a bash Terminal, render it: quarto render analysis.qmd Open analysis.html with Live Server (right-click it in the Explorer -> Open with Live Server) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to \"Render\" when we want you to take these steps. Create a .gitignore with analysis_files followed by a blank line. Commit and push. Use AI however you like. If show_file() fails, it is probably because you have not yet loaded library(learnr2) in the R Terminal. In the R Terminal, run show_file(\".gitignore\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+analysis_files
+```
+
+###
+
+Duplicated code is the primary enemy of analytical agility: if `12` plots share copy-pasted styling and your collaborator asks to change a confidence level or palette, updating `12` chunks invites silent inconsistencies, whereas updating `1` function updates all `12` plots instantaneously.
+
+### Exercise 2
+
+Add a chunk to `analysis.qmd` that loads **[tidyverse](https://www.tidyverse.org/)**, **[palmerpenguins](https://allisonhorst.github.io/palmerpenguins/)**, **patchwork**, **[scales](https://scales.r-lib.org/)**, and **[ggthemes](https://jrnold.github.io/ggthemes/)**, with `#| message: false` so startup messages stay out of the rendered page. Add `execute: echo: false` to the YAML header. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: introduction-2
+#| echo: false
+learnr2::question(
+  "Add a chunk to analysis.qmd that loads tidyverse, palmerpenguins, patchwork, scales, and ggthemes, with #| message: false so startup messages stay out of the rendered page. Add execute: echo: false to the YAML header. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+#| message: false
+library(tidyverse)
+library(palmerpenguins)
+library(patchwork)
+library(scales)
+library(ggthemes)
+```
+
+###
+
+Chapter 18 organizes **ggplot2** programming from lightest to heaviest abstraction: single saved components $\to$ parameterized component functions $\to$ `list()` component bundles $\to$ complete plot functions $\to$ functional iteration over lists of plots or geoms.
+
+## Reusable single components, ... forwarding, and conditional list() bundles
+
+Every layer, scale, coord, facet, and theme piece in **ggplot2** is an ordinary R object—and even better, adding a `list()` of components with `+` applies every non-`NULL` item in sequence!
+
+### Exercise 1
+
+Start a new chunk in `analysis.qmd` that drops missing rows from `penguins` (`drop_na(penguins)`) and summarizes `n = n()`, `mean_bill = round(mean(bill_length_mm), 1)`, `mean_depth = round(mean(bill_depth_mm), 1)`, `mean_flipper = round(mean(flipper_length_mm), 1)`, and `mean_mass = round(mean(body_mass_g))` by `species`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: reusable-single-components-forwarding-and-conditional-list-bundles-1
+#| echo: false
+learnr2::question(
+  "Start a new chunk in analysis.qmd that summarizes drop_na(penguins) by species, printing n, mean_bill, mean_depth, mean_flipper, and mean_mass. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: reusable-single-components-forwarding-and-conditional-list-bundles-1-answer
+#| echo: true
+penguins |>
+  drop_na() |>
+  summarize(
+    n = n(),
+    mean_bill = round(mean(bill_length_mm), 1),
+    mean_depth = round(mean(bill_depth_mm), 1),
+    mean_flipper = round(mean(flipper_length_mm), 1),
+    mean_mass = round(mean(body_mass_g)),
+    .by = species
+  )
+```
+
+###
+
+Across `333` complete penguins, `Gentoo` (`n = 119`) stands apart on flipper length (`217.2` mm) and body mass (`5,092` g) with shallow bills (`15.0` mm), whereas `Adelie` (`38.8` mm bill) and `Chinstrap` (`48.8` mm bill) share nearly identical body mass (`~3,715` g)!
+
+### Exercise 2
+
+Start with the simplest form of reuse: assign a configured regression layer `ols_trend <- geom_smooth(method = "lm", formula = y ~ x, se = FALSE, color = alpha("#1d4ed8", 0.75), linewidth = 1.4)` to a variable and add `+ ols_trend` onto two side-by-side `mpg` plots (`cty` vs `hwy` and `displ` vs `hwy`) combined with `+` from **patchwork**. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: reusable-single-components-forwarding-and-conditional-list-bundles-2
+#| echo: false
+learnr2::question(
+  "Save ols_trend <- geom_smooth(method = \"lm\", formula = y ~ x, se = FALSE, color = alpha(\"#1d4ed8\", 0.75), linewidth = 1.4) and add + ols_trend to two side-by-side mpg scatterplots (cty vs hwy and displ vs hwy). Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: reusable-single-components-forwarding-and-conditional-list-bundles-2-answer
+#| echo: true
+#| fig-alt: "Two side-by-side mpg scatterplots—highway vs city mpg on the left and highway vs displacement on the right—sharing the exact same saved semi-transparent blue OLS trend component."
+ols_trend <- geom_smooth(
+  method = "lm",
+  formula = y ~ x,
+  se = FALSE,
+  color = alpha("#1d4ed8", 0.75),
+  linewidth = 1.4
+)
+
+p1 <- ggplot(mpg, aes(x = cty, y = hwy)) + geom_point(alpha = 0.5) + ols_trend + theme_minimal()
+p2 <- ggplot(mpg, aes(x = displ, y = hwy)) + geom_point(alpha = 0.5) + ols_trend + theme_minimal()
+p1 + p2
+```
+
+###
+
+Saving a component object works whenever the component stays identical everywhere—when callers need custom formulas or linetypes, wrap it in a function with `...`!
+
+### Exercise 3
+
+Write `geom_lm <- function(formula = y ~ x, color = "#dc2626", linewidth = 1.2, ...) geom_smooth(method = "lm", formula = formula, se = FALSE, color = color, linewidth = linewidth, ...)` and test both `geom_lm()` (default linear fit) and `geom_lm(y ~ poly(x, 2), color = "#2563eb", linetype = "dashed")` (quadratic polynomial + forwarded `linetype` via `...`!) on `mpg` (`displ` vs `1 / hwy`, gallons per mile). Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: reusable-single-components-forwarding-and-conditional-list-bundles-3
+#| echo: false
+learnr2::question(
+  "Define geom_lm(formula = y ~ x, color = \"#dc2626\", linewidth = 1.2, ...) forwarding ... to geom_smooth(method = \"lm\", se = FALSE, ...) and overlay both geom_lm() and geom_lm(y ~ poly(x, 2), color = \"#2563eb\", linetype = \"dashed\") on ggplot(mpg, aes(x = displ, y = 1 / hwy)). Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: reusable-single-components-forwarding-and-conditional-list-bundles-3-answer
+#| echo: true
+#| fig-alt: "Scatterplot of fuel consumption per mile (1 / hwy) against engine displacement overlaid with a solid red linear fit and a dashed blue quadratic fit created via geom_lm() forwarding linetype through dots."
+geom_lm <- function(formula = y ~ x, color = "#dc2626", linewidth = 1.2, ...) {
+  geom_smooth(
+    method = "lm",
+    formula = formula,
+    se = FALSE,
+    color = color,
+    linewidth = linewidth,
+    ...
+  )
+}
+
+ggplot(mpg, aes(x = displ, y = 1 / hwy)) +
+  geom_point(alpha = 0.55, color = "grey35") +
+  geom_lm() +
+  geom_lm(y ~ poly(x, 2), color = "#2563eb", linetype = "dashed") +
+  theme_minimal()
+```
+
+###
+
+Forwarding `...` gives callers access to *every* argument of `geom_smooth()` (`linetype`, `alpha`, `na.rm`, `fullrange`) without your wrapper having to list `20` parameters manually!
+
+### Exercise 4
+
+In your own words, explain why component functions beat copy-pasting, why single-component wrappers should forward `...`, and how **ggplot2** handles `list()` bundles containing `NULL` elements.
+
+```{r}
+#| label: reusable-single-components-forwarding-and-conditional-list-bundles-4
+#| echo: false
+learnr2::question(
+  "In your own words, explain why component functions beat copy-pasting, why single-component wrappers should forward ..., and how ggplot2 handles list() bundles containing NULL elements.",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+Component functions centralize shared design choices in one place so changes propagate everywhere without copy-paste drift, while keep plots composable with `+`. Forwarding `...` lets users pass any underlying geom or stat parameter unimpeded, and because **ggplot2** applies every element of a `+ list(...)` bundle while silently ignoring `NULL` entries, an `if (flag) layer_x` branch inside `list()` toggles optional layers cleanly!
+
+###
+
+Let's build a conditional `list()` bundle right now!
+
+### Exercise 5
+
+Write `geom_mean_ci <- function(ci = TRUE, fill = "#cbd5e1")` returning a `list()` with:
+1. `stat_summary(fun = mean, geom = "col", fill = fill, width = 0.65)`, and
+2. `if (ci) stat_summary(fun.min = \(x) mean(x) - 1.96 * sd(x) / sqrt(length(x)), fun.max = \(x) mean(x) + 1.96 * sd(x) / sqrt(length(x)), geom = "errorbar", width = 0.22, linewidth = 0.8)`.
+Compare `geom_mean_ci(ci = TRUE)` and `geom_mean_ci(ci = FALSE)` side by side on `drop_na(penguins)` (`species` vs `body_mass_g`). Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: reusable-single-components-forwarding-and-conditional-list-bundles-5
+#| echo: false
+learnr2::question(
+  "Define geom_mean_ci(ci = TRUE, fill = \"#cbd5e1\") returning a list() with a mean bar layer and a conditional if (ci) 95% normal CI errorbar layer, and compare ci = TRUE vs ci = FALSE side by side on drop_na(penguins) (species vs body_mass_g). Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: reusable-single-components-forwarding-and-conditional-list-bundles-5-answer
+#| echo: true
+#| fig-alt: "Side-by-side comparison on penguin body mass by species: the left panel includes 95% confidence error bars via geom_mean_ci(ci = TRUE), while the right panel omits them cleanly via geom_mean_ci(ci = FALSE) returning NULL."
+geom_mean_ci <- function(ci = TRUE, fill = "#cbd5e1") {
+  list(
+    stat_summary(fun = mean, geom = "col", fill = fill, width = 0.65),
+    if (ci) {
+      stat_summary(
+        fun.min = \(x) mean(x) - 1.96 * sd(x) / sqrt(length(x)),
+        fun.max = \(x) mean(x) + 1.96 * sd(x) / sqrt(length(x)),
+        geom = "errorbar",
+        width = 0.22,
+        linewidth = 0.8,
+        color = "#0f172a"
+      )
+    }
+  )
+}
+
+base_p <- ggplot(drop_na(penguins), aes(x = species, y = body_mass_g)) + theme_minimal()
+(base_p + geom_mean_ci(ci = TRUE)) + (base_p + geom_mean_ci(ci = FALSE))
+```
+
+###
+
+Remember: in R, `if (FALSE) expr` evaluates to `NULL`—which **ggplot2** quietly skips inside `list()`!
+
+### Exercise 6
+
+When writing reusable annotation components that bring their *own* external reference data (just like `ggplot2::borders()` does!), always set `inherit.aes = FALSE` and `show.legend = FALSE` so parent plot aesthetics (`color = species`, `shape = sex`) never crash your annotation layer! Write `add_recession_bands <- function()` returning a `geom_rect()` layer for the `1981`–`1982` and `2007`–`2009` US recessions (`inherit.aes = FALSE`, `show.legend = FALSE`), and test it on `economics` (`date` vs `psavert` colored by `uempmed`). Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: reusable-single-components-forwarding-and-conditional-list-bundles-6
+#| echo: false
+learnr2::question(
+  "Write add_recession_bands() returning a self-contained geom_rect() layer (inherit.aes = FALSE, show.legend = FALSE) for the 1981-82 and 2007-09 recessions, and add it to economics (date vs psavert colored by uempmed). Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: reusable-single-components-forwarding-and-conditional-list-bundles-6-answer
+#| echo: true
+#| fig-alt: "Time-series plot of US personal savings rate colored by unemployment duration overlaid cleanly with grey 1981-82 and 2007-09 recession bands via a self-contained add_recession_bands() helper."
+add_recession_bands <- function(fill = "grey82", alpha = 0.6) {
+  rec_df <- tibble(
+    start = as.Date(c("1981-07-01", "2007-12-01")),
+    end = as.Date(c("1982-11-01", "2009-06-01"))
+  )
+  geom_rect(
+    data = rec_df,
+    mapping = aes(xmin = start, xmax = end, ymin = -Inf, ymax = Inf),
+    inherit.aes = FALSE,
+    show.legend = FALSE,
+    fill = fill,
+    alpha = alpha
+  )
+}
+
+ggplot(economics, aes(x = date, y = psavert, color = uempmed)) +
+  add_recession_bands() +
+  geom_line(linewidth = 0.85) +
+  scale_color_viridis_c(option = "plasma", end = 0.9) +
+  theme_minimal()
+```
+
+###
+
+Without `inherit.aes = FALSE`, `geom_rect()` would look for `date`, `psavert`, and `uempmed` inside `rec_df` and throw an immediate column-not-found error!
+
+### Exercise 7
+
+When a multi-layer component needs to route distinct arguments to two sub-layers, `...` alone can't tell which argument belongs where—use `modifyList()` + `do.call()`! Write `geom_bar_err <- function(..., bar_params = list(), err_params = list())` using `modifyList()` and test `geom_bar_err(bar_params = list(fill = "#93c5fd"), err_params = list(color = "#1e3a8a", linewidth = 1))` on `mpg` (`drv` vs `hwy`). Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: reusable-single-components-forwarding-and-conditional-list-bundles-7
+#| echo: false
+learnr2::question(
+  "Write geom_bar_err(..., bar_params = list(), err_params = list()) using modifyList() and do.call() to customize a mean bar layer and a +/-1 SD errorbar layer separately, and test it on mpg (drv vs hwy). Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: reusable-single-components-forwarding-and-conditional-list-bundles-7-answer
+#| echo: true
+#| fig-alt: "Bar-and-errorbar chart of mean highway mpg (+/- 1 SD) across 4, f, and r drivetrains styled via separate bar_params (sky-blue fill) and err_params (bold navy error bars) routed with modifyList() and do.call()."
+geom_bar_err <- function(..., bar_params = list(), err_params = list()) {
+  shared <- list(...)
+  bar_args <- modifyList(
+    list(fun = mean, geom = "col", fill = "grey75", width = 0.6),
+    modifyList(shared, bar_params)
+  )
+  err_args <- modifyList(
+    list(
+      fun.min = \(x) mean(x) - sd(x),
+      fun.max = \(x) mean(x) + sd(x),
+      geom = "errorbar",
+      width = 0.2
+    ),
+    modifyList(shared, err_params)
+  )
+  list(do.call(stat_summary, bar_args), do.call(stat_summary, err_args))
+}
+
+ggplot(mpg, aes(x = drv, y = hwy)) +
+  geom_bar_err(
+    bar_params = list(fill = "#93c5fd"),
+    err_params = list(color = "#1e3a8a", linewidth = 1)
+  ) +
+  theme_minimal()
+```
+
+###
+
+`modifyList()` merges default settings, shared `...` overrides, and sub-layer-specific overrides in three clean lines!
+
+### Exercise 8
+
+Bundle layers, scales, and themes together in a single reusable `list()` helper `penguin_cluster_bundle <- function(ellipses = TRUE, level = 0.90)` containing `geom_point(size = 2.2, alpha = 0.8)`, optional `if (ellipses) stat_ellipse(level = level, linewidth = 0.8)`, `scale_color_colorblind()`, and `theme_minimal()`, and apply it to `drop_na(penguins)` (`bill_length_mm` vs `flipper_length_mm`, `color = species`). Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: reusable-single-components-forwarding-and-conditional-list-bundles-8
+#| echo: false
+learnr2::question(
+  "Write penguin_cluster_bundle(ellipses = TRUE, level = 0.90) returning a list() of geom_point(), conditional stat_ellipse(), scale_color_colorblind(), and theme_minimal(), and add it to drop_na(penguins) (bill_length_mm vs flipper_length_mm colored by species). Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: reusable-single-components-forwarding-and-conditional-list-bundles-8-answer
+#| echo: true
+#| fig-alt: "Scatterplot of penguin flipper length against bill length across Adelie, Chinstrap, and Gentoo with 90% normal confidence ellipses, Okabe-Ito colors, and minimal theme added via a single list() bundle."
+penguin_cluster_bundle <- function(ellipses = TRUE, level = 0.90) {
+  list(
+    geom_point(size = 2.2, alpha = 0.8),
+    if (ellipses) stat_ellipse(level = level, linewidth = 0.8),
+    scale_color_colorblind(),
+    theme_minimal()
+  )
+}
+
+penguins |>
+  drop_na() |>
+  ggplot(aes(x = bill_length_mm, y = flipper_length_mm, color = species)) +
+  penguin_cluster_bundle(ellipses = TRUE, level = 0.90)
+```
+
+###
+
+A `list()` bundle can hold geoms, stats, scales, coords, facets, *and* `theme()` calls all at once!
+
+### Exercise 9
+
+Extend `penguin_cluster_bundle()` with inline centroid markers (`stat_summary()` or `geom_point(stat = ...)` / species means) and polish that `drop_na(penguins)` morphometric graphic (`bill_length_mm` vs `flipper_length_mm`, `color = species`, `shape = species`) for publication: include `90%` confidence ellipses (`linetype = "dashed"`), top merged `"Species"` legend (`override.aes = list(size = 3.4)`), flush `plot.title.position = "plot"`, Title-Case title, takeaway subtitle citing `Gentoo` (`217.2` mm flippers), `Chinstrap` (`48.8` mm bills), and `Adelie` (`38.8` mm bills), readable axis titles, and a source caption. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: reusable-single-components-forwarding-and-conditional-list-bundles-9
+#| echo: false
+learnr2::question(
+  "Polish the penguin_cluster_bundle() graphic on drop_na(penguins) (bill_length_mm vs flipper_length_mm colored and shaped by species) for publication: include dashed 90% confidence ellipses, merged top Species legend, flush plot-aligned title, takeaway subtitle citing Gentoo (217.2 mm flippers) and Chinstrap vs Adelie bills (48.8 vs 38.8 mm), readable axis labels, and source caption. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: reusable-single-components-forwarding-and-conditional-list-bundles-9-answer
+#| echo: true
+#| fig-alt: "Finished scatterplot of flipper length against bill length for 333 Palmer Archipelago penguins colored and shaped across Adelie, Chinstrap, and Gentoo with dashed 90% confidence ellipses separating all three species cleanly."
+penguin_cluster_bundle <- function(ellipses = TRUE, level = 0.90) {
+  list(
+    geom_point(size = 2.3, alpha = 0.82),
+    if (ellipses) stat_ellipse(level = level, linetype = "dashed", linewidth = 0.85),
+    scale_color_colorblind(
+      guide = guide_legend(override.aes = list(size = 3.4, alpha = 1))
+    ),
+    theme_minimal(base_size = 11.5),
+    theme(
+      plot.title.position = "plot",
+      legend.position = "top"
+    )
+  )
+}
+
+penguins |>
+  drop_na() |>
+  ggplot(aes(x = bill_length_mm, y = flipper_length_mm, color = species, shape = species)) +
+  penguin_cluster_bundle(ellipses = TRUE, level = 0.90) +
+  labs(
+    title = "Bill Length and Flipper Length Separate All Three Palmer Penguin Species",
+    subtitle = "Gentoo leads in flipper length (217.2 mm), while bill length splits Chinstrap (48.8 mm) from Adelie (38.8 mm)",
+    x = "Bill Length (mm)",
+    y = "Flipper Length (mm)",
+    color = "Species",
+    shape = "Species",
+    caption = "Source: Gorman, Williams, and Fraser (2014) via palmerpenguins::penguins (n = 333; dashed 90% ellipses)"
+  )
+```
+
+###
+
+Because `penguin_cluster_bundle()` returns standard **ggplot2** components rather than printing directly, callers remain `100%` free to tack `+ labs(...)` or `+ facet_wrap(~ sex)` onto the result!
+
+### Exercise 10
+
+Look at your finished reusable-bundle `penguins` graphic in `analysis.html`. Describe what this graphic shows.
+
+```{r}
+#| label: reusable-single-components-forwarding-and-conditional-list-bundles-10
+#| echo: false
+learnr2::question(
+  "Look at your finished reusable-bundle penguins graphic in analysis.html. Describe what this graphic shows.",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+This scatterplot maps flipper length (`172` to `231` mm) against bill length (`32` to `60` mm) across `333` Palmer Archipelago penguins encoded by color and shape with dashed `90%` confidence ellipses. The three species form nearly disjoint clusters: `Adelie` occupies the lower-left (`~39` mm bill, `~190` mm flipper), `Chinstrap` shifts right with longer bills (`~49` mm) at similar flipper lengths (`~196` mm), and `Gentoo` rises into the upper-right with much longer flippers (`~217` mm).
+
+###
+
+Next let's write complete plot functions that accept bare tidyverse column names (`{{{ var }}}`) and map them functionally with **purrr**!
+
+### Exercise 11
+
+Commit `analysis.qmd` with the message below, and push.
+
+```default
+Write reusable single and list-bundled ggplot2 components
+```
+
+In the bash Terminal, run `git log --oneline -3`. CP/CR.
+
+```{r}
+#| label: reusable-single-components-forwarding-and-conditional-list-bundles-11
+#| echo: false
+learnr2::question(
+  "Commit analysis.qmd with the message below, and push. Write reusable single and list-bundled ggplot2 components In the bash Terminal, run git log --oneline -3. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+programming-with-ggplot2 $ git log --oneline -3
+9c12b45 Write reusable single and list-bundled ggplot2 components
+3e08f12 Initial setup with analysis.qmd and .gitignore
+```
+
+###
+
+Why does `function(df, col) ggplot(df, aes(x = col))` fail when a user passes `bill_length_mm`? Because `aes()` uses **tidy evaluation**, capturing the literal symbol `col` unless you **embrace** it with double braces!
+
+## Tidy evaluation embracing, data-prep pipelines, and functional programming
+
+Embracing (`{{{ var }}}`) tells `aes()` to inspect the expression *inside* a function argument rather than its parameter name, while **purrr** + **patchwork** turn any plot function into an automated multi-variable dashboard!
+
+### Exercise 1
+
+Start a new chunk at the bottom of `analysis.qmd` that contrasts naive `bad_aes <- function(x_var) aes(x = x_var)` against embraced `good_aes <- function(x_var) aes(x = {{ x_var }})`, printing `bad_aes(bill_length_mm)` alongside `good_aes(bill_length_mm)`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: tidy-evaluation-embracing-data-prep-pipelines-and-functional-programming-1
+#| echo: false
+learnr2::question(
+  "Start a new chunk at the bottom of analysis.qmd defining bad_aes <- function(x_var) aes(x = x_var) and good_aes <- function(x_var) aes(x = {{ x_var }}), and print bad_aes(bill_length_mm) and good_aes(bill_length_mm). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: tidy-evaluation-embracing-data-prep-pipelines-and-functional-programming-1-answer
+#| echo: true
+bad_aes <- function(x_var) aes(x = x_var)
+good_aes <- function(x_var) aes(x = {{ x_var }})
+
+print(bad_aes(bill_length_mm))
+print(good_aes(bill_length_mm))
+```
+
+###
+
+`bad_aes(bill_length_mm)` binds `x -> ^x_var` (which doesn't exist in `penguins`!), whereas `good_aes(bill_length_mm)` unquotes `x -> ^bill_length_mm` cleanly!
+
+### Exercise 2
+
+Write a complete plot function `plot_dist <- function(data, var, group_var, bins = 25)` using embraced `{{{ var }}}` and `{{{ group_var }}}` to draw `geom_freqpoly(bins = bins, linewidth = 0.9)` + `scale_color_colorblind()` + `theme_minimal()`, and call `penguins |> drop_na() |> plot_dist(body_mass_g, species)`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: tidy-evaluation-embracing-data-prep-pipelines-and-functional-programming-2
+#| echo: false
+learnr2::question(
+  "Write plot_dist(data, var, group_var, bins = 25) using embraced {{ var }} and {{ group_var }} inside aes(x = ..., color = ...), and run penguins |> drop_na() |> plot_dist(body_mass_g, species). Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: tidy-evaluation-embracing-data-prep-pipelines-and-functional-programming-2-answer
+#| echo: true
+#| fig-alt: "Frequency polygon of penguin body mass (g) colored across Adelie, Chinstrap, and Gentoo generated by a pipe-friendly plot_dist(body_mass_g, species) tidy-evaluation helper."
+plot_dist <- function(data, var, group_var, bins = 25) {
+  ggplot(data, aes(x = {{ var }}, color = {{ group_var }})) +
+    geom_freqpoly(bins = bins, linewidth = 0.9) +
+    scale_color_colorblind() +
+    theme_minimal()
+}
+
+penguins |>
+  drop_na() |>
+  plot_dist(body_mass_g, species)
+```
+
+###
+
+Putting `data` first lets `plot_dist()` slot directly into any `|>` pipeline, and returning the `ggplot` object (without calling `print()`) lets callers keep adding `+ labs(...)`!
+
+### Exercise 3
+
+When a custom visualization requires reshaping data—like a **parallel coordinates plot (PCP)**—Chapter 18 recommends splitting the job into two functions: `pcp_data(df)` (pure data transformation) and `plot_pcp(df, ...)` (plotting). Modernize `pcp_data(df)` using `mutate(.row_id = row_number(), across(where(is.numeric), \(x) (x - min(x, na.rm = TRUE)) / diff(range(x, na.rm = TRUE))))` and `pivot_longer(where(is.numeric) & !.row_id, names_to = "variable", values_to = "scaled")`, and print the first `8` rows of `pcp_data(select(drop_na(penguins), species, where(is.numeric), -year))`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: tidy-evaluation-embracing-data-prep-pipelines-and-functional-programming-3
+#| echo: false
+learnr2::question(
+  "Write pcp_data(df) rescaling all numeric columns onto [0, 1], adding .row_id = row_number(), and pivoting numeric columns (except .row_id) long into variable and scaled, then print head(pcp_data(select(drop_na(penguins), species, where(is.numeric), -year)), 8). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: tidy-evaluation-embracing-data-prep-pipelines-and-functional-programming-3-answer
+#| echo: true
+pcp_data <- function(df) {
+  rescale01 <- function(x) {
+    rng <- range(x, na.rm = TRUE)
+    (x - rng[1]) / (rng[2] - rng[1])
+  }
+  df |>
+    mutate(
+      across(where(is.numeric), rescale01),
+      .row_id = row_number()
+    ) |>
+    pivot_longer(
+      cols = where(is.numeric) & !.row_id,
+      names_to = "variable",
+      values_to = "scaled",
+       names_ptypes = list(variable = character())
+    )
+}
+
+penguins |>
+  drop_na() |>
+  select(species, where(is.numeric), -year) |>
+  pcp_data() |>
+  head(8)
+```
+
+###
+
+Keeping `pcp_data()` separate from `plot_pcp()` lets you unit-test and reuse the `[0, 1]` normalization table for heatmaps or clustering without re-running plot code!
+
+### Exercise 4
+
+Now write `plot_pcp <- function(df, color_var)` calling `pcp_data(df)` and drawing `geom_line(aes(x = variable, y = scaled, group = .row_id, color = {{ color_var }}), alpha = 0.35)`, and run it on `penguins |> drop_na() |> select(species, bill_length_mm, bill_depth_mm, flipper_length_mm, body_mass_g)`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: tidy-evaluation-embracing-data-prep-pipelines-and-functional-programming-4
+#| echo: false
+learnr2::question(
+  "Write plot_pcp(df, color_var) calling pcp_data(df) and plotting geom_line(aes(x = variable, y = scaled, group = .row_id, color = {{ color_var }}), alpha = 0.35), and test it on the 4 numeric morphometric columns of drop_na(penguins) colored by species. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: tidy-evaluation-embracing-data-prep-pipelines-and-functional-programming-4-answer
+#| echo: true
+#| fig-alt: "Parallel coordinates plot of 333 penguins across four [0, 1]-scaled traits (bill depth, bill length, body mass, flipper length), showing Gentoo plunging low on bill depth before crossing sharply to the top of body mass and flipper length."
+pcp_data <- function(df) {
+  rescale01 <- function(x) (x - min(x, na.rm = TRUE)) / diff(range(x, na.rm = TRUE))
+  df |>
+    mutate(across(where(is.numeric), rescale01), .row_id = row_number()) |>
+    pivot_longer(where(is.numeric) & !.row_id, names_to = "variable", values_to = "scaled")
+}
+
+plot_pcp <- function(df, color_var) {
+  df |>
+    pcp_data() |>
+    ggplot(aes(x = variable, y = scaled, group = .row_id, color = {{ color_var }})) +
+    geom_line(alpha = 0.35, linewidth = 0.55) +
+    scale_color_colorblind() +
+    theme_minimal()
+}
+
+penguins |>
+  drop_na() |>
+  select(species, bill_length_mm, bill_depth_mm, flipper_length_mm, body_mass_g) |>
+  plot_pcp(species)
+```
+
+###
+
+Look at that dramatic X-crossing between `bill_depth_mm` and `body_mass_g`—negative correlation in a scatterplot turns into crossing lines in parallel coordinates!
+
+### Exercise 5
+
+In your own words, explain why `aes()` inside custom functions requires embracing (`{{{ var }}}`), why splitting `pcp_data()` from `plot_pcp()` improves code design, and how `purrr::map()` works with **ggplot2** objects.
+
+```{r}
+#| label: tidy-evaluation-embracing-data-prep-pipelines-and-functional-programming-5
+#| echo: false
+learnr2::question(
+  "In your own words, explain why aes() inside custom functions requires embracing ({{ var }}), why splitting pcp_data() from plot_pcp() improves code design, and how purrr::map() works with ggplot2 objects.",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+Because `aes()` captures unevaluated expressions via tidy evaluation, a plain argument `var` looks for a column literally named `"var"`, whereas embracing (`{{{ var }}}`) unquotes the column name passed by the caller. Separating `pcp_data()` from `plot_pcp()` isolates data reshaping so it can be inspected, tested, and reused independently of any specific geom—and because plots and layers are ordinary R objects, `purrr::map()` can iterate over lists of geoms, datasets, or column names and hand the resulting plot list straight to `patchwork::wrap_plots()`.
+
+###
+
+Let's apply functional programming to both layer lists and column lists!
+
+### Exercise 6
+
+Because layers are first-class R objects, you can map over a list of candidate geoms (`geoms <- list(geom_point(alpha = 0.5), geom_boxplot(aes(group = cut_width(displ, 1))), list(geom_point(alpha = 0.3), geom_smooth(formula = y ~ x, method = "loess")))`) onto one base `ggplot(mpg, aes(x = displ, y = hwy))` and assemble all three views side by side with `map(geoms, \(g) base + g) |> wrap_plots()`! Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: tidy-evaluation-embracing-data-prep-pipelines-and-functional-programming-6
+#| echo: false
+learnr2::question(
+  "Create a 3-element list geoms (raw points, 1-liter cut_width boxplots, and points + loess smooth), map(geoms, \\(g) base + g) over base <- ggplot(mpg, aes(x = displ, y = hwy)) + theme_minimal(), and combine them horizontally with wrap_plots(). Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: tidy-evaluation-embracing-data-prep-pipelines-and-functional-programming-6-answer
+#| echo: true
+#| fig-alt: "Three side-by-side views of highway mpg vs engine displacement generated functionally by mapping one base ggplot across a list of candidate geoms: scatterplot, 1-liter binned boxplots, and points with loess smooth."
+geoms <- list(
+  geom_point(alpha = 0.5),
+  geom_boxplot(aes(group = cut_width(displ, 1))),
+  list(geom_point(alpha = 0.3), geom_smooth(formula = y ~ x, method = "loess"))
+)
+
+base <- ggplot(mpg, aes(x = displ, y = hwy)) + theme_minimal()
+map(geoms, \(g) base + g) |> wrap_plots()
+```
+
+###
+
+`map(geoms, \(g) base + g) |> wrap_plots()` lets you audition three or four visual encodings of the same `(x, y)` pair in five lines of code!
+
+### Exercise 7
+
+Test Chapter 18's progressive step-by-step plot accumulator (`purrr::accumulate(steps, `+`) |> wrap_plots()`)—ideal for teaching slides that reveal one layer at a time! Build a `3`-step `accumulate(..., `+`)` sequence on `drop_na(penguins)` (`bill_length_mm` vs `bill_depth_mm` colored by `species`): (1) base + points, (2) `+ geom_smooth(method = "lm", se = FALSE)` revealing Simpson's paradox reversal within species, and (3) `+ scale_color_colorblind() + theme_minimal(base_size = 9)`! Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: tidy-evaluation-embracing-data-prep-pipelines-and-functional-programming-7
+#| echo: false
+learnr2::question(
+  "Use purrr::accumulate(..., `+`) |> wrap_plots(guides = \"collect\") on drop_na(penguins) (bill_length_mm vs bill_depth_mm colored by species) to display three cumulative build stages: points alone, adding per-species lm lines, and applying scale_color_colorblind() + theme_minimal(). Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: tidy-evaluation-embracing-data-prep-pipelines-and-functional-programming-7-answer
+#| echo: true
+#| fig-alt: "Three progressive left-to-right build stages of penguin bill depth vs bill length generated via purrr::accumulate(`+`): raw colored points, adding positive within-species linear regression lines, and applying colorblind-safe Minimal styling."
+steps <- list(
+  ggplot(drop_na(penguins), aes(x = bill_length_mm, y = bill_depth_mm, color = species)) +
+    geom_point(alpha = 0.7, size = 1.6),
+  geom_smooth(method = "lm", formula = y ~ x, se = FALSE, linewidth = 0.9),
+  list(scale_color_colorblind(), theme_minimal(base_size = 9.5))
+)
+
+accumulate(steps, `+`) |>
+  wrap_plots(guides = "collect") &
+  theme(legend.position = "top")
+```
+
+###
+
+`accumulate(steps, `+`)` replaces `p1 <- ...; p2 <- p1 + ...; p3 <- p2 + ...` with one declarative functional expression!
+
+### Exercise 8
+
+Now combine `.data[[col_name]]` (tidy evaluation's string-indexing pronoun for programmatic column vectors!) with `purrr::imap()` and `patchwork::wrap_plots()` to map a density-plot helper across all `4` named morphometric traits of `drop_na(penguins)` (`c("Bill Length (mm)" = "bill_length_mm", "Bill Depth (mm)" = "bill_depth_mm", "Flipper Length (mm)" = "flipper_length_mm", "Body Mass (g)" = "body_mass_g")`) in a `2 × 2` grid! Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: tidy-evaluation-embracing-data-prep-pipelines-and-functional-programming-8
+#| echo: false
+learnr2::question(
+  "Write a density helper using .data[[col]] and purrr::imap() over the 4 named penguin traits (bill_length_mm, bill_depth_mm, flipper_length_mm, body_mass_g), assembling a rough 2x2 grid via wrap_plots(ncol = 2, guides = \"collect\"). Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: tidy-evaluation-embracing-data-prep-pipelines-and-functional-programming-8-answer
+#| echo: true
+#| fig-alt: "Four-panel 2x2 grid of kernel density distributions by penguin species across Bill Length, Bill Depth, Flipper Length, and Body Mass generated programmatically via purrr::imap() and wrap_plots()."
+peng_clean <- drop_na(penguins)
+traits <- c(
+  "Bill Length (mm)" = "bill_length_mm",
+  "Bill Depth (mm)" = "bill_depth_mm",
+  "Flipper Length (mm)" = "flipper_length_mm",
+  "Body Mass (g)" = "body_mass_g"
+)
+
+imap(traits, \(col, lbl) {
+  ggplot(peng_clean, aes(x = .data[[col]], fill = species, color = species)) +
+    geom_density(alpha = 0.4) +
+    labs(x = lbl, y = NULL)
+}) |>
+  wrap_plots(ncol = 2, guides = "collect")
+```
+
+###
+
+Know both tidy-eval tools by heart: use embracing `{{{ var }}}` when an interactive caller types a bare column name (`plot_dist(penguins, body_mass_g)`), and use `.data[[col]]` when `purrr::map()` iterates over a character vector of column names!
+
+### Exercise 9
+
+Polish that programmatic `4`-panel `imap()` + `wrap_plots()` `penguins` morphometric atlas for publication: style translucent species densities (`alpha = 0.45`, `linewidth = 0.75`) with `scale_fill_colorblind()` and `scale_color_colorblind()`, add vertical dashed species-median ticks or clean `theme_minimal()` styling without y-axis tick clutter (`axis.text.y = element_blank()`, `panel.grid.minor = element_blank()`), collect a single top `"Species"` legend via `& theme(legend.position = "top")`, and attach a `plot_annotation()` Title-Case title, takeaway subtitle, and source caption. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: tidy-evaluation-embracing-data-prep-pipelines-and-functional-programming-9
+#| echo: false
+learnr2::question(
+  "Polish the 4-panel programmatic penguins morphometric density dashboard for publication: apply Okabe-Ito fill and color scales, clean y-axis ticks and minor gridlines in theme_minimal(), collect one top Species legend, and add a plot_annotation() Title-Case title, takeaway subtitle, and source caption. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: tidy-evaluation-embracing-data-prep-pipelines-and-functional-programming-9-answer
+#| echo: true
+#| fig-alt: "Finished 2x2 morphometric density dashboard across 333 Palmer penguins generated via purrr::imap() and patchwork. Gentoo separates sharply toward shallow bills (15.0 mm), long flippers (217 mm), and heavy mass (5,092 g), while Bill Length cleanly splits Adelie (38.8 mm) from Chinstrap (48.8 mm)."
+peng_clean <- drop_na(penguins)
+traits <- c(
+  "Bill Length (mm)" = "bill_length_mm",
+  "Bill Depth (mm)" = "bill_depth_mm",
+  "Flipper Length (mm)" = "flipper_length_mm",
+  "Body Mass (g)" = "body_mass_g"
+)
+
+imap(traits, \(col, lbl) {
+  ggplot(peng_clean, aes(x = .data[[col]], fill = species, color = species)) +
+    geom_density(alpha = 0.45, linewidth = 0.8) +
+    scale_x_continuous(labels = label_comma()) +
+    scale_fill_colorblind(name = "Species") +
+    scale_color_colorblind(name = "Species") +
+    theme_minimal(base_size = 10.5) +
+    theme(
+      axis.text.y = element_blank(),
+      panel.grid.major.y = element_blank(),
+      panel.grid.minor = element_blank(),
+      axis.title.x = element_text(face = "bold", size = 10)
+    ) +
+    labs(x = lbl, y = NULL)
+}) |>
+  wrap_plots(ncol = 2, guides = "collect") +
+  plot_annotation(
+    title = "Morphometric Density Profiles Across Palmer Archipelago Penguin Species",
+    subtitle = "Flipper length, mass, and shallow bills isolate Gentoo, while bill length separates Adelie from Chinstrap",
+    caption = "Source: Gorman, Williams, and Fraser (2014) via palmerpenguins::penguins (n = 333 complete observations)",
+    theme = theme(
+      plot.title = element_text(face = "bold", size = 13.5),
+      plot.subtitle = element_text(size = 10, color = "#475569")
+    )
+  ) &
+  theme(legend.position = "top")
+```
+
+###
+
+One `12`-line `imap()` body generated four perfectly harmonized panels—no copy-pasting, zero risk of mismatched `alpha` or colors, and effortless scalability to `8` or `12` traits!
+
+### Exercise 10
+
+Look at your finished `4`-panel programmatic `penguins` dashboard in `analysis.html`. Describe what this graphic shows.
+
+```{r}
+#| label: tidy-evaluation-embracing-data-prep-pipelines-and-functional-programming-10
+#| echo: false
+learnr2::question(
+  "Look at your finished 4-panel programmatic penguins dashboard in analysis.html. Describe what this graphic shows.",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+This `2 × 2` kernel-density dashboard compares `Adelie`, `Chinstrap`, and `Gentoo` across all four continuous penguin traits under a shared colorblind-safe top legend. In three panels (`Bill Depth`, `Flipper Length`, and `Body Mass`), `Gentoo` forms an isolated distribution (`~15` mm shallow bill depth, `~217` mm flippers, `~5,100` g mass) while `Adelie` and `Chinstrap` overlap closely—whereas in `Bill Length`, `Adelie` (`~39` mm) separates cleanly to the left of both `Gentoo` (`~48` mm) and `Chinstrap` (`~49` mm).
+
+###
+
+Up to now we've programmed *around* **ggplot2**'s user-facing functions—in Chapter 19, we lift the hood to see `ggplot_build()`, `ggplot_gtable()`, and the `ggproto` engine underneath!
+
+## Summary
+
+This tutorial covered [Chapter 18: Programming with ggplot2](https://ggplot2-book.org/programming.html) from [*ggplot2: Elegant Graphics for Data Analysis*](https://ggplot2-book.org/) by Hadley Wickham, Danielle Navarro, and Thomas Lin Pedersen. You learned how to capture reusable single components, forward `...` arguments, assemble conditional `list()` bundles (`NULL` skipped automatically), embrace user column names (`{{{ var }}}`) and index character vectors (`.data[[col]]`) under tidy evaluation, separate data-prep helpers from plot constructors, and iterate functionally with **purrr** and **patchwork**.
+
+For deeper coverage of tidy evaluation in **ggplot2** and functional programming in R, read [`vignette("ggplot2-in-packages")`](https://ggplot2.tidyverse.org/articles/ggplot2-in-packages.html) and Hadley Wickham's [*Advanced R* (2nd ed., Chapter 9: Functionals)](https://adv-r.hadley.nz/functionals.html).
+
+### Exercise 1
+
+Render one last time. Commit and push.
+
+Open your repo on GitHub, click `analysis.qmd`, and paste the URL of that page below.
+
+```{r}
+#| label: summary-1
+#| echo: false
+learnr2::question(
+  "Render one last time. Commit and push. Open your repo on GitHub, click analysis.qmd, and paste the URL of that page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+Your answer should look like `https://github.com/your-github-username/programming-with-ggplot2/blob/main/analysis.qmd`.
+
+###
+
+Your finished Quarto page pairs a reusable `list()`-bundled bivariate ellipse graphic with a programmatic `purrr::imap()` + **patchwork** `4`-panel morphometric atlas of Palmer penguins.
+
+### Exercise 2
+
+Publish your analysis to GitHub Pages. In a bash Terminal, run:
+
+```bash
+quarto publish gh-pages analysis.qmd
+```
+
+Paste the URL of your published page.
+
+```{r}
+#| label: summary-2
+#| echo: false
+learnr2::question(
+  "Publish your analysis to GitHub Pages. In a bash Terminal, run: quarto publish gh-pages analysis.qmd Paste the URL of your published page.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+Your answer should look like `https://your-github-username.github.io/programming-with-ggplot2/`.
+
+###
+
+The next tutorial, "Internals of ggplot2," traces `ggplot_build()`, `ggplot_gtable()`, **grid** rendering, and stateless `ggproto` object-oriented programming.
+
+## Your Answers
+
+```{r}
+#| label: your-answers-1
+#| echo: false
+learnr2::question(
+  "How many minutes, approximately, did it take you to complete this
+  tutorial? For example, an hour and a half would be 90 minutes.",
+  type = "reflection_editable",
+  validate = "integer"
+)
+```
+
+```{r}
+#| label: your-answers-2
+#| echo: false
+learnr2::download_answers_button(filename_prefix = "programming-with-ggplot2")
+```

@@ -1,0 +1,962 @@
+---
+title: "Individual Geoms"
+subtitle: "Points, lines, paths, areas, bars, rectangles, tiles, rasters, and text labels on coastal seal vectors, US savings, and Texas housing."
+format: live-html
+engine: knitr
+toc: true
+toc-depth: 2
+learnr2:
+  ordering: 3
+---
+
+{{< include _extensions/r-wasm/live/_knitr.qmd >}}
+
+```{r}
+#| label: setup
+#| include: false
+knitr::opts_chunk$set(out.width = "90%")
+library(tidyverse)
+library(scales)
+```
+
+## Student Information
+
+```{r}
+#| label: student-information-1
+#| echo: false
+learnr2::student_info()
+```
+
+## Introduction
+
+This tutorial covers [Chapter 3: Individual geoms](https://ggplot2-book.org/individual-geoms.html) from [*ggplot2: Elegant Graphics for Data Analysis*](https://ggplot2-book.org/) by Hadley Wickham, Danielle Navarro, and Thomas Lin Pedersen. You will learn the fundamental two-dimensional geometric building blocks of **[ggplot2](https://ggplot2.tidyverse.org/)**—points, lines, paths, polygons, areas, identity bars, rectangles, tiles, rasters, and text—and how their coordinate parameterizations and axis-range rules shape charts of Pacific harbor seal movements, US personal savings, and Texas metro home prices. Open this tutorial in Chrome or Edge so its voice questions work.
+
+### Exercise 1
+
+You should be doing this tutorial in a repo named `individual-geoms`. If you are not, create one and then connect to it.
+
+Create a new file, `analysis.qmd`, with the title `"Individual Geoms"` and your name as the author. In a bash Terminal, render it:
+
+```bash
+quarto render analysis.qmd
+```
+
+Open `analysis.html` with Live Server (right-click it in the Explorer → **Open with Live Server**) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to "Render" when we want you to take these steps.
+
+Create a `.gitignore` with `analysis_files` followed by a blank line. Commit and push. Use AI however you like.
+
+If `show_file()` fails, it is probably because you have not yet loaded `library(learnr2)` in the R Terminal.
+
+In the R Terminal, run `show_file(".gitignore")`. CP/CR.
+
+```{r}
+#| label: introduction-1
+#| echo: false
+learnr2::question(
+  "You should be doing this tutorial in a repo named individual-geoms. If you are not, create one and then connect to it. Create a new file, analysis.qmd, with the title \"Individual Geoms\" and your name as the author. In a bash Terminal, render it: quarto render analysis.qmd Open analysis.html with Live Server (right-click it in the Explorer -> Open with Live Server) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to \"Render\" when we want you to take these steps. Create a .gitignore with analysis_files followed by a blank line. Commit and push. Use AI however you like. If show_file() fails, it is probably because you have not yet loaded library(learnr2) in the R Terminal. In the R Terminal, run show_file(\".gitignore\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+analysis_files
+```
+
+###
+
+Every complex layer in **ggplot2**—from boxplots to smoothed ribbons—is ultimately built out of elementary 2D primitives (`point`, `line`, `path`, `polygon`, `rect`/`tile`/`raster`, `area`, `bar`, and `text`), each requiring `x` and `y` aesthetics.
+
+### Exercise 2
+
+Add a chunk to `analysis.qmd` that loads **[tidyverse](https://www.tidyverse.org/)** and **[scales](https://scales.r-lib.org/)**, with `#| message: false` so startup messages stay out of the rendered page. Add `execute: echo: false` to the YAML header. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: introduction-2
+#| echo: false
+learnr2::question(
+  "Add a chunk to analysis.qmd that loads tidyverse and scales, with #| message: false so startup messages stay out of the rendered page. Add execute: echo: false to the YAML header. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+#| message: false
+library(tidyverse)
+library(scales)
+```
+
+###
+
+All elementary geoms understand `color` and `size` (or `linewidth` for strokes), while filled shapes—bars, areas, polygons, rectangles, and tiles—also accept `fill` for interior shading.
+
+## Points, lines, paths, areas, and bars
+
+What changes when you swap points for lines, paths, filled areas, or pre-summarized bars on the exact same `x` and `y` data? This section explores Pacific harbor seal movement vectors in `seals` and `48` years of US household personal savings rates in `economics`.
+
+### Exercise 1
+
+Start a new chunk in `analysis.qmd` that prints `seals`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: points-lines-paths-areas-and-bars-1
+#| echo: false
+learnr2::question(
+  "Start a new chunk in analysis.qmd that prints seals. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: points-lines-paths-areas-and-bars-1-answer
+#| echo: true
+seals
+```
+
+###
+
+Derived from David Brillinger and Brent Stewart's telemetry tracking of foraging elephant/harbor seals off the North Pacific coast, `seals` stores `1,155` gridded vector locations (`lat`, `long`) alongside eastward (`delta_long`) and northward (`delta_lat`) displacement increments in degrees.
+
+### Exercise 2
+
+Summarize `seals` with `n`, `min_lat`, `max_lat`, `min_long`, `max_long`, `mean_delta_long`, and `mean_delta_lat`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: points-lines-paths-areas-and-bars-2
+#| echo: false
+learnr2::question(
+  "Summarize seals with n, min_lat, max_lat, min_long, max_long, mean_delta_long, and mean_delta_lat. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: points-lines-paths-areas-and-bars-2-answer
+#| echo: true
+seals |>
+  summarize(
+    n = n(),
+    min_lat = min(lat),
+    max_lat = max(lat),
+    min_long = min(long),
+    max_long = max(long),
+    mean_delta_long = mean(delta_long),
+    mean_delta_lat = mean(delta_lat)
+  )
+```
+
+###
+
+Across the grid (`29.7°N` to `49.7°N`, `-172.8°W` to `-119.5°W`), average displacement points northwest (`mean_delta_long = -0.563°` westward, `mean_delta_lat = +0.141°` northward) toward offshore subarctic feeding grounds.
+
+### Exercise 3
+
+See the fundamental difference between a **line** geom and a **path** geom on a single meridian slice of `seals` (`round(long, 1) == -124.8`, sorted from south to north by `lat`). Replace the code in that chunk to filter `seals` to `round(long, 1) == -124.8`, sort by `lat`, and plot `delta_lat` on y against `delta_long` on x using a **path** geom (connecting rows in south-to-north `lat` order) with points colored by `lat`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: points-lines-paths-areas-and-bars-3
+#| echo: false
+learnr2::question(
+  "Filter seals to round(long, 1) == -124.8, sort from south to north by lat, and plot delta_lat on y against delta_long on x connected in row order as a path with points colored by lat. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: points-lines-paths-areas-and-bars-3-answer
+#| echo: true
+#| fig-alt: "Smooth C-shaped path curve of seal northward velocity delta_lat against eastward velocity delta_long along 124.8W sorted from 30N to 49N, bending westward first and then curving back eastward at northern latitudes."
+seals |>
+  filter(round(long, 1) == -124.8) |>
+  arrange(lat) |>
+  ggplot(aes(x = delta_long, y = delta_lat)) +
+  geom_path(color = "grey45") +
+  geom_point(aes(color = lat), size = 2.2)
+```
+
+###
+
+Because `delta_long` moves left (more negative) up to `~39°N` and then doubles back right toward `49°N`, a left-to-right **line** geom would scramble south and north points into a zig-zag, whereas a **path** geom preserves the smooth C-shaped trajectory! (Closing and filling a path turns it into a **polygon**, with one row per vertex.)
+
+### Exercise 4
+
+Turn to US household personal savings rates (`psavert`, percentage of disposable income saved) in `economics` (`1967`–`2015`) to compare **line**, **area**, and **identity bar** geoms. Replace the code in that chunk to summarize `months`, `mean_psavert`, `min_psavert`, and `max_psavert` by decade (`1960s` through `2010s`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: points-lines-paths-areas-and-bars-4
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk to group economics into decades (1960s through 2010s) and summarize months, mean_psavert, min_psavert, and max_psavert. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: points-lines-paths-areas-and-bars-4-answer
+#| echo: true
+economics |>
+  mutate(decade = paste0(floor(year(date) / 10) * 10, "s")) |>
+  summarize(
+    months = n(),
+    mean_psavert = mean(psavert),
+    min_psavert = min(psavert),
+    max_psavert = max(psavert),
+    .by = decade
+  )
+```
+
+###
+
+Average US personal savings peaked at `12.2%` in the `1970s` (hitting `17.3%` in May `1975`), slid steadily for three decades to a `4.82%` average in the `2000s` (touching `2.2%` in July `2005` during the housing-credit boom), and rebounded to `7.28%` in the `2010s`.
+
+### Exercise 5
+
+Look at that six-decade personal savings summary table in `analysis.html`. Describe what this table shows.
+
+```{r}
+#| label: points-lines-paths-areas-and-bars-5
+#| echo: false
+learnr2::question(
+  "Look at that six-decade personal savings summary table in analysis.html. Describe what this table shows.",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+This six-row table summarizes monthly observation counts and the mean, minimum, and maximum US personal savings rate across decades from the `1960s` to the `2010s`. Savings averaged `11.4%` in the `1960s` and `12.2%` in the `1970s`, fell steadily to `4.82%` in the `2000s` (`2.2%` low), and recovered to `7.28%` in the `2010s`.
+
+###
+
+Watch how axis ranges change automatically when you switch from a point or line chart to a filled area or bar chart!
+
+### Exercise 6
+
+Plot those `6` decade-average savings rates (`mean_psavert` vs `decade`) as pre-summarized vertical bars (`geom_col()`, equivalent to `geom_bar(stat = "identity")`). Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: points-lines-paths-areas-and-bars-6
+#| echo: false
+learnr2::question(
+  "Plot those 6 decade-average savings rates (mean_psavert on y against decade on x) as pre-summarized vertical bars. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: points-lines-paths-areas-and-bars-6-answer
+#| echo: true
+#| fig-alt: "Bar chart of decade-average US personal savings rate from the 1960s (11.4%) and 1970s (12.2%) down to the 2000s (4.8%) and back up to the 2010s (7.3%), with the y-axis anchored at 0."
+economics |>
+  mutate(decade = paste0(floor(year(date) / 10) * 10, "s")) |>
+  summarize(mean_psavert = mean(psavert), .by = decade) |>
+  ggplot(aes(x = decade, y = mean_psavert)) +
+  geom_col(fill = "#2b6cb0")
+```
+
+###
+
+Bars and areas encode magnitude by *length from zero*, so **ggplot2** automatically expands the y-axis down to `0` (`0` to `12.5`) even though every data value exceeds `4.8`—and also pads `0.5` units left and right of the outer bars so their full bar widths fit inside the panel!
+
+### Exercise 7
+
+Contrast those zero-anchored bars with a dot plot (`geom_point(size = 3)`) of the exact same `6` decade averages (`mean_psavert` vs `decade`) so you see how points release the y-axis from zero! Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: points-lines-paths-areas-and-bars-7
+#| echo: false
+learnr2::question(
+  "Plot those same 6 decade-average savings rates using points (size = 3) instead of bars. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: points-lines-paths-areas-and-bars-7-answer
+#| echo: true
+#| fig-alt: "Dot plot of decade-average US personal savings rate from the 1960s to the 2010s where the y-axis spans roughly 4.5% to 12.5% rather than starting at 0%."
+economics |>
+  mutate(decade = paste0(floor(year(date) / 10) * 10, "s")) |>
+  summarize(mean_psavert = mean(psavert), .by = decade) |>
+  ggplot(aes(x = decade, y = mean_psavert)) +
+  geom_point(size = 3, color = "#1e3a8a")
+```
+
+###
+
+Because point position rather than bar length carries the number, points use less ink and never require the y-axis to include `0`.
+
+### Exercise 8
+
+Now plot the full `574`-month `psavert` series against `date` using an **area** geom (`alpha = 0.55` fill under a crisp top line). Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: points-lines-paths-areas-and-bars-8
+#| echo: false
+learnr2::question(
+  "Plot the full 574-month psavert series against date using a filled area geom underneath a solid line. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: points-lines-paths-areas-and-bars-8-answer
+#| echo: true
+#| fig-alt: "Filled area and line chart of monthly US personal savings rate from 1967 to 2015 anchored at 0%, peaking at 17.3% in May 1975, sliding to 2.2% in July 2005, and rebounding to 12.0% in December 2012."
+ggplot(economics, aes(x = date, y = psavert)) +
+  geom_area(fill = "#93c5fd", alpha = 0.55) +
+  geom_line(color = "#1e3a8a", linewidth = 0.6)
+```
+
+###
+
+An area plot is a left-to-right line plot filled down to `y = 0`, visually emphasizing how perilously close US household savings came to vanishing (`2.2%`) in mid-`2005` compared with the `10%`–`17%` cushion of the `1970s`!
+
+### Exercise 9
+
+Polish that `48`-year US personal savings area-and-line chart for publication: mark and label the May `1975` peak (`17.3%`) and July `2005` trough (`2.2%`) in red, format y-axis ticks as percentages flush at `0%`, apply `theme_minimal()`, and add a Title-Case title, takeaway subtitle, readable axis titles, and a source caption. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: points-lines-paths-areas-and-bars-9
+#| echo: false
+learnr2::question(
+  "Polish that 48-year US personal savings area-and-line chart for publication: mark and label the May 1975 peak (17.3%) and July 2005 trough (2.2%) in red, format y-axis ticks as percentages flush at 0%, apply theme_minimal(), and add a Title-Case title, takeaway subtitle, readable axis titles, and a source caption. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: points-lines-paths-areas-and-bars-9-answer
+#| echo: true
+#| fig-alt: "Finished area and line chart of monthly US personal savings rate (0% to 18%) from 1967 to 2015, labeling the May 1975 peak at 17.3% and the July 2005 housing-boom trough at 2.2% before post-2008 recovery."
+extremes <- economics |>
+  slice(c(which.max(psavert), which.min(psavert))) |>
+  mutate(lbl = c("May 1975: 17.3%", "Jul 2005: 2.2%"))
+
+ggplot(economics, aes(x = date, y = psavert)) +
+  geom_area(fill = "#bfdbfe", alpha = 0.6) +
+  geom_line(color = "#1e3a8a", linewidth = 0.65) +
+  geom_point(data = extremes, color = "#dc2626", size = 2.4) +
+  geom_text(
+    data = extremes,
+    aes(label = lbl),
+    nudge_y = c(1.0, 1.3),
+    hjust = c(0.2, 0.8),
+    size = 3.2,
+    fontface = "bold",
+    color = "#dc2626"
+  ) +
+  scale_y_continuous(
+    labels = label_percent(scale = 1),
+    expand = expansion(mult = c(0, 0.08))
+  ) +
+  theme_minimal() +
+  labs(
+    title = "US Monthly Personal Savings Rate (1967-2015)",
+    subtitle = "Household savings fell from a 17.3% peak in May 1975 to a 2.2% housing-boom low in July 2005",
+    x = "Year",
+    y = "Personal Savings Rate (% of Disposable Income)",
+    caption = "Source: US Bureau of Economic Analysis via ggplot2::economics (574 monthly observations)"
+  )
+```
+
+###
+
+Combining elementary geoms—`area`, `line`, `point`, and `text`—gives readers the zero-referenced magnitude, crisp monthly volatility, and exact historical turning points in one clean graphic.
+
+### Exercise 10
+
+Look at your finished US personal savings graphic in `analysis.html`. Describe what this graphic shows.
+
+```{r}
+#| label: points-lines-paths-areas-and-bars-10
+#| echo: false
+learnr2::question(
+  "Look at your finished US personal savings graphic in analysis.html. Describe what this graphic shows.",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+This area and line chart plots the monthly US personal savings rate as a percentage of disposable income from `1967` through `2015`, anchored at `0%`. Savings climbed to an all-time high of `17.3%` in May `1975`, declined across three decades to a `2.2%` trough in July `2005`, and rebounded into the `5%`–`12%` range after `2008`.
+
+###
+
+Notice how multiple groups mapped to `fill` on an area or bar plot stack vertically on top of one another by default.
+
+### Exercise 11
+
+Commit `analysis.qmd` with the message below, and push.
+
+```default
+Compare line, path, bar, and area geoms on seals and savings
+```
+
+In the bash Terminal, run `git log --oneline -3`. CP/CR.
+
+```{r}
+#| label: points-lines-paths-areas-and-bars-11
+#| echo: false
+learnr2::question(
+  "Commit analysis.qmd with the message below, and push. Compare line, path, bar, and area geoms on seals and savings In the bash Terminal, run git log --oneline -3. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+individual-geoms $ git log --oneline -3
+9d24f18 Compare line, path, bar, and area geoms on seals and savings
+1a08c41 Initial setup with analysis.qmd and .gitignore
+```
+
+###
+
+Next we turn to rectangular and text primitives—`rect`, `tile`, `raster`, and `text`—across a `10`-market, `15`-year grid of Texas home prices.
+
+## Rectangles, tiles, rasters, and text labels
+
+**ggplot2** provides three rectangular geoms that differ in parameterization and rendering speed: `geom_rect()` specifies four corners (`xmin`, `xmax`, `ymin`, `ymax`), `geom_tile()` specifies a center point and cell dimensions (`x`, `y`, `width`, `height`), and `geom_raster()` accelerates uniform grids where every cell shares identical dimensions.
+
+### Exercise 1
+
+Start a new chunk at the bottom of `analysis.qmd` that finds the `10` largest Texas housing markets in `txhousing` by total `2000`–`2014` home sales (`year <= 2014`) and prints their `2014` annual median sale price in thousands (`med_k = median(median, na.rm = TRUE) / 1000`), ordered from highest to lowest `2014` price. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: rectangles-tiles-rasters-and-text-labels-1
+#| echo: false
+learnr2::question(
+  "Start a new chunk at the bottom of analysis.qmd that identifies the 10 largest Texas markets in txhousing by cumulative 2000-2014 sales and prints their 2014 annual median sale price in thousands (med_k = median(median, na.rm = TRUE) / 1000), ordered from highest to lowest. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: rectangles-tiles-rasters-and-text-labels-1-answer
+#| echo: true
+top10_cities <- txhousing |>
+  filter(year <= 2014) |>
+  summarize(total_sales = sum(sales, na.rm = TRUE), .by = city) |>
+  slice_max(total_sales, n = 10) |>
+  pull(city)
+
+txhousing |>
+  filter(city %in% top10_cities, year == 2014) |>
+  summarize(med_k = median(median, na.rm = TRUE) / 1000, .by = city) |>
+  arrange(desc(med_k))
+```
+
+###
+
+Affluent suburban collar boards actually top `Austin` (`\$241K`) among Texas's `10` busiest markets in `2014`: `Collin County` north of Dallas leads at `\$262K` and `Fort Bend` southwest of Houston sits second at `\$260K`, nearly `\$120K` above `Fort Worth` (`\$142K`)!
+
+### Exercise 2
+
+Verify that our `10`-market by `15`-year (`2000`–`2014`) grid is `100%` complete (`150` cells, `0` missing cells) and locate the single lowest-price and highest-price `(city, year)` cells across all `150` cells. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: rectangles-tiles-rasters-and-text-labels-2
+#| echo: false
+learnr2::question(
+  "Across those 10 largest markets and 2000-2014, compute annual med_k = median(median, na.rm = TRUE) / 1000 by city and year, and print the minimum and maximum cells across all 150 city-year rows. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: rectangles-tiles-rasters-and-text-labels-2-answer
+#| echo: true
+top10_cities <- txhousing |>
+  filter(year <= 2014) |>
+  summarize(total_sales = sum(sales, na.rm = TRUE), .by = city) |>
+  slice_max(total_sales, n = 10) |>
+  pull(city)
+
+txhousing |>
+  filter(city %in% top10_cities, year <= 2014) |>
+  summarize(med_k = median(median, na.rm = TRUE) / 1000, .by = c(city, year)) |>
+  arrange(med_k) |>
+  slice(c(1, n()))
+```
+
+###
+
+Across all `150` market-years, annual median home price spans more than threefold from `\$85.2K` (`Fort Worth` in `2000`) to `\$261.6K` (`Collin County` in `2014`).
+
+### Exercise 3
+
+First test corner-parameterized rectangles (`xmin`, `xmax`, `ymin`, `ymax`) on `Collin County` versus `Fort Worth` across `2000`–`2014`: draw shaded `1`-year wide price-gap rectangles spanning from `ymin = Fort Worth` up to `ymax = Collin County` in each year (`xmin = year - 0.4`, `xmax = year + 0.4`). Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: rectangles-tiles-rasters-and-text-labels-3
+#| echo: false
+learnr2::question(
+  "Filter those annual medians to Collin County and Fort Worth across 2000-2014, reshape so each year has fw_k and collin_k columns, and draw corner-parameterized rectangles (xmin = year - 0.4, xmax = year + 0.4, ymin = fw_k, ymax = collin_k) showing the annual price spread between the two DFW neighbors. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: rectangles-tiles-rasters-and-text-labels-3-answer
+#| echo: true
+#| fig-alt: "Chart of 15 vertical rectangles from 2000 to 2014 spanning from Fort Worth's annual median price at the bottom ($85K to $142K) to Collin County's annual median price at the top ($169K to $262K), showing the suburban-vs-central DFW gap widening past $119K by 2014."
+txhousing |>
+  filter(city %in% c("Fort Worth", "Collin County"), year <= 2014) |>
+  summarize(med_k = median(median, na.rm = TRUE) / 1000, .by = c(city, year)) |>
+  pivot_wider(names_from = city, values_from = med_k) |>
+  ggplot() +
+  geom_rect(
+    aes(
+      xmin = year - 0.4, xmax = year + 0.4,
+      ymin = `Fort Worth`, ymax = `Collin County`
+    ),
+    fill = "#93c5fd", color = "#1e3a8a"
+  ) +
+  labs(x = "Year", y = "Median Price ($K): Fort Worth to Collin County")
+```
+
+###
+
+Whenever intervals have unequal widths or arbitrary lower and upper bounds (`ymin` to `ymax`, `xmin` to `xmax`), corner-parameterized `geom_rect()` expresses the geometry directly without computing midpoints.
+
+### Exercise 4
+
+In your own words, explain the difference between `geom_rect()`, `geom_tile()`, and `geom_raster()`, and why bar, area, and tile plots push axis limits wider than scatterplots of the same `(x, y)` centers.
+
+```{r}
+#| label: rectangles-tiles-rasters-and-text-labels-4
+#| echo: false
+learnr2::question(
+  "In your own words, explain the difference between geom_rect(), geom_tile(), and geom_raster(), and why bar, area, and tile plots push axis limits wider than scatterplots of the same (x, y) centers.",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+`geom_rect()` defines each rectangle by its four corner coordinates (`xmin`, `xmax`, `ymin`, `ymax`), `geom_tile()` defines it by its center `(x, y)` plus `width` and `height`, and `geom_raster()` is a fast optimized tile layer used when every grid cell has identical dimensions. Bars, areas, and tiles extend physically beyond the `(x, y)` centers—down to zero or half a tile width outward—so **ggplot2** expands the axes to fit the entire shape.
+
+###
+
+Now let's build our full `150`-cell (`10` markets $\times$ `15` years) price heatmap using `geom_raster()` and `geom_tile()` with `geom_text()` cell callouts!
+
+### Exercise 5
+
+Draw a fast uniform-grid `geom_raster()` heatmap of `med_k` across `year` (`2000`–`2014`) on x and `city` (ordered from lowest to highest `2014` `med_k`) on y for those `10` largest Texas markets. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: rectangles-tiles-rasters-and-text-labels-5
+#| echo: false
+learnr2::question(
+  "Draw a uniform-grid raster heatmap of annual med_k across year (2000-2014) on x and city (reordered by 2014 med_k) on y for the 10 largest Texas markets. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: rectangles-tiles-rasters-and-text-labels-5-answer
+#| echo: true
+#| fig-alt: "Seamless 10-by-15 raster heatmap of annual median home price in thousands from 2000 to 2014 ordered from Fort Worth at the bottom to Collin County at the top."
+top10_cities <- txhousing |>
+  filter(year <= 2014) |>
+  summarize(total_sales = sum(sales, na.rm = TRUE), .by = city) |>
+  slice_max(total_sales, n = 10) |>
+  pull(city)
+
+txhousing |>
+  filter(city %in% top10_cities, year <= 2014) |>
+  summarize(med_k = median(median, na.rm = TRUE) / 1000, .by = c(city, year)) |>
+  mutate(city = fct_reorder(city, med_k * (year == 2014), .fun = sum)) |>
+  ggplot(aes(x = year, y = city, fill = med_k)) +
+  geom_raster()
+```
+
+###
+
+`geom_raster()` renders thousands of equal-sized pixels almost instantaneously as a bitmap matrix, whereas `geom_tile(color = "white")` draws individual bordered rectangles—ideal for small `10`-by-`15` tables where crisp cell gridlines aid reading!
+
+### Exercise 6
+
+Switch to white-bordered `geom_tile()` with `viridis` fill and test `geom_text()` aesthetics (`label`, `fontface = "bold"`, `size` in mm) by printing rounded dollar amounts (`paste0("$", round(med_k), "K")`) inside the `2000`, `2007`, and `2014` columns so readers see exact starting, pre-crisis, and ending prices across all `10` markets without cluttering intermediate years! Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: rectangles-tiles-rasters-and-text-labels-6
+#| echo: false
+learnr2::question(
+  "Switch to white-bordered tiles on the viridis fill scale and overlay bold text labels showing rounded $K values inside the 2000, 2007, and 2014 columns (coloring text white when med_k < 190 and black when med_k >= 190 for contrast). Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: rectangles-tiles-rasters-and-text-labels-6-answer
+#| echo: true
+#| fig-alt: "White-bordered tile heatmap of annual median home price ($85K to $262K) across 10 major Texas markets from 2000 to 2014 on a viridis fill scale, with high-contrast dollar labels in 2000, 2007, and 2014."
+top10_cities <- txhousing |>
+  filter(year <= 2014) |>
+  summarize(total_sales = sum(sales, na.rm = TRUE), .by = city) |>
+  slice_max(total_sales, n = 10) |>
+  pull(city)
+
+grid_tx <- txhousing |>
+  filter(city %in% top10_cities, year <= 2014) |>
+  summarize(med_k = median(median, na.rm = TRUE) / 1000, .by = c(city, year)) |>
+  mutate(city = fct_reorder(city, med_k * (year == 2014), .fun = sum))
+
+ggplot(grid_tx, aes(x = year, y = city, fill = med_k)) +
+  geom_tile(color = "white", linewidth = 0.4) +
+  geom_text(
+    data = filter(grid_tx, year %in% c(2000, 2007, 2014)),
+    aes(label = paste0("$", round(med_k), "K"), color = if_else(med_k < 190, "white", "grey10")),
+    size = 2.7,
+    fontface = "bold"
+  ) +
+  scale_fill_viridis_c() +
+  scale_color_identity()
+```
+
+###
+
+Adapting text ink (`white` over dark purple/teal tiles below `\$190K`, `grey10` over bright green/yellow tiles at or above `\$190K`) guarantees crisp contrast in every labeled cell!
+
+### Exercise 7
+
+Check which of those `10` major markets grew fastest in percentage terms from `2000` to `2014` (`pct_gain = 100 * (med_2014 / med_2000 - 1)`) before writing our final takeaway subtitle. Replace the code in that second chunk to print `city`, `med_2000`, `med_2014`, and `pct_gain` ordered from highest to lowest `pct_gain`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: rectangles-tiles-rasters-and-text-labels-7
+#| echo: false
+learnr2::question(
+  "Compute med_2000, med_2014, and pct_gain = 100 * (med_2014 / med_2000 - 1) across those 10 largest Texas markets and print all 10 rows ordered by pct_gain. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: rectangles-tiles-rasters-and-text-labels-7-answer
+#| echo: true
+top10_cities <- txhousing |>
+  filter(year <= 2014) |>
+  summarize(total_sales = sum(sales, na.rm = TRUE), .by = city) |>
+  slice_max(total_sales, n = 10) |>
+  pull(city)
+
+txhousing |>
+  filter(city %in% top10_cities, year %in% c(2000, 2014)) |>
+  summarize(med_k = median(median, na.rm = TRUE) / 1000, .by = c(city, year)) |>
+  pivot_wider(names_from = year, values_from = med_k, names_prefix = "y") |>
+  mutate(pct_gain = 100 * (y2014 / y2000 - 1)) |>
+  arrange(desc(pct_gain))
+```
+
+###
+
+`San Antonio` (`+99.0%`, `\$91.3K` to `\$181.6K`), `Houston` (`+81.8%`), `Fort Bend` (`+78.9%`), and `Montgomery County` (`+78.5%`) led relative appreciation between `2000` and `2014`, while `Collin County` (`\$169.0K` to `\$261.6K`, `+54.8%`) and `Fort Bend` (`\$260.4K`) reached the highest absolute price tiers.
+
+### Exercise 8
+
+Polish that `10`-market by `15`-year Texas tile-and-text heatmap for publication: keep white-bordered tiles (`viridis` fill formatted with `label_dollar(suffix = "K")`) and high-contrast bold `\$K` text callouts in `2000`, `2007`, and `2014`, set x-axis breaks every `2` years with `expand = c(0, 0)`, place a wide horizontal colorbar at the top, apply `theme_minimal()` with `panel.grid = element_blank()`, and add a Title-Case title, takeaway subtitle citing `Collin County` (`\$262K`) and `Fort Bend` (`\$260K`) topping `Austin` (`\$241K`) by `2014`, readable axis and legend titles, and a source caption. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: rectangles-tiles-rasters-and-text-labels-8
+#| echo: false
+learnr2::question(
+  "Polish that 10-market by 15-year Texas tile-and-text heatmap for publication: keep white-bordered viridis tiles and high-contrast bold $K labels in 2000, 2007, and 2014, label x-axis years every 2 years with expand = c(0, 0), place a horizontal colorbar on top, apply theme_minimal() without gridlines, and add a Title-Case title, takeaway subtitle citing Collin County ($262K) and Fort Bend ($260K) topping Austin ($241K) by 2014, readable axis and legend labels, and a source caption. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: rectangles-tiles-rasters-and-text-labels-8-answer
+#| echo: true
+#| fig-alt: "Finished tile-and-text heatmap of annual median home price ($85K to $262K) across Texas's 10 busiest markets from 2000 to 2014 ordered from Fort Worth ($142K in 2014) up to Fort Bend ($260K) and Collin County ($262K), with bold dollar callouts in 2000, 2007, and 2014."
+top10_cities <- txhousing |>
+  filter(year <= 2014) |>
+  summarize(total_sales = sum(sales, na.rm = TRUE), .by = city) |>
+  slice_max(total_sales, n = 10) |>
+  pull(city)
+
+grid_tx <- txhousing |>
+  filter(city %in% top10_cities, year <= 2014) |>
+  summarize(med_k = median(median, na.rm = TRUE) / 1000, .by = c(city, year)) |>
+  mutate(city = fct_reorder(city, med_k * (year == 2014), .fun = sum))
+
+ggplot(grid_tx, aes(x = year, y = city, fill = med_k)) +
+  geom_tile(color = "white", linewidth = 0.4) +
+  geom_text(
+    data = filter(grid_tx, year %in% c(2000, 2007, 2014)),
+    aes(label = paste0("$", round(med_k), "K"), color = if_else(med_k < 190, "white", "grey10")),
+    size = 2.65,
+    fontface = "bold"
+  ) +
+  scale_x_continuous(breaks = seq(2000, 2014, by = 2), expand = c(0, 0)) +
+  scale_fill_viridis_c(
+    labels = label_dollar(suffix = "K"),
+    guide = guide_colourbar(
+      direction = "horizontal",
+      title.position = "top",
+      barwidth = unit(7.5, "cm"),
+      barheight = unit(0.35, "cm")
+    )
+  ) +
+  scale_color_identity() +
+  theme_minimal() +
+  theme(
+    legend.position = "top",
+    panel.grid = element_blank()
+  ) +
+  labs(
+    title = "Annual Median Home Sale Price Across Texas's 10 Busiest Markets (2000-2014)",
+    subtitle = "Suburban Collin County ($262K) and Fort Bend ($260K) topped Austin ($241K) by 2014, nearly doubling Fort Worth ($142K)",
+    x = "Year",
+    y = NULL,
+    fill = "Annual Median Sale Price",
+    caption = "Source: Texas A&M Real Estate Center via ggplot2::txhousing (top 10 markets by 2000-2014 sales)"
+  )
+```
+
+###
+
+Pairing `geom_tile()`'s continuous color gradient across all `15` years with selective `geom_text()` anchors in `2000`, `2007`, and `2014` delivers both pattern perception and exact table lookup without numerical clutter!
+
+### Exercise 9
+
+Look at your finished `10`-market Texas price heatmap in `analysis.html`. Describe what this graphic shows.
+
+```{r}
+#| label: rectangles-tiles-rasters-and-text-labels-9
+#| echo: false
+learnr2::question(
+  "Look at your finished 10-market Texas price heatmap in analysis.html. Describe what this graphic shows.",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+This tile heatmap displays annual median home sale prices from `2000` through `2014` across Texas's ten highest-volume housing markets, ordered from `Fort Worth` at the bottom (`\$85K` in `2000` to `\$142K` in `2014`) up to `Fort Bend` (`\$260K`) and `Collin County` (`\$262K`) at the top. Prices rose across every market over the `15`-year span, surging brightest yellow after `2012` in affluent Dallas, Houston, and `Austin` (`\$241K`) metro markets.
+
+###
+
+Notice how every geom in this tutorial drew *one graphical mark per data row*—setting up the contrast with **collective geoms** in Chapter 4, where one geometric object summarizes or connects many rows at once.
+
+### Exercise 10
+
+Verify one subtle property of `geom_path()` vs `geom_polygon()` in your head before finishing: in your own words, state why `geom_line()` differs from `geom_path()` and how `geom_polygon()` builds on `geom_path()`.
+
+```{r}
+#| label: rectangles-tiles-rasters-and-text-labels-10
+#| echo: false
+learnr2::question(
+  "In your own words, state why geom_line() differs from geom_path() and how geom_polygon() builds on geom_path().",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+`geom_line()` sorts points strictly from left to right along the horizontal `x` axis before connecting them, whereas `geom_path()` connects observations in the exact row order they appear in the dataset so trajectories can loop in any direction. `geom_polygon()` is a closed `geom_path()` whose endpoints connect and whose interior is shaded with `fill`.
+
+###
+
+That vertex-by-vertex polygon structure is the foundation for spatial boundary maps in Chapter 6 and custom hull extensions in Chapter 20.
+
+## Summary
+
+This tutorial covered [Chapter 3: Individual geoms](https://ggplot2-book.org/individual-geoms.html) from [*ggplot2: Elegant Graphics for Data Analysis*](https://ggplot2-book.org/) by Hadley Wickham, Danielle Navarro, and Thomas Lin Pedersen. You learned the fundamental two-dimensional geometric building blocks of **ggplot2**—points, lines, paths, polygons, areas, identity bars, rectangles, tiles, rasters, and text—and how their coordinate parameterizations and axis-range rules shape charts of Pacific harbor seal movements, US personal savings, and Texas metro home prices.
+
+For complete argument details across every individual layer, browse the [**ggplot2** layer geoms reference](https://ggplot2.tidyverse.org/reference/index.html#geoms) and David Brillinger et al.'s telemetry modeling paper [*Modelling Particles Moving in a Potential Field with Randomness*](https://doi.org/10.1214/lnms/1215540964).
+
+### Exercise 1
+
+Render one last time. Commit and push.
+
+Open your repo on GitHub, click `analysis.qmd`, and paste the URL of that page below.
+
+```{r}
+#| label: summary-1
+#| echo: false
+learnr2::question(
+  "Render one last time. Commit and push. Open your repo on GitHub, click analysis.qmd, and paste the URL of that page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+Your answer should look like `https://github.com/your-github-username/individual-geoms/blob/main/analysis.qmd`.
+
+###
+
+Your completed Quarto page pairs a zero-anchored `48`-year US personal savings area-and-line chart (`17.3%` down to `2.2%`) with a `150`-cell Texas metro price heatmap annotated at `2000`, `2007`, and `2014`.
+
+### Exercise 2
+
+Publish your analysis to GitHub Pages. In a bash Terminal, run:
+
+```bash
+quarto publish gh-pages analysis.qmd
+```
+
+Paste the URL of your published page.
+
+```{r}
+#| label: summary-2
+#| echo: false
+learnr2::question(
+  "Publish your analysis to GitHub Pages. In a bash Terminal, run: quarto publish gh-pages analysis.qmd Paste the URL of your published page.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+Your answer should look like `https://your-github-username.github.io/individual-geoms/`.
+
+###
+
+The next tutorial, "Collective Geoms," shows how the `group` aesthetic assigns multiple observations to longitudinal lines, smoothers, boxplots, and stacked bars.
+
+## Your Answers
+
+```{r}
+#| label: your-answers-1
+#| echo: false
+learnr2::question(
+  "How many minutes, approximately, did it take you to complete this
+  tutorial? For example, an hour and a half would be 90 minutes.",
+  type = "reflection_editable",
+  validate = "integer"
+)
+```
+
+```{r}
+#| label: your-answers-2
+#| echo: false
+learnr2::download_answers_button(filename_prefix = "individual-geoms")
+```

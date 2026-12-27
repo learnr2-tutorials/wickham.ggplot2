@@ -1,0 +1,939 @@
+---
+title: "First Steps"
+subtitle: "Data, aesthetic mappings, setting versus mapping, faceting, smoothers, distributions, and macroeconomic path plots."
+format: live-html
+engine: knitr
+toc: true
+toc-depth: 2
+learnr2:
+  ordering: 2
+---
+
+{{< include _extensions/r-wasm/live/_knitr.qmd >}}
+
+```{r}
+#| label: setup
+#| include: false
+knitr::opts_chunk$set(out.width = "90%")
+library(tidyverse)
+library(mgcv)
+library(scales)
+```
+
+## Student Information
+
+```{r}
+#| label: student-information-1
+#| echo: false
+learnr2::student_info()
+```
+
+## Introduction
+
+This tutorial covers [Chapter 2: First steps](https://ggplot2-book.org/getting-started.html) from [*ggplot2: Elegant Graphics for Data Analysis*](https://ggplot2-book.org/) by Hadley Wickham, Danielle Navarro, and Thomas Lin Pedersen. You will learn the three essential components of every **[ggplot2](https://ggplot2.tidyverse.org/)** graphic—data, aesthetic mappings, and geometric layers—along with setting versus mapping aesthetics, faceting, smoothing methods, distribution geoms, axis limits, and connected time-series path plots on `mpg` and `economics`. Open this tutorial in Chrome or Edge so its voice questions work.
+
+### Exercise 1
+
+You should be doing this tutorial in a repo named `first-steps`. If you are not, create one and then connect to it.
+
+Create a new file, `analysis.qmd`, with the title `"First Steps"` and your name as the author. In a bash Terminal, render it:
+
+```bash
+quarto render analysis.qmd
+```
+
+Open `analysis.html` with Live Server (right-click it in the Explorer → **Open with Live Server**) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to "Render" when we want you to take these steps.
+
+Create a `.gitignore` with `analysis_files` followed by a blank line. Commit and push. Use AI however you like.
+
+If `show_file()` fails, it is probably because you have not yet loaded `library(learnr2)` in the R Terminal.
+
+In the R Terminal, run `show_file(".gitignore")`. CP/CR.
+
+```{r}
+#| label: introduction-1
+#| echo: false
+learnr2::question(
+  "You should be doing this tutorial in a repo named first-steps. If you are not, create one and then connect to it. Create a new file, analysis.qmd, with the title \"First Steps\" and your name as the author. In a bash Terminal, render it: quarto render analysis.qmd Open analysis.html with Live Server (right-click it in the Explorer -> Open with Live Server) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to \"Render\" when we want you to take these steps. Create a .gitignore with analysis_files followed by a blank line. Commit and push. Use AI however you like. If show_file() fails, it is probably because you have not yet loaded library(learnr2) in the R Terminal. In the R Terminal, run show_file(\".gitignore\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+analysis_files
+```
+
+###
+
+Every **ggplot2** graphic combines three core ingredients: a dataset, aesthetic mappings connecting columns to visual channels, and at least one geometric layer that draws the observations.
+
+### Exercise 2
+
+Add a chunk to `analysis.qmd` that loads **[tidyverse](https://www.tidyverse.org/)**, **[mgcv](https://cran.r-project.org/package=mgcv)**, and **[scales](https://scales.r-lib.org/)**, with `#| message: false` so startup messages stay out of the rendered page. Add `execute: echo: false` to the YAML header. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: introduction-2
+#| echo: false
+learnr2::question(
+  "Add a chunk to analysis.qmd that loads tidyverse, mgcv, and scales, with #| message: false so startup messages stay out of the rendered page. Add execute: echo: false to the YAML header. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+#| message: false
+library(tidyverse)
+library(mgcv)
+library(scales)
+```
+
+###
+
+Loading **tidyverse** attaches **ggplot2** alongside **[dplyr](https://dplyr.tidyverse.org/)** and **[forcats](https://forcats.tidyverse.org/)**, while **mgcv** fits generalized additive splines that **ggplot2** uses automatically to smooth scatterplots with more than `1,000` observations.
+
+### Exercise 3
+
+In the R Terminal, run `?ggplot2::mpg`. Copy and paste the Description section. CP/CR.
+
+```{r}
+#| label: introduction-3
+#| echo: false
+learnr2::question(
+  "In the R Terminal, run ?ggplot2::mpg. Copy and paste the Description section. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+Description:
+
+     This dataset contains a subset of the fuel economy data that the
+     EPA makes available on <https://fueleconomy.gov/>. It contains
+     only models which had a new release every year between 1999 and
+     2008 - this was used as a proxy for the popularity of the car.
+```
+
+###
+
+Because the EPA subset keeps only the `38` models produced continuously from `1999` through `2008`, newly introduced hybrids and discontinued gas-guzzlers are both absent from `mpg`.
+
+## Fuel economy, aesthetics, and facets
+
+Why do a handful of large-engine cars achieve surprisingly strong highway mileage while bigger engines otherwise burn more fuel? This section uses aesthetic mappings, setting versus mapping, faceting, smoothers, and European fuel-consumption units on `mpg` to diagnose those outliers and compare drivetrains.
+
+### Exercise 1
+
+Start a new chunk in `analysis.qmd` that prints `mpg`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: fuel-economy-aesthetics-and-facets-1
+#| echo: false
+learnr2::question(
+  "Start a new chunk in analysis.qmd that prints mpg. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: fuel-economy-aesthetics-and-facets-1-answer
+#| echo: true
+mpg
+```
+
+###
+
+`mpg` holds `234` rows (`117` in `1999` and `117` in `2008`) across `11` columns, including engine displacement in liters (`displ`), cylinder count (`cyl`), drivetrain (`drv`: `"f"`, `"r"`, `"4"`), city and highway mileage (`cty`, `hwy`), and vehicle `class`.
+
+### Exercise 2
+
+Count observations per vehicle `class`, sorted from largest to smallest, by replacing the code in that chunk. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: fuel-economy-aesthetics-and-facets-2
+#| echo: false
+learnr2::question(
+  "Count observations per vehicle class, sorted from largest to smallest, by replacing the code in that chunk. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: fuel-economy-aesthetics-and-facets-2-answer
+#| echo: true
+mpg |>
+  count(class, sort = TRUE)
+```
+
+###
+
+`suv` (`62` rows), `compact` (`47`), and `midsize` (`41`) dominate the table, whereas `2seater` has just `5` rows across the entire dataset—small enough to overlook without color or faceting.
+
+### Exercise 3
+
+Build a scatterplot of highway mileage (`hwy`) on the y-axis against engine displacement (`displ`) on the x-axis, coloring points by `class`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: fuel-economy-aesthetics-and-facets-3
+#| echo: false
+learnr2::question(
+  "Build a scatterplot of highway mileage (hwy) on the y-axis against engine displacement (displ) on the x-axis, coloring points by class. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: fuel-economy-aesthetics-and-facets-3-answer
+#| echo: true
+#| fig-alt: "Scatterplot of highway mpg (12 to 44) against engine displacement in liters (1.6 to 7.0) colored by seven vehicle classes. Mileage drops with engine size overall, while five 2seater points between 5.7 and 7.0 liters sit high at 23 to 26 mpg."
+ggplot(mpg, aes(x = displ, y = hwy, color = class)) +
+  geom_point()
+```
+
+###
+
+Color immediately unmasks the high-displacement outliers: all five cars above `5.5` liters getting `23` to `26` highway mpg belong to `2seater` (`Chevrolet Corvette` models packing V8 engines inside lightweight fiberglass two-seat bodies).
+
+### Exercise 4
+
+See what happens when a constant string `"blue"` is *mapped* as a data aesthetic instead of *set* as a fixed layer color. Replace the code in that chunk with a scatterplot of `hwy` against `displ` that maps `color` to the literal string `"blue"` inside the aesthetic mapping rather than setting it outside. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: fuel-economy-aesthetics-and-facets-4
+#| echo: false
+learnr2::question(
+  "See what happens when a constant string \"blue\" is mapped as a data aesthetic instead of set as a fixed layer color. Replace the code in that chunk with a scatterplot of hwy against displ that maps color to the literal string \"blue\" inside the aesthetic mapping rather than setting it outside. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: fuel-economy-aesthetics-and-facets-4-answer
+#| echo: true
+#| fig-alt: "Scatterplot of highway mpg against engine displacement where every point is salmon-pink and a legend on the right labels that pink color as the string blue."
+ggplot(mpg, aes(x = displ, y = hwy)) +
+  geom_point(aes(color = "blue"))
+```
+
+###
+
+Inside an aesthetic mapping, `"blue"` creates a one-category character variable that **ggplot2** scales to its first default discrete hue (salmon-pink) with a `"blue"` legend! Setting fixed visual styling requires placing `color = "blue"` *outside* the mapping.
+
+### Exercise 5
+
+Test how shape behaves on seven categories. Replace the code in that chunk so `class` maps to point `shape` instead of `color` on the `hwy` versus `displ` scatterplot. Render and inspect both the plot and the warning message.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: fuel-economy-aesthetics-and-facets-5
+#| echo: false
+learnr2::question(
+  "Test how shape behaves on seven categories. Replace the code in that chunk so class maps to point shape instead of color on the hwy versus displ scatterplot. Render and inspect both the plot and the warning message. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: fuel-economy-aesthetics-and-facets-5-answer
+#| echo: true
+#| fig-alt: "Scatterplot of highway mpg against engine displacement using distinct point shapes for the first six alphabetical classes, while suv has a blank legend entry and all 62 SUV points are omitted from the plot."
+ggplot(mpg, aes(x = displ, y = hwy, shape = class)) +
+  geom_point()
+```
+
+###
+
+Human vision struggles to tell apart more than six point shapes at once, so **ggplot2**'s default discrete shape scale assigns six glyphs and drops all `62` `suv` rows (`7`th alphabetically) with an explicit warning.
+
+### Exercise 6
+
+In your own words, explain why mapping `"blue"` inside the aesthetics drew salmon-pink points and why mapping `class` to point shape dropped `62` vehicles.
+
+```{r}
+#| label: fuel-economy-aesthetics-and-facets-6
+#| echo: false
+learnr2::question(
+  "In your own words, explain why mapping \"blue\" inside the aesthetics drew salmon-pink points and why mapping class to point shape dropped 62 vehicles.",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+Mapping `"blue"` treats the word `"blue"` as a single categorical data value and assigns it the first default discrete palette color—salmon-pink—instead of setting the literal R color blue outside the mapping. Mapping `class` to shape fails on the seventh category because the default discrete shape palette provides only six distinguishable shapes, leaving all `62` SUVs unplotted.
+
+###
+
+When a categorical variable has seven levels or heavy overlap, small multiples via faceting display every subgroup cleanly without dropping rows.
+
+### Exercise 7
+
+Replace the code in that chunk to facet the scatterplot of `hwy` against `displ` into wrapped panels by `class`, overlaying a linear trend line (`se = FALSE`) inside each panel. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: fuel-economy-aesthetics-and-facets-7
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk to facet the scatterplot of hwy against displ into wrapped panels by class, overlaying a linear trend line (se = FALSE) inside each panel. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: fuel-economy-aesthetics-and-facets-7-answer
+#| echo: true
+#| fig-alt: "Seven-panel scatterplot of highway mpg against engine displacement faceted by vehicle class from 2seater to suv with linear trend lines in each panel. Every class shows a downward or flat within-class slope, with compacts and subcompacts clustered at small engines and high mpg."
+ggplot(mpg, aes(x = displ, y = hwy)) +
+  geom_point(alpha = 0.7) +
+  geom_smooth(method = "lm", formula = y ~ x, se = FALSE) +
+  facet_wrap(~ class)
+```
+
+###
+
+Faceting separates between-class differences from within-class slopes: `compact` and `subcompact` cars cluster below `3.5` liters above `25` mpg, `pickup` and `suv` sit mostly between `3.0` and `6.5` liters near `12`–`22` mpg, and all `62` SUVs remain visible.
+
+### Exercise 8
+
+Most countries outside the United States measure fuel consumption in liters per `100` kilometers (`235.215 / hwy`) rather than miles per gallon, making fuel burned linear in travel distance. Replace the code in that chunk to compute `l_per_100km = 235.215 / hwy` and summarize `cars`, `mean_hwy`, `median_hwy`, and `mean_l_per_100km` across drivetrain (`drv`), ordered from lowest to highest fuel consumption. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: fuel-economy-aesthetics-and-facets-8
+#| echo: false
+learnr2::question(
+  "Most countries outside the United States measure fuel consumption in liters per 100 kilometers (235.215 / hwy) rather than miles per gallon, making fuel burned linear in travel distance. Replace the code in that chunk to compute l_per_100km = 235.215 / hwy and summarize cars, mean_hwy, median_hwy, and mean_l_per_100km across drivetrain (drv), ordered from lowest to highest fuel consumption. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: fuel-economy-aesthetics-and-facets-8-answer
+#| echo: true
+mpg |>
+  mutate(l_per_100km = 235.215 / hwy) |>
+  summarize(
+    cars = n(),
+    mean_hwy = mean(hwy),
+    median_hwy = median(hwy),
+    mean_l_per_100km = mean(l_per_100km),
+    .by = drv
+  ) |>
+  arrange(mean_l_per_100km)
+```
+
+###
+
+Front-wheel-drive vehicles (`106` rows) average `28.2` mpg (`8.52` L/100 km), rear-wheel-drive vehicles (`25` rows, combining sports cars and large SUVs) average `21.0` mpg (`11.5` L/100 km), and four-wheel-drive vehicles (`103` rows) burn `50%` more fuel per kilometer at `19.2` mpg (`12.8` L/100 km).
+
+### Exercise 9
+
+Compare categorical-by-continuous distributions without overplotting. Replace the code in that chunk with a rough boxplot of `hwy` across vehicle `class` reordered by median `hwy` from lowest to highest, overlaying jittered points (`width = 0.15`, `alpha = 0.5`). Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: fuel-economy-aesthetics-and-facets-9
+#| echo: false
+learnr2::question(
+  "Compare categorical-by-continuous distributions without overplotting. Replace the code in that chunk with a rough boxplot of hwy across vehicle class reordered by median hwy from lowest to highest, overlaying jittered points (width = 0.15, alpha = 0.5). Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: fuel-economy-aesthetics-and-facets-9-answer
+#| echo: true
+#| fig-alt: "Boxplots with jittered vehicle points showing highway mpg across seven classes ordered by median from pickup (17 mpg) and suv (17.5 mpg) up to compact and midsize (27 mpg), highlighting three subcompact Volkswagen diesel outliers above 40 mpg."
+mpg |>
+  mutate(class = fct_reorder(class, hwy, .fun = median)) |>
+  ggplot(aes(x = class, y = hwy)) +
+  geom_boxplot(outlier.shape = NA) +
+  geom_jitter(width = 0.15, alpha = 0.5)
+```
+
+###
+
+Ordering categories by median highway mileage rather than alphabetical spelling turns a ragged jumble into a monotone step-up from `pickup` (`17.0` mpg median) and `suv` (`17.5` mpg) to `midsize` and `compact` (`27.0` mpg), while jittered points reveal both group sample size (`5` two-seaters vs `62` SUVs) and the `41`–`44` mpg diesel Volkswagen outliers in `subcompact` and `compact`.
+
+### Exercise 10
+
+Polish the `mpg` fuel-economy scatterplot into a finished chart. Plot `hwy` against `displ` colored by readable drivetrain labels (`"Front-Wheel"`, `"Rear-Wheel"`, `"Four-Wheel"`), overlay an overall LOESS smooth curve (`color = "grey25"`, `se = TRUE`) across all `234` vehicles, apply `theme_minimal()`, and add a Title-Case title, a takeaway subtitle noting front-wheel cars averaging `28.2` mpg vs `19.2` mpg for four-wheel drive and lightweight Corvettes beating large-engine trends, readable axis and legend labels with units, and a source caption. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: fuel-economy-aesthetics-and-facets-10
+#| echo: false
+learnr2::question(
+  "Polish the mpg fuel-economy scatterplot into a finished chart. Plot hwy against displ colored by readable drivetrain labels (\"Front-Wheel\", \"Rear-Wheel\", \"Four-Wheel\"), overlay an overall LOESS smooth curve (color = \"grey25\", se = TRUE) across all 234 vehicles, apply theme_minimal(), and add a Title-Case title, a takeaway subtitle noting front-wheel cars averaging 28.2 mpg vs 19.2 mpg for four-wheel drive and lightweight Corvettes beating large-engine trends, readable axis and legend labels with units, and a source caption. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: fuel-economy-aesthetics-and-facets-10-answer
+#| echo: true
+#| fig-alt: "Scatterplot of highway fuel economy (mpg) against engine displacement (liters) for 234 EPA vehicles colored by Front-Wheel, Rear-Wheel, and Four-Wheel drivetrain with an overall LOESS curve and 95% confidence band. Front-wheel cars cluster at small engines averaging 28.2 mpg versus 19.2 mpg for four-wheel drive, while rear-wheel 5.7-7.0 L Corvettes pull the right tail upward to 23-26 mpg."
+mpg |>
+  mutate(drivetrain = recode(
+    drv,
+    "f" = "Front-Wheel",
+    "r" = "Rear-Wheel",
+    "4" = "Four-Wheel"
+  )) |>
+  ggplot(aes(x = displ, y = hwy)) +
+  geom_smooth(method = "loess", formula = y ~ x, color = "grey25", fill = "grey80") +
+  geom_point(aes(color = drivetrain), alpha = 0.85, size = 2) +
+  theme_minimal() +
+  labs(
+    title = "Highway Fuel Economy by Engine Displacement and Drivetrain",
+    subtitle = "Front-wheel cars average 28.2 mpg vs. 19.2 mpg for 4WD, while rear-wheel Corvettes lift the >5.5 L tail",
+    x = "Engine Displacement (liters)",
+    y = "Highway Fuel Economy (miles per gallon)",
+    color = "Drivetrain",
+    caption = "Source: US EPA fuel economy data via ggplot2::mpg (234 models in 1999 and 2008)"
+  )
+```
+
+###
+
+Keeping `color = drivetrain` inside the point layer rather than global `ggplot()` lets the LOESS curve summarize all `234` cars together—showing exactly why the curve hooks upward above `5.5` liters where rear-wheel Corvettes outnumber heavy SUVs.
+
+### Exercise 11
+
+Look at your finished fuel-economy graphic in `analysis.html`. Describe what this graphic shows.
+
+```{r}
+#| label: fuel-economy-aesthetics-and-facets-11
+#| echo: false
+learnr2::question(
+  "Look at your finished fuel-economy graphic in analysis.html. Describe what this graphic shows.",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+This scatterplot displays highway fuel economy in miles per gallon on the vertical axis against engine displacement in liters on the horizontal axis for `234` vehicles colored by drivetrain, overlaid with a smooth LOESS trend line. Highway mileage falls from `30`–`44` mpg among small front-wheel-drive cars (`28.2` mpg average) down to `12`–`20` mpg among larger four-wheel-drive vehicles (`19.2` mpg average), before hooking slightly upward past `5.5` liters due to rear-wheel-drive Corvettes.
+
+###
+
+Notice too how saving a plot to an R variable (`p <- ggplot(...)`) lets you inspect its layers with `summary(p)` or export crisp figures to disk with `ggsave()`, which Chapter 17 explores in detail.
+
+### Exercise 12
+
+Commit `analysis.qmd` with the message below, and push.
+
+```default
+Analyze EPA fuel economy across aesthetics and drivetrains
+```
+
+In the bash Terminal, run `git log --oneline -3`. CP/CR.
+
+```{r}
+#| label: fuel-economy-aesthetics-and-facets-12
+#| echo: false
+learnr2::question(
+  "Commit analysis.qmd with the message below, and push. Analyze EPA fuel economy across aesthetics and drivetrains In the bash Terminal, run git log --oneline -3. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+first-steps $ git log --oneline -3
+6d18a92 Analyze EPA fuel economy across aesthetics and drivetrains
+2a41f0c Initial setup with analysis.qmd and .gitignore
+```
+
+###
+
+With cross-sectional scatterplots, facets, and boxplots committed, we now turn to distributions and connected time-series trajectories.
+
+## Distributions and macroeconomic path plots
+
+Histograms and frequency polygons reveal one-dimensional distributions, while line plots (`geom_line()`) and sequential path plots (`geom_path()`) trace how variables evolve over time. This section tests binwidth choices on `diamonds` before uncovering a striking post-`2008` structural shift in US unemployment duration inside `economics`.
+
+### Exercise 1
+
+Start a new chunk at the bottom of `analysis.qmd` that prints `economics`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: distributions-and-macroeconomic-path-plots-1
+#| echo: false
+learnr2::question(
+  "Start a new chunk at the bottom of analysis.qmd that prints economics. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: distributions-and-macroeconomic-path-plots-1-answer
+#| echo: true
+economics
+```
+
+###
+
+`economics` tracks `574` monthly US macroeconomic observations from July `1967` through April `2015`, including total population `pop` (in thousands), number of unemployed `unemploy` (in thousands), and median unemployment duration `uempmed` (in weeks). Notice that `unemploy / pop` divides unemployed workers by the *total* resident population rather than the civilian labor force, so `5%` of `pop` corresponds to roughly a `10%` headline unemployment rate!
+
+### Exercise 2
+
+Compare the `1982` recession peak against the `2009`–`2010` Great Recession peak in `economics`. Replace the code in that second chunk to compute `unemp_pct = 100 * unemploy / pop`, filter to `"1982-12-01"`, `"2009-10-01"`, `"2010-06-01"`, and `"2015-04-01"`, and print `date`, `unemploy`, `pop`, `unemp_pct`, and `uempmed`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: distributions-and-macroeconomic-path-plots-2
+#| echo: false
+learnr2::question(
+  "Compare the 1982 recession peak against the 2009-2010 Great Recession peak in economics. Replace the code in that second chunk to compute unemp_pct = 100 * unemploy / pop, filter to \"1982-12-01\", \"2009-10-01\", \"2010-06-01\", and \"2015-04-01\", and print date, unemploy, pop, unemp_pct, and uempmed. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: distributions-and-macroeconomic-path-plots-2-answer
+#| echo: true
+economics |>
+  mutate(unemp_pct = 100 * unemploy / pop) |>
+  filter(date %in% as.Date(c("1982-12-01", "2009-10-01", "2010-06-01", "2015-04-01"))) |>
+  select(date, unemploy, pop, unemp_pct, uempmed)
+```
+
+###
+
+Look at that divergence: the unemployed share of the US population peaked slightly *higher* in December `1982` (`5.17%`) than in October `2009` (`4.98%`), yet median unemployment duration surged from `10.2` weeks in `1982` to `25.2` weeks in June `2010`—and was still `11.5` weeks in April `2015` when `unemp_pct` had fallen to `2.66%`!
+
+### Exercise 3
+
+First inspect the one-dimensional distribution of `uempmed` across all `574` months. Replace the code in that second chunk with a histogram of `uempmed` using a `1`-week bin width (`binwidth = 1`). Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: distributions-and-macroeconomic-path-plots-3
+#| echo: false
+learnr2::question(
+  "First inspect the one-dimensional distribution of uempmed across all 574 months. Replace the code in that second chunk with a histogram of uempmed using a 1-week bin width (binwidth = 1). Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: distributions-and-macroeconomic-path-plots-3-answer
+#| echo: true
+#| fig-alt: "Histogram of monthly US median unemployment duration in weeks (binwidth = 1) across 574 months. Most months cluster between 5 and 10 weeks, while a long right tail extends from 15 to 25.2 weeks."
+ggplot(economics, aes(x = uempmed)) +
+  geom_histogram(binwidth = 1, color = "white", fill = "steelblue")
+```
+
+###
+
+Never trust the default `30`-bin split blindly: setting a domain-meaningful `1`-week bin width reveals that `uempmed` spent most of `1967`–`2007` between `5` and `10` weeks, with a long right tail above `15` weeks generated entirely after `2008`.
+
+### Exercise 4
+
+Compare subgroup distributions with frequency polygons rather than overlapping bars. Replace the code in that second chunk to classify `economics` months into `"1967-1989"`, `"1990-2007"`, and `"2008-2015"` eras and draw frequency polygons (`binwidth = 1.5`) of `uempmed` colored by era. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: distributions-and-macroeconomic-path-plots-4
+#| echo: false
+learnr2::question(
+  "Compare subgroup distributions with frequency polygons rather than overlapping bars. Replace the code in that second chunk to classify economics months into \"1967-1989\", \"1990-2007\", and \"2008-2015\" eras and draw frequency polygons (binwidth = 1.5) of uempmed colored by era. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: distributions-and-macroeconomic-path-plots-4-answer
+#| echo: true
+#| fig-alt: "Frequency polygons of median unemployment duration (binwidth = 1.5 weeks) colored by 1967-1989, 1990-2007, and 2008-2015 eras. Both pre-2008 curves lie entirely below 12.5 weeks, whereas 2008-2015 stretches from 8.5 to 25.2 weeks."
+economics |>
+  mutate(era = case_when(
+    year(date) < 1990 ~ "1967-1989",
+    year(date) < 2008 ~ "1990-2007",
+    TRUE ~ "2008-2015"
+  )) |>
+  ggplot(aes(x = uempmed, color = era)) +
+  geom_freqpoly(binwidth = 1.5, linewidth = 0.9)
+```
+
+###
+
+Frequency polygons bin observations identically to histograms (`stat = "bin"`) but connect bin counts with lines, making it perceptually effortless to see that zero pre-`2008` months ever exceeded `12.3` weeks while `2008`–`2015` reached `25.2` weeks.
+
+### Exercise 5
+
+Beware of clipping axis limits when computing statistical summaries! Replace the code in that second chunk to compute three numbers in a one-row tibble on `economics`: `full_mean_uempmed` (mean of `uempmed` across all `574` months), `clipped_mean_under_15` (mean after turning values above `15` weeks into `NA`, which is what hard axis limits do *before* statistical layers run), and `dropped_months` (count of months above `15` weeks). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: distributions-and-macroeconomic-path-plots-5
+#| echo: false
+learnr2::question(
+  "Beware of clipping axis limits when computing statistical summaries! Replace the code in that second chunk to compute three numbers in a one-row tibble on economics: full_mean_uempmed (mean of uempmed across all 574 months), clipped_mean_under_15 (mean after turning values above 15 weeks into NA, which is what hard axis limits do before statistical layers run), and dropped_months (count of months above 15 weeks). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: distributions-and-macroeconomic-path-plots-5-answer
+#| echo: true
+economics |>
+  summarize(
+    full_mean_uempmed = mean(uempmed),
+    clipped_mean_under_15 = mean(if_else(uempmed <= 15, uempmed, NA_real_), na.rm = TRUE),
+    dropped_months = sum(uempmed > 15)
+  )
+```
+
+###
+
+Setting axis limits via `xlim()` or `ylim()` converts out-of-range values (`59` post-`2009` months above `15` weeks) to `NA` *before* summary layers compute means or smoothers, biasing the mean downward from `8.61` weeks to `7.39` weeks!
+
+### Exercise 6
+
+Plot the time series of `uempmed` against `date` across `1967`–`2015` using a standard left-to-right line geom. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: distributions-and-macroeconomic-path-plots-6
+#| echo: false
+learnr2::question(
+  "Plot the time series of uempmed against date across 1967-2015 using a standard left-to-right line geom. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: distributions-and-macroeconomic-path-plots-6-answer
+#| echo: true
+#| fig-alt: "Line chart of US median unemployment duration in weeks from 1967 to 2015. Duration oscillates between 4 and 12.3 weeks across five business cycles before shooting past 25 weeks in 2010."
+ggplot(economics, aes(x = date, y = uempmed)) +
+  geom_line()
+```
+
+###
+
+Across four earlier recessions (`1975`, `1982`, `1992`, `2003`), median unemployment duration rose slowly from `10` to `12` weeks, then doubled past `25` weeks after the `2008` financial crisis.
+
+### Exercise 7
+
+To examine how unemployment *share* (`unemploy / pop`) and unemployment *duration* (`uempmed`) co-evolve over time on a single chart, connect adjacent months in chronological row order using a **path** plot (`uempmed` on y against `unemploy / pop` on x), with grey connecting segments and points colored by calendar year extracted from `date`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: distributions-and-macroeconomic-path-plots-7
+#| echo: false
+learnr2::question(
+  "To examine how unemployment share (unemploy / pop) and unemployment duration (uempmed) co-evolve over time on a single chart, connect adjacent months in chronological row order using a path plot (uempmed on y against unemploy / pop on x), with grey connecting segments and points colored by calendar year extracted from date. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: distributions-and-macroeconomic-path-plots-7-answer
+#| echo: true
+#| fig-alt: "Connected path plot of median unemployment duration in weeks against unemployed share of population from 1967 to 2015, with grey chronological line segments and points colored from dark to light blue by year. Earlier recessions trace lower clockwise loops below 12 weeks, whereas the 2008-2015 loop climbs above 25 weeks."
+ggplot(economics, aes(x = unemploy / pop, y = uempmed)) +
+  geom_path(color = "grey55") +
+  geom_point(aes(color = year(date)), size = 1.4)
+```
+
+###
+
+Whereas a line plot forces segments to connect strictly left-to-right by x-value, a path plot connects rows in their chronological dataset order—revealing counter-clockwise business-cycle loops where unemployment rises *first* and median duration peaks *months later* as long-term jobseekers remain out of work!
+
+### Exercise 8
+
+Verify that clockwise/counter-clockwise lag quantitatively across decades. Replace the code in that second chunk to summarize `months`, `mean_unemp_pct` (`100 * unemploy / pop`), `max_unemp_pct`, and `max_uempmed` by decade (`1960s` through `2010s`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: distributions-and-macroeconomic-path-plots-8
+#| echo: false
+learnr2::question(
+  "Verify that lag quantitatively across decades. Replace the code in that second chunk to summarize months, mean_unemp_pct (100 * unemploy / pop), max_unemp_pct, and max_uempmed by decade (1960s through 2010s). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: distributions-and-macroeconomic-path-plots-8-answer
+#| echo: true
+economics |>
+  mutate(
+    decade = paste0(floor(year(date) / 10) * 10, "s"),
+    unemp_pct = 100 * unemploy / pop
+  ) |>
+  summarize(
+    months = n(),
+    mean_unemp_pct = mean(unemp_pct),
+    max_unemp_pct = max(unemp_pct),
+    max_uempmed = max(uempmed),
+    .by = decade
+  )
+```
+
+###
+
+Notice the upward ratchet in peak duration at comparable unemployment shares: `max_unemp_pct` hit `4.14%` in the `1970s` (`9.9` weeks), `5.17%` in the `1980s` (`12.3` weeks), `3.79%` in the `1990s` (`10.4` weeks), and `4.96%` in the `2010s` (`25.2` weeks).
+
+### Exercise 9
+
+Polish the chronological path plot of `uempmed` against `unemploy / pop` into a publication-ready graphic. Format the x-axis with percentage tick labels, color both path segments (`alpha = 0.55`) and points by calendar year using the continuous viridis palette, apply `theme_minimal()`, and add a Title-Case title, a takeaway subtitle contrasting `25.2` weeks in June `2010` (`4.7%` unemployed pop. share) against `10.2` weeks at December `1982`'s `5.2%` peak, readable axis and legend labels with units, and a source caption. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: distributions-and-macroeconomic-path-plots-9
+#| echo: false
+learnr2::question(
+  "Polish the chronological path plot of uempmed against unemploy / pop into a publication-ready graphic. Format the x-axis with percentage tick labels, color both path segments (alpha = 0.55) and points by calendar year using the continuous viridis palette, apply theme_minimal(), and add a Title-Case title, a takeaway subtitle contrasting 25.2 weeks in June 2010 (4.7% unemployed pop. share) against 10.2 weeks at December 1982's 5.2% peak, readable axis and legend labels with units, and a source caption. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: distributions-and-macroeconomic-path-plots-9-answer
+#| echo: true
+#| fig-alt: "Chronological path plot of median unemployment duration in weeks (4 to 25.2) against unemployed share of the US population (1.3% to 5.2%) across 574 months from 1967 to 2015 colored from purple to yellow by year. Bright yellow post-2008 points arc up to 25.2 weeks at 4.7% unemployed share, more than double the 10.2-week duration at December 1982's 5.2% peak."
+ggplot(economics, aes(x = unemploy / pop, y = uempmed, color = year(date))) +
+  geom_path(alpha = 0.55, linewidth = 0.6) +
+  geom_point(size = 1.4, alpha = 0.9) +
+  scale_x_continuous(labels = label_percent()) +
+  scale_color_viridis_c() +
+  theme_minimal() +
+  labs(
+    title = "US Median Unemployment Duration vs. Unemployed Population Share (1967-2015)",
+    subtitle = "Median duration hit 25.2 weeks in June 2010 (4.7% pop. share), more than double 1982's 10.2-week peak",
+    x = "Unemployed Share of Total US Population",
+    y = "Median Unemployment Duration (weeks)",
+    color = "Year",
+    caption = "Source: Federal Reserve Economic Data (FRED) via ggplot2::economics (574 monthly observations)"
+  )
+```
+
+###
+
+Connecting sequential monthly observations in `(unemploy / pop, uempmed)` phase space captures three variables at once—unemployment breadth on x, spell length on y, and historical time along the color-graded path—showing that post-`2008` recovery left long-term unemployment elevated for years.
+
+### Exercise 10
+
+Look at your finished macroeconomic path plot in `analysis.html`. Describe what this graphic shows.
+
+```{r}
+#| label: distributions-and-macroeconomic-path-plots-10
+#| echo: false
+learnr2::question(
+  "Look at your finished macroeconomic path plot in analysis.html. Describe what this graphic shows.",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+This connected path plot shows median US unemployment duration in weeks on the vertical axis against the unemployed share of the total population on the horizontal axis for `574` months from `1967` to `2015`, colored from purple to yellow by year. Pre-`2008` business cycles stayed below `12.3` weeks even when unemployment reached `5.2%` of the population in `1982`, whereas the post-`2008` loop surged to `25.2` weeks in June `2010` before slowly descending.
+
+###
+
+Notice how choosing between a line plot and a path plot is not merely cosmetic: sorting by x versus preserving row order changes which empirical phenomenon the geometry can represent.
+
+## Summary
+
+This tutorial covered [Chapter 2: First steps](https://ggplot2-book.org/getting-started.html) from [*ggplot2: Elegant Graphics for Data Analysis*](https://ggplot2-book.org/) by Hadley Wickham, Danielle Navarro, and Thomas Lin Pedersen. You learned the three essential components of every **ggplot2** graphic—data, aesthetic mappings, and geometric layers—along with setting versus mapping aesthetics, faceting, smoothing methods, distribution geoms, axis limits, and connected time-series path plots on `mpg` and `economics`.
+
+For complete specifications of valid color, shape, line-type, and font units in **ggplot2**, read the [`ggplot2-specs` aesthetic vignette](https://ggplot2.tidyverse.org/articles/ggplot2-specs.html), and explore fuel-economy measurement details at [FuelEconomy.gov](https://www.fueleconomy.gov/).
+
+### Exercise 1
+
+Render one last time. Commit and push.
+
+Open your repo on GitHub, click `analysis.qmd`, and paste the URL of that page below.
+
+```{r}
+#| label: summary-1
+#| echo: false
+learnr2::question(
+  "Render one last time. Commit and push. Open your repo on GitHub, click analysis.qmd, and paste the URL of that page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+Your answer should look like `https://github.com/your-github-username/first-steps/blob/main/analysis.qmd`.
+
+###
+
+Your completed Quarto report pairs a drivetrain-and-displacement fuel-economy analysis (`28.2` mpg front-wheel vs `19.2` mpg four-wheel drive) with a `48`-year macroeconomic phase loop of US unemployment breadth and duration.
+
+### Exercise 2
+
+Publish your analysis to GitHub Pages. In a bash Terminal, run:
+
+```bash
+quarto publish gh-pages analysis.qmd
+```
+
+Paste the URL of your published page.
+
+```{r}
+#| label: summary-2
+#| echo: false
+learnr2::question(
+  "Publish your analysis to GitHub Pages. In a bash Terminal, run: quarto publish gh-pages analysis.qmd Paste the URL of your published page.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+Your answer should look like `https://your-github-username.github.io/first-steps/`.
+
+###
+
+The next tutorial, "Individual Geoms," examines the fundamental geometric building blocks—points, lines, paths, areas, bars, rectangles, tiles, rasters, and text—that underlie complex layers.
+
+## Your Answers
+
+```{r}
+#| label: your-answers-1
+#| echo: false
+learnr2::question(
+  "How many minutes, approximately, did it take you to complete this
+  tutorial? For example, an hour and a half would be 90 minutes.",
+  type = "reflection_editable",
+  validate = "integer"
+)
+```
+
+```{r}
+#| label: your-answers-2
+#| echo: false
+learnr2::download_answers_button(filename_prefix = "first-steps")
+```

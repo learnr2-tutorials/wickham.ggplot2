@@ -1,0 +1,978 @@
+---
+title: "Faceting"
+subtitle: "Small multiples with facet_wrap() and facet_grid(), fixed versus free scales and panel spacing, full-data grey shadow layers, and continuous discretization."
+format: live-html
+engine: knitr
+toc: true
+toc-depth: 2
+learnr2:
+  ordering: 16
+---
+
+{{< include _extensions/r-wasm/live/_knitr.qmd >}}
+
+```{r}
+#| label: setup
+#| include: false
+knitr::opts_chunk$set(out.width = "90%")
+library(tidyverse)
+library(scales)
+library(ggthemes)
+```
+
+## Student Information
+
+```{r}
+#| label: student-information-1
+#| echo: false
+learnr2::student_info()
+```
+
+## Introduction
+
+This tutorial covers [Chapter 16: Faceting](https://ggplot2-book.org/facet.html) from [*ggplot2: Elegant Graphics for Data Analysis*](https://ggplot2-book.org/) by Hadley Wickham, Danielle Navarro, and Thomas Lin Pedersen. You will learn how **ggplot2** builds small multiples with `facet_wrap()` and `facet_grid()`, when to keep position scales fixed across panels versus freeing scales (`scales = "free_y"`) or proportional panel sizes (`space = "free_y"`), how dropping a faceting column (`select(-class)`) broadcasts full-dataset grey shadow points and reference curves into every panel, and how `cut_width()`, `cut_interval()`, and `cut_number()` discretize continuous variables for faceting. Open this tutorial in Chrome or Edge so its voice questions work.
+
+### Exercise 1
+
+You should be doing this tutorial in a repo named `faceting`. If you are not, create one and then connect to it.
+
+Create a new file, `analysis.qmd`, with the title `"Faceting"` and your name as the author. In a bash Terminal, render it:
+
+```bash
+quarto render analysis.qmd
+```
+
+Open `analysis.html` with Live Server (right-click it in the Explorer → **Open with Live Server**) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to "Render" when we want you to take these steps.
+
+Create a `.gitignore` with `analysis_files` followed by a blank line. Commit and push. Use AI however you like.
+
+If `show_file()` fails, it is probably because you have not yet loaded `library(learnr2)` in the R Terminal.
+
+In the R Terminal, run `show_file(".gitignore")`. CP/CR.
+
+```{r}
+#| label: introduction-1
+#| echo: false
+learnr2::question(
+  "You should be doing this tutorial in a repo named faceting. If you are not, create one and then connect to it. Create a new file, analysis.qmd, with the title \"Faceting\" and your name as the author. In a bash Terminal, render it: quarto render analysis.qmd Open analysis.html with Live Server (right-click it in the Explorer -> Open with Live Server) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to \"Render\" when we want you to take these steps. Create a .gitignore with analysis_files followed by a blank line. Commit and push. Use AI however you like. If show_file() fails, it is probably because you have not yet loaded library(learnr2) in the R Terminal. In the R Terminal, run show_file(\".gitignore\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+analysis_files
+```
+
+###
+
+Edward Tufte popularized **small multiples**—repeating the same axes and geometric encoding across slices of a dataset—so viewers learn the visual grammar once and immediately scan for structural differences across subsets.
+
+### Exercise 2
+
+Add a chunk to `analysis.qmd` that loads **[tidyverse](https://www.tidyverse.org/)**, **[scales](https://scales.r-lib.org/)**, and **[ggthemes](https://jrnold.github.io/ggthemes/)**, with `#| message: false` so startup messages stay out of the rendered page. Add `execute: echo: false` to the YAML header. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: introduction-2
+#| echo: false
+learnr2::question(
+  "Add a chunk to analysis.qmd that loads tidyverse, scales, and ggthemes, with #| message: false so startup messages stay out of the rendered page. Add execute: echo: false to the YAML header. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+#| message: false
+library(tidyverse)
+library(scales)
+library(ggthemes)
+```
+
+###
+
+**ggplot2** provides three faceting specs: `facet_null()` (the default single-panel canvas), `facet_wrap()` (a 1D ribbon of observed groups folded into rows and columns), and `facet_grid()` (a true crossed 2D matrix of row and column variables).
+
+## Wrapped ribbons, 2D grids, free scales, and proportional panel space
+
+When should you choose `facet_wrap()` over `facet_grid()`, and when should scales or panel heights vary across facets? Let's test on `mpg` and `economics_long`.
+
+### Exercise 1
+
+Start a new chunk in `analysis.qmd` that summarizes `economics_long` by `variable` (`min_val = min(value)`, `max_val = max(value)`) and also cross-tabulates `drv` by `cyl` (`filter(mpg, cyl != 5) |> count(drv, cyl) |> pivot_wider(names_from = cyl, values_from = n, values_fill = 0)`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: wrapped-ribbons-2d-grids-free-scales-and-proportional-panel-space-1
+#| echo: false
+learnr2::question(
+  "Start a new chunk in analysis.qmd that prints min/max value per variable in economics_long, followed by a wide drv-by-cyl count table on filter(mpg, cyl != 5) with zeros filled in. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: wrapped-ribbons-2d-grids-free-scales-and-proportional-panel-space-1-answer
+#| echo: true
+economics_long |>
+  summarize(min_val = min(value), max_val = max(value), .by = variable)
+
+mpg |>
+  filter(cyl != 5) |>
+  count(drv, cyl) |>
+  pivot_wider(names_from = cyl, values_from = n, values_fill = 0)
+```
+
+###
+
+Two patterns jump out immediately: `economics_long` mixes percentages (`psavert` `2.2`–`17.3`) with population in thousands (`pop` up to `320,887`), while `mpg` has **zero** rear-wheel-drive `4`-cylinder cars (`drv == "r"`, `cyl == 4`)!
+
+### Exercise 2
+
+Compare `facet_wrap(~ drv + cyl, ncol = 4)` against a crossed grid by first plotting `hwy` against `displ` on `filter(mpg, cyl != 5)` with `facet_wrap(vars(drv, cyl), ncol = 4)`: notice how `facet_wrap()` omits the empty `(r, 4)` cell and packs only the `8` populated combinations into two rows of four! Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: wrapped-ribbons-2d-grids-free-scales-and-proportional-panel-space-2
+#| echo: false
+learnr2::question(
+  "Plot hwy against displ on filter(mpg, cyl != 5) using facet_wrap(vars(drv, cyl), ncol = 4) to see how facet_wrap() skips empty combinations and wraps the 8 populated cells. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: wrapped-ribbons-2d-grids-free-scales-and-proportional-panel-space-2-answer
+#| echo: true
+#| fig-alt: "Eight-panel wrapped small-multiple scatterplot of highway mpg against displacement across populated drivetrain-by-cylinder combinations, omitting the empty rear-wheel 4-cylinder cell."
+mpg |>
+  filter(cyl != 5) |>
+  ggplot(aes(x = displ, y = hwy)) +
+  geom_point(alpha = 0.75, color = "#1e3a8a") +
+  facet_wrap(vars(drv, cyl), ncol = 4) +
+  theme_minimal()
+```
+
+###
+
+`facet_wrap()` also lets you control wrapping direction (`dir = "h"` vs `"v"`) and table order (`as.table = FALSE` puts the highest levels at the top-right like Cartesian coordinates rather than bottom-right like a spreadsheet).
+
+### Exercise 3
+
+Now switch that exact same subset (`filter(mpg, cyl != 5)`) to `facet_grid(drv ~ cyl)` (`rows = vars(drv)`, `cols = vars(cyl)`): because `facet_grid()` constructs the full Cartesian product of `3` drivetrains $\times$ `3` cylinder tiers, the empty `(r, 4)` cell stays visibly blank—turning a structural zero in automobile engineering into an explicit visual finding! Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: wrapped-ribbons-2d-grids-free-scales-and-proportional-panel-space-3
+#| echo: false
+learnr2::question(
+  "Switch filter(mpg, cyl != 5) (hwy vs displ) to facet_grid(drv ~ cyl) so all 9 crossed cells appear, exposing the empty rear-wheel 4-cylinder panel at bottom left. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: wrapped-ribbons-2d-grids-free-scales-and-proportional-panel-space-3-answer
+#| echo: true
+#| fig-alt: "3-by-3 crossed facet_grid of highway mpg against engine displacement across drivetrains (4, f, r) in rows and cylinders (4, 6, 8) in columns, revealing an empty bottom-left panel (zero 4-cylinder rear-wheel cars) and only one front-wheel 8-cylinder car."
+mpg |>
+  filter(cyl != 5) |>
+  ggplot(aes(x = displ, y = hwy)) +
+  geom_point(alpha = 0.75, color = "#0f766e") +
+  facet_grid(drv ~ cyl) +
+  theme_minimal()
+```
+
+###
+
+Look at the diagonal concentration across that `3 × 3` matrix: front-wheel cars cluster in `4`- and `6`-cylinder columns (just `1` `8`-cylinder front-wheel `Pontiac Grand Prix`!), whereas rear-wheel sports cars and SUVs live almost entirely in the `8`-cylinder column!
+
+### Exercise 4
+
+In your own words, contrast `facet_wrap()` against `facet_grid()`, explain the trade-off between `scales = "fixed"` and `scales = "free"`, and explain what `space = "free_y"` accomplishes inside `facet_grid()`.
+
+```{r}
+#| label: wrapped-ribbons-2d-grids-free-scales-and-proportional-panel-space-4
+#| echo: false
+learnr2::question(
+  "In your own words, contrast facet_wrap() against facet_grid(), explain the trade-off between scales = \"fixed\" and scales = \"free\", and explain what space = \"free_y\" accomplishes inside facet_grid().",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+`facet_wrap()` folds a 1D list of observed groups into a space-saving 2D grid, whereas `facet_grid()` crosses separate row and column variables into a complete 2D matrix including empty combinations. Fixed scales make cross-panel magnitude comparisons effortless while free scales zoom into internal within-panel patterns or allow different measurement units, and `space = "free_y"` sizes each row's physical height proportionally to its y-axis range or category count so spacing per unit stays uniform across panels.
+
+###
+
+Let's see both `scales = "free_y"` and `space = "free_y"` in action!
+
+### Exercise 5
+
+Test `space = "free_y"` + `scales = "free_y"` on categorical dot plots: summarize `mean_cty = mean(cty)` for every `(manufacturer, class)` combination in `filter(mpg, class %in% c("2seater", "pickup", "compact", "suv"))` and plot `fct_reorder(manufacturer, mean_cty)` against `mean_cty` using `facet_grid(class ~ ., scales = "free_y", space = "free_y")` with horizontal strip labels (`strip.text.y = element_text(angle = 0)`). Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: wrapped-ribbons-2d-grids-free-scales-and-proportional-panel-space-5
+#| echo: false
+learnr2::question(
+  "Filter mpg to classes 2seater, pickup, compact, and suv, summarize mean_cty by manufacturer and class, and plot manufacturer (reordered by mean_cty) against mean_cty with facet_grid(class ~ ., scales = \"free_y\", space = \"free_y\") and horizontal right strip text. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: wrapped-ribbons-2d-grids-free-scales-and-proportional-panel-space-5-answer
+#| echo: true
+#| fig-alt: "Cleveland dot plot of mean city mpg by manufacturer faceted vertically across 2seater (1 row), pickup (4 rows), compact (5 rows), and suv (10 rows) using scales = free_y and space = free_y so row spacing stays perfectly even."
+mpg |>
+  filter(class %in% c("2seater", "pickup", "compact", "suv")) |>
+  summarize(mean_cty = mean(cty), .by = c(class, manufacturer)) |>
+  mutate(manufacturer = fct_reorder(str_to_title(manufacturer), mean_cty)) |>
+  ggplot(aes(x = mean_cty, y = manufacturer)) +
+  geom_point(size = 2.6, color = "#2563eb") +
+  facet_grid(class ~ ., scales = "free_y", space = "free_y") +
+  theme_bw() +
+  theme(strip.text.y = element_text(angle = 0, face = "bold")) +
+  labs(x = "Mean City MPG", y = NULL)
+```
+
+###
+
+Look how clean `space = "free_y"` is: `2seater` (`Chevrolet` alone) gets one compact line of height while `suv` (`10` manufacturers) gets `10` lines of height, keeping vertical row spacing identical from top to bottom!
+
+### Exercise 6
+
+In `facet_grid()`, why can't two panels in the same row have different y-axes even if `scales = "free"`? Test `facet_wrap(~ cyl, scales = "free")` on `filter(mpg, cyl != 5)` (`cty` vs `hwy` with `geom_abline()`) to see how `facet_wrap()` draws independent axes on *every* panel so zoomed internal clusters fill each box. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: wrapped-ribbons-2d-grids-free-scales-and-proportional-panel-space-6
+#| echo: false
+learnr2::question(
+  "Plot hwy against cty on filter(mpg, cyl != 5) with geom_abline() and facet_wrap(~ cyl, scales = \"free\") so each cylinder panel zooms independently onto its own cty/hwy domain. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: wrapped-ribbons-2d-grids-free-scales-and-proportional-panel-space-6-answer
+#| echo: true
+#| fig-alt: "Three-panel scatterplot of highway vs city mpg across 4, 6, and 8 cylinders using facet_wrap(scales = 'free') so each panel gets its own zoomed x and y axis ranges."
+mpg |>
+  filter(cyl != 5) |>
+  ggplot(aes(x = cty, y = hwy)) +
+  geom_abline(slope = 1, intercept = 0, linetype = "dashed", color = "grey50") +
+  geom_jitter(width = 0.2, height = 0.2, color = "#7c3aed", alpha = 0.75) +
+  facet_wrap(~ cyl, scales = "free") +
+  theme_minimal()
+```
+
+###
+
+Freeing scales magnifies within-tier variation, though you must always warn readers via clear axis ticks because `20` mpg sits near the bottom of panel `4` and near the top of panel `8`!
+
+### Exercise 7
+
+Now inspect start (`1967-07-01`) and end (`2015-04-01`) values across all `5` series in `economics_long` so we can build a `5`-panel aligned macroeconomic dashboard. Print `variable`, `start_1967 = value[date == min(date)]`, and `end_2015 = value[date == max(date)]`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: wrapped-ribbons-2d-grids-free-scales-and-proportional-panel-space-7
+#| echo: false
+learnr2::question(
+  "Summarize economics_long by variable to print start_1967 = value[date == min(date)] and end_2015 = value[date == max(date)]. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: wrapped-ribbons-2d-grids-free-scales-and-proportional-panel-space-7-answer
+#| echo: true
+economics_long |>
+  summarize(
+    start_1967 = round(value[date == min(date)], 1),
+    end_2015 = round(value[date == max(date)], 1),
+    .by = variable
+  )
+```
+
+###
+
+Over those `48` years, nominal consumption (`pce`) grew `24`-fold (`\$506.7B` to `\$12,193.8B`) and population grew `61%` (`198.7M` to `320.9M`), while personal savings (`psavert`) fell from `12.6%` to `5.6%`!
+
+### Exercise 8
+
+Build a rough `5`-row `facet_wrap(~ variable, scales = "free_y", ncol = 1)` time-series stack on `economics_long` (`date` vs `value`), adding shaded recession rectangles (`1981-07-01`–`1982-11-01` and `2007-12-01`–`2009-06-01`) from a `2`-row `recessions` tibble that *omits* `variable`—so **ggplot2** automatically broadcasts both recession bands into all `5` panels! Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: wrapped-ribbons-2d-grids-free-scales-and-proportional-panel-space-8
+#| echo: false
+learnr2::question(
+  "Build a rough 5-row stack of economics_long (date vs value) with facet_wrap(~ variable, scales = \"free_y\", ncol = 1) and a 2-row recessions geom_rect() layer (1981-07 to 1982-11 and 2007-12 to 2009-06) omitting variable so shading repeats across all 5 panels. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: wrapped-ribbons-2d-grids-free-scales-and-proportional-panel-space-8-answer
+#| echo: true
+#| fig-alt: "Five-row stacked time-series plot of pce, pop, psavert, uempmed, and unemploy from 1967 to 2015 with free y-scales per row and shared grey recession bands across all five panels."
+recessions <- tibble(
+  start = as.Date(c("1981-07-01", "2007-12-01")),
+  end = as.Date(c("1982-11-01", "2009-06-01"))
+)
+
+ggplot(economics_long, aes(x = date, y = value)) +
+  geom_rect(
+    data = recessions,
+    aes(xmin = start, xmax = end, ymin = -Inf, ymax = Inf),
+    inherit.aes = FALSE,
+    fill = "grey85"
+  ) +
+  geom_line(color = "#1e3a8a", linewidth = 0.65) +
+  facet_wrap(~ variable, scales = "free_y", ncol = 1)
+```
+
+###
+
+Whenever an annotation table lacks the faceting column (`variable`), **ggplot2** treats it as matching *every* facet—making shared vertical event bands trivial!
+
+### Exercise 9
+
+Polish that `5`-panel `economics_long` macroeconomic stack for publication: recode `variable` into clear factor labels with units (`"Consumption ($B)"`, `"Population (M)"` dividing `pop` by `1000`, `"Savings Rate (%)"`, `"Median Unemp. (Wks)"`, `"Unemployed (M)"` dividing `unemploy` by `1000`), shade the `1981`–`1982` and `2007`–`2009` recessions, place bold strip labels on the right (`strip.position = "right"` or clean top strips with `ncol = 1`), apply `theme_minimal()` with tight vertical panel spacing, and add a Title-Case title, takeaway subtitle, and source caption. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: wrapped-ribbons-2d-grids-free-scales-and-proportional-panel-space-9
+#| echo: false
+learnr2::question(
+  "Polish the 5-panel economics_long time-series stack for publication: convert pop and unemploy from thousands to millions, give all 5 panels readable unit-labeled titles, shade 1981-82 and 2007-09 recessions across all panels, style clean strips in theme_minimal(), and add a Title-Case title, takeaway subtitle, and source caption. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: wrapped-ribbons-2d-grids-free-scales-and-proportional-panel-space-9-answer
+#| echo: true
+#| fig-alt: "Finished five-panel vertically aligned US macroeconomic dashboard from 1967 to 2015 showing steady growth in Consumption ($0.5T to $12.2T) and Population (199M to 321M), secular decline and post-2008 rebound in Savings Rate, and sharp recession surges in Unemployed (up to 15.4M) and Median Unemployment Duration (up to 25.2 weeks)."
+recessions <- tibble(
+  start = as.Date(c("1981-07-01", "2007-12-01")),
+  end = as.Date(c("1982-11-01", "2009-06-01"))
+)
+
+economics_long |>
+  mutate(
+    scaled_val = if_else(variable %in% c("pop", "unemploy"), value / 1000, value),
+    series = factor(
+      variable,
+      levels = c("pce", "pop", "psavert", "unemploy", "uempmed"),
+      labels = c(
+        "Personal Consumption ($B)",
+        "Total Population (Millions)",
+        "Personal Savings Rate (%)",
+        "Unemployed Persons (Millions)",
+        "Median Unemployment (Weeks)"
+      )
+    )
+  ) |>
+  ggplot(aes(x = date, y = scaled_val)) +
+  geom_rect(
+    data = recessions,
+    aes(xmin = start, xmax = end, ymin = -Inf, ymax = Inf),
+    inherit.aes = FALSE,
+    fill = "#cbd5e1",
+    alpha = 0.65
+  ) +
+  geom_line(color = "#0f172a", linewidth = 0.7) +
+  scale_y_continuous(labels = label_comma()) +
+  facet_wrap(~ series, scales = "free_y", ncol = 1) +
+  theme_minimal() +
+  theme(
+    strip.text = element_text(face = "bold", hjust = 0, size = 9.5),
+    panel.grid.minor = element_blank(),
+    panel.spacing.y = unit(0.22, "cm")
+  ) +
+  labs(
+    title = "Five US Macroeconomic Indicators Across Five Decades (1967-2015)",
+    subtitle = "Aligned time axes and free vertical scales reveal synchronized 1981-82 and 2007-09 labor shocks alongside long-run growth",
+    x = NULL,
+    y = NULL,
+    caption = "Source: Federal Reserve Economic Data (FRED) via ggplot2::economics_long (shaded bands = 1981-82 and 2007-09 recessions)"
+  )
+```
+
+###
+
+Stacking `ncol = 1` with `scales = "free_y"` aligns `574` calendar months vertically to the pixel while freeing five incompatible y-units from crushing one another!
+
+### Exercise 10
+
+Look at your finished `5`-panel `economics_long` dashboard in `analysis.html`. Describe what this graphic shows.
+
+```{r}
+#| label: wrapped-ribbons-2d-grids-free-scales-and-proportional-panel-space-10
+#| echo: false
+learnr2::question(
+  "Look at your finished 5-panel economics_long dashboard in analysis.html. Describe what this graphic shows.",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+This five-row small-multiple chart aligns monthly US consumption, population, personal savings rate, unemployment count, and median unemployment duration from `1967` to `2015` on a shared time axis with independent vertical scales and grey `1981`–`1982` and `2007`–`2009` recession bands. While population (`199M` to `321M`) and nominal consumption (`\$0.5T` to `\$12.2T`) climb steadily, household savings slide from above `12%` in the `1970s` down to `2.2%` in `2005` before rebounding during the `2008` crash as unemployment surges past `15` million and median jobless duration doubles to `25.2` weeks.
+
+###
+
+Notice how putting units directly inside each strip header (`"Total Population (Millions)"`) eliminated the need for a generic y-axis label altogether!
+
+### Exercise 11
+
+Commit `analysis.qmd` with the message below, and push.
+
+```default
+Build free-scale and proportional-space faceted layouts
+```
+
+In the bash Terminal, run `git log --oneline -3`. CP/CR.
+
+```{r}
+#| label: wrapped-ribbons-2d-grids-free-scales-and-proportional-panel-space-11
+#| echo: false
+learnr2::question(
+  "Commit analysis.qmd with the message below, and push. Build free-scale and proportional-space faceted layouts In the bash Terminal, run git log --oneline -3. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+faceting $ git log --oneline -3
+6c19e88 Build free-scale and proportional-space faceted layouts
+1a04d52 Initial setup with analysis.qmd and .gitignore
+```
+
+###
+
+Faceting separates overlapping groups cleanly, yet separating panels makes subtle shifts *between* groups harder to judge—unless you add background shadow layers!
+
+## Grouping versus faceting, background shadow layers, and discretizing continuous variables
+
+Dropping the faceting column (`select(df, -facet_var)`) in a pale grey background layer lets every panel highlight its own subset *against* the entire dataset, while `cut_width()`, `cut_interval()`, and `cut_number()` slice continuous predictors into facet panels.
+
+### Exercise 1
+
+Start a new chunk at the bottom of `analysis.qmd` that compares `cut_interval(carat, 5)` (five equal-length carat spans) against `cut_number(carat, 5)` (five equal-count quintiles) on `diamonds`, printing the bin label and diamond count `n` for both methods. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: grouping-versus-faceting-background-shadow-layers-and-discretizing-continuous-variables-1
+#| echo: false
+learnr2::question(
+  "Start a new chunk at the bottom of analysis.qmd that prints count tables for cut_interval(carat, 5) and cut_number(carat, 5) on diamonds. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: grouping-versus-faceting-background-shadow-layers-and-discretizing-continuous-variables-1-answer
+#| echo: true
+diamonds |> count(equal_length = cut_interval(carat, 5))
+diamonds |> count(equal_count = cut_number(carat, 5))
+```
+
+###
+
+What a stark contrast on skewed data: `cut_interval(carat, 5)` crams `46,966` diamonds into `[0.2, 1.16]` and leaves just `20` stones in `(4.05, 5.01]`, whereas `cut_number(carat, 5)` balances roughly `10,788` diamonds across every quintile!
+
+### Exercise 2
+
+Test the **full-dataset shadow layer** technique on `mpg` (`displ` vs `hwy`, `facet_wrap(~ drv)`): draw `geom_point(data = select(mpg, -drv), color = "grey82", size = 1.6)` *first*, followed by foreground `geom_point(aes(color = drv), size = 2.2)` so every panel shows where its drivetrain sits inside the full `234`-vehicle cloud! Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: grouping-versus-faceting-background-shadow-layers-and-discretizing-continuous-variables-2
+#| echo: false
+learnr2::question(
+  "Plot hwy against displ on mpg faceted by drv, placing geom_point(data = select(mpg, -drv), color = \"grey82\") behind colored foreground geom_point(aes(color = drv)) so all 234 cars appear as a grey backdrop in every panel. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: grouping-versus-faceting-background-shadow-layers-and-discretizing-continuous-variables-2-answer
+#| echo: true
+#| fig-alt: "Three-panel scatterplot of highway mpg against displacement faceted by drivetrain (4, f, r) where pale grey shadow dots show all 234 cars in every panel behind highlighted drivetrain dots."
+ggplot(mpg, aes(x = displ, y = hwy)) +
+  geom_point(data = select(mpg, -drv), color = "grey82", size = 1.6) +
+  geom_point(aes(color = drv), size = 2.2, show.legend = FALSE) +
+  scale_color_colorblind() +
+  facet_wrap(~ drv) +
+  theme_minimal()
+```
+
+###
+
+That `2`-line `select(mpg, -drv)` idiom solves the biggest weakness of small multiples: zero overplotting *and* instant cross-panel spatial context!
+
+### Exercise 3
+
+You can also broadcast all group centroids into every panel by *renaming* the grouping variable (`drv_ref = drv`) on a summary table! Compute `drv_means <- mpg |> summarize(displ = mean(displ), hwy = mean(hwy), .by = drv) |> rename(drv_ref = drv)` and overlay `geom_point(data = drv_means, aes(color = drv_ref), size = 4.5, shape = 18)` across `facet_wrap(~ drv)` on `mpg`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: grouping-versus-faceting-background-shadow-layers-and-discretizing-continuous-variables-3
+#| echo: false
+learnr2::question(
+  "Compute mean displ and hwy by drv in drv_means with drv renamed to drv_ref, and overlay diamond-shaped centroid markers (size = 4.5, shape = 18) colored by drv_ref across facet_wrap(~ drv) on mpg. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: grouping-versus-faceting-background-shadow-layers-and-discretizing-continuous-variables-3-answer
+#| echo: true
+#| fig-alt: "Three-panel scatterplot of highway mpg against displacement faceted by drivetrain, with all three colored drivetrain mean diamonds repeated inside every panel as cross-group reference anchors."
+drv_means <- mpg |>
+  summarize(displ = mean(displ), hwy = mean(hwy), .by = drv) |>
+  rename(drv_ref = drv)
+
+ggplot(mpg, aes(x = displ, y = hwy)) +
+  geom_point(color = "grey55", alpha = 0.7) +
+  geom_point(data = drv_means, aes(color = drv_ref), shape = 18, size = 5) +
+  scale_color_colorblind(name = "Drivetrain Mean") +
+  facet_wrap(~ drv) +
+  theme_minimal()
+```
+
+###
+
+Because `drv_means` has `drv_ref` instead of `drv`, all three drivetrain centroids appear in every single panel!
+
+### Exercise 4
+
+Now compare `cut_width(displ, 1, boundary = 1)` (fixed `1`-liter bins) and `cut_number(displ, 4)` (`4` equal-sample quartiles) for faceting continuous `displ` on `mpg` (`cty` vs `hwy`). Plot `hwy` against `cty` faceted across `disp_q = cut_number(displ, 4)` in a single row (`nrow = 1`). Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: grouping-versus-faceting-background-shadow-layers-and-discretizing-continuous-variables-4
+#| echo: false
+learnr2::question(
+  "Create disp_q = cut_number(displ, 4) on mpg via mutate() and plot hwy against cty faceted with facet_wrap(~ disp_q, nrow = 1). Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: grouping-versus-faceting-background-shadow-layers-and-discretizing-continuous-variables-4-answer
+#| echo: true
+#| fig-alt: "Four-panel horizontal small-multiple scatterplot of highway vs city mpg faceted by equal-count engine displacement quartiles from [1.6,2.4] liters at left down to (4.6,7] liters at right."
+mpg |>
+  mutate(disp_q = cut_number(displ, 4)) |>
+  ggplot(aes(x = cty, y = hwy)) +
+  geom_point(alpha = 0.75, color = "#0f766e") +
+  facet_wrap(~ disp_q, nrow = 1) +
+  theme_minimal()
+```
+
+###
+
+Remember to create discretized bins via `mutate()` before faceting (or wrap inside `vars()`), and reach for `cut_number()` whenever skewed tails would leave `cut_width()` or `cut_interval()` panels nearly empty!
+
+### Exercise 5
+
+In your own words, explain the perceptual trade-off between color grouping in one panel and faceting across panels, how dropping the facet variable creates a full-data shadow layer, and when `cut_number()` beats `cut_interval()`.
+
+```{r}
+#| label: grouping-versus-faceting-background-shadow-layers-and-discretizing-continuous-variables-5
+#| echo: false
+learnr2::question(
+  "In your own words, explain the perceptual trade-off between color grouping in one panel and faceting across panels, how dropping the facet variable creates a full-data shadow layer, and when cut_number() beats cut_interval().",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+Color grouping places all subsets in the same coordinate box so tiny shifts are easy to judge, but heavy overlap quickly turns dense groups into an unreadable tangle—whereas faceting eliminates group overlap at the cost of separating groups spatially. Passing `select(df, -facet_var)` to a grey background layer restores cross-group context inside every panel because missing facet columns broadcast everywhere, and `cut_number()` beats `cut_interval()` on skewed variables by giving every panel an equal sample size instead of near-empty tail panels.
+
+###
+
+Let's combine `cut_number()` and full-data shadow reference curves!
+
+### Exercise 6
+
+Answer Chapter 16's `diamonds` conditioning question: discretize `carat` into `4` equal-count quartiles (`carat_q = cut_number(carat, 4)`) on `diamonds` and plot `after_stat(density)` frequency polygons (`geom_freqpoly(binwidth = 500)`) of `price` colored by `cut` and faceted by `carat_q` (`scales = "free_y"`), resolving the paradox of why `"Ideal"` diamonds looked cheaper overall! Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: grouping-versus-faceting-background-shadow-layers-and-discretizing-continuous-variables-6
+#| echo: false
+learnr2::question(
+  "Mutate carat_q = cut_number(carat, 4) on diamonds and plot density frequency polygons (binwidth = 500) of price colored by cut and faceted by carat_q with scales = \"free_y\". Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: grouping-versus-faceting-background-shadow-layers-and-discretizing-continuous-variables-6-answer
+#| echo: true
+#| fig-alt: "Four-panel density frequency polygon chart of diamond price colored by cut and faceted across four equal-count carat quartiles, showing that within every carat tier Ideal cut shifts toward higher prices than Fair cut."
+diamonds |>
+  mutate(carat_q = cut_number(carat, 4)) |>
+  ggplot(aes(x = price, y = after_stat(density), color = cut)) +
+  geom_freqpoly(binwidth = 500, linewidth = 0.75) +
+  scale_x_continuous(labels = label_dollar()) +
+  scale_color_viridis_d(option = "plasma", end = 0.9) +
+  facet_wrap(~ carat_q, scales = "free_y") +
+  theme_minimal()
+```
+
+###
+
+Simpson's paradox solved visually: *within* each carat quartile—especially `(1.04, 5.01]`—`"Ideal"` shifts noticeably rightward toward higher prices than `"Fair"`!
+
+### Exercise 7
+
+Summarize `mpg` across all `7` vehicle `class` levels (`n = n()`, `med_displ = median(displ)`, `med_hwy = median(hwy)`) ordered by descending `med_hwy` so we can order our final `7`-panel shadow-context small-multiple graphic meaningfully instead of alphabetically! Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: grouping-versus-faceting-background-shadow-layers-and-discretizing-continuous-variables-7
+#| echo: false
+learnr2::question(
+  "Summarize mpg by class (n, med_displ = median(displ), med_hwy = median(hwy)) ordered from highest to lowest med_hwy. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: grouping-versus-faceting-background-shadow-layers-and-discretizing-continuous-variables-7-answer
+#| echo: true
+mpg |>
+  summarize(
+    n = n(),
+    med_displ = median(displ),
+    med_hwy = median(hwy),
+    .by = class
+  ) |>
+  arrange(desc(med_hwy))
+```
+
+###
+
+Ordering facets by `med_hwy` (`compact` `28` and `midsize` `27` mpg at top-left down to `suv` `17.5` and `pickup` `17` mpg at bottom-right) turns a random alphabetical grid into a smooth left-to-right efficiency progression!
+
+### Exercise 8
+
+Build a rough `7`-panel small-multiple scatterplot of `mpg` (`displ` vs `hwy`, faceted by `class` ordered by descending `med_hwy`) combining three layers in every panel:
+1. Full-dataset grey shadow points (`data = select(mpg, -class)`),
+2. Full-dataset pooled `loess` benchmark curve (`geom_smooth(data = select(mpg, -class), se = FALSE)`), and
+3. Highlighted foreground class points! Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: grouping-versus-faceting-background-shadow-layers-and-discretizing-continuous-variables-8
+#| echo: false
+learnr2::question(
+  "Build a rough 7-panel facet_wrap(~ class, ncol = 4) plot of hwy against displ on mpg (ordered by descending median hwy) with grey background points and a pooled loess curve from select(mpg, -class) underneath colored foreground class points. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: grouping-versus-faceting-background-shadow-layers-and-discretizing-continuous-variables-8-answer
+#| echo: true
+#| fig-alt: "Seven-panel small-multiple scatterplot of highway mpg against engine displacement ordered from Compact to Pickup, overlaying each class's vehicles onto the full 234-car grey shadow cloud and pooled loess benchmark curve."
+mpg_ord <- mpg |>
+  mutate(class = fct_reorder(str_to_title(class), -hwy, .fun = median))
+
+ggplot(mpg_ord, aes(x = displ, y = hwy)) +
+  geom_point(data = select(mpg_ord, -class), color = "grey83", size = 1.4) +
+  geom_smooth(
+    data = select(mpg_ord, -class),
+    formula = y ~ x,
+    method = "loess",
+    se = FALSE,
+    color = "grey40",
+    linewidth = 0.75
+  ) +
+  geom_point(aes(color = class), size = 2.1, show.legend = FALSE) +
+  facet_wrap(~ class, ncol = 4)
+```
+
+###
+
+Look at `2seater`, `Minivan`, and `Pickup` against that shared benchmark curve: all `5` `2seater` Corvettes sit well *above* the economy-wide curve for `5.7`–`7.0L` engines, whereas almost every `Pickup` and `Minivan` sits *below* the benchmark for its displacement!
+
+### Exercise 9
+
+Polish that `7`-panel shadow-and-benchmark `mpg` small-multiple graphic for publication: style `class` labels with sample counts (`"Compact (n = 47)"` down to `"Pickup (n = 33)"`) ordered by descending median `hwy`, draw pale `grey84` shadow dots and a dashed slate all-vehicle `loess` benchmark curve in every panel, color foreground dots with `scale_color_viridis_d(option = "turbo", begin = 0.1, end = 0.9, guide = "none")`, apply `theme_minimal()` with bold panel strips, and add a Title-Case title, takeaway subtitle citing `2seater` aerodynamic outperformance vs `pickup` drag/weight penalty, readable axis labels, and a source caption. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: grouping-versus-faceting-background-shadow-layers-and-discretizing-continuous-variables-9
+#| echo: false
+learnr2::question(
+  "Polish the 7-panel shadow-and-benchmark mpg small-multiple plot for publication: include class sample counts in strip headers ordered by descending median hwy, draw pale grey shadow dots and a dashed all-vehicle loess benchmark in every panel, style foreground points without a redundant legend, apply theme_minimal() with bold strips, and add a Title-Case title, takeaway subtitle, axis labels, and source caption. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: grouping-versus-faceting-background-shadow-layers-and-discretizing-continuous-variables-9-answer
+#| echo: true
+#| fig-alt: "Finished 7-panel small-multiple scatterplot of highway mpg against engine displacement ordered from Compact (median 28 mpg) to Pickup (median 17 mpg). Every panel displays the full 234-car grey shadow cloud and dashed all-car loess benchmark, showing 2seater sports cars sitting +4 to +6 mpg above trend while Pickups and SUVs sit below trend."
+mpg_ord <- mpg |>
+  mutate(
+    class_lbl = paste0(str_to_title(class), " (n = ", n(), ")"),
+    .by = class
+  ) |>
+  mutate(class_lbl = fct_reorder(class_lbl, -hwy, .fun = median))
+
+bg_mpg <- select(mpg_ord, -class_lbl)
+
+ggplot(mpg_ord, aes(x = displ, y = hwy)) +
+  geom_point(data = bg_mpg, color = "grey84", size = 1.4) +
+  geom_smooth(
+    data = bg_mpg,
+    formula = y ~ x,
+    method = "loess",
+    se = FALSE,
+    linetype = "dashed",
+    color = "#334155",
+    linewidth = 0.75
+  ) +
+  geom_point(aes(color = class_lbl), size = 2.1, alpha = 0.9, show.legend = FALSE) +
+  scale_color_viridis_d(option = "turbo", begin = 0.1, end = 0.88) +
+  facet_wrap(~ class_lbl, ncol = 4) +
+  theme_minimal() +
+  theme(
+    strip.text = element_text(face = "bold", size = 9.5),
+    panel.grid.minor = element_blank()
+  ) +
+  labs(
+    title = "Vehicle Highway Mileage Across Classes Against the All-Car Benchmark",
+    subtitle = "Ordered by median MPG: sleek 2-seaters beat same-displacement peers while heavy pickups and minivans lag trend",
+    x = "Engine Displacement (Liters)",
+    y = "Highway Fuel Economy (MPG)",
+    caption = "Source: US EPA fuel economy data via ggplot2::mpg (grey points and dashed curve show all 234 vehicles)"
+  )
+```
+
+###
+
+Combining median-ordered facets, sample-size strip titles, full-data grey shadow dots, and a shared benchmark curve turns seven separate scatterplots into a single cohesive argument!
+
+### Exercise 10
+
+Look at your finished `7`-panel shadow-benchmark `mpg` graphic in `analysis.html`. Describe what this graphic shows.
+
+```{r}
+#| label: grouping-versus-faceting-background-shadow-layers-and-discretizing-continuous-variables-10
+#| echo: false
+learnr2::question(
+  "Look at your finished 7-panel shadow-benchmark mpg graphic in analysis.html. Describe what this graphic shows.",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+This seven-panel small-multiple graphic plots highway mileage against engine displacement for each vehicle class ordered from `Compact` (`n = 47`) and `Midsize` (`n = 41`) down to `SUV` (`n = 62`) and `Pickup` (`n = 33`), overlaying colored class points onto the full `234`-car grey shadow cloud and dashed economy-wide loess curve. Compacts and subcompacts occupy the small-engine upper-left tip, lightweight aerodynamic `2seater` sports cars float `4` to `6` mpg *above* the dashed curve despite `5.7`–`7.0L` V8 engines, and boxy `Pickups` and `Minivans` sit consistently *below* the benchmark for their engine size.
+
+###
+
+That shadow-plus-benchmark design is one of the highest-leverage data-journalism techniques in modern R visualization!
+
+## Summary
+
+This tutorial covered [Chapter 16: Faceting](https://ggplot2-book.org/facet.html) from [*ggplot2: Elegant Graphics for Data Analysis*](https://ggplot2-book.org/) by Hadley Wickham, Danielle Navarro, and Thomas Lin Pedersen. You learned how `facet_wrap()` and `facet_grid()` arrange small multiples, when to free position scales (`scales = "free_y"`) or proportional panel sizes (`space = "free_y"`), how omitting a facet variable (`select(-class)`) broadcasts full-dataset shadow layers and benchmark curves across panels, and how `cut_width()`, `cut_interval()`, and `cut_number()` discretize continuous variables.
+
+For additional tools such as zoomed context panels (`facet_zoom()`) and nested strip headers, explore Thomas Lin Pedersen's [**ggforce** faceting extensions](https://ggforce.data-imaginist.com/) alongside the [**ggplot2** faceting reference](https://ggplot2.tidyverse.org/reference/index.html#faceting).
+
+### Exercise 1
+
+Render one last time. Commit and push.
+
+Open your repo on GitHub, click `analysis.qmd`, and paste the URL of that page below.
+
+```{r}
+#| label: summary-1
+#| echo: false
+learnr2::question(
+  "Render one last time. Commit and push. Open your repo on GitHub, click analysis.qmd, and paste the URL of that page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+Your answer should look like `https://github.com/your-github-username/faceting/blob/main/analysis.qmd`.
+
+###
+
+Your finished Quarto page pairs a `5`-row aligned US macroeconomic dashboard (`economics_long`) with a `7`-panel shadow-and-benchmark small-multiple analysis of `mpg`.
+
+### Exercise 2
+
+Publish your analysis to GitHub Pages. In a bash Terminal, run:
+
+```bash
+quarto publish gh-pages analysis.qmd
+```
+
+Paste the URL of your published page.
+
+```{r}
+#| label: summary-2
+#| echo: false
+learnr2::question(
+  "Publish your analysis to GitHub Pages. In a bash Terminal, run: quarto publish gh-pages analysis.qmd Paste the URL of your published page.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+Your answer should look like `https://your-github-username.github.io/faceting/`.
+
+###
+
+The next tutorial, "Themes," covers complete themes, `element_text()`, `element_line()`, `element_rect()`, and `element_blank()` hierarchy styling, and vector versus raster `ggsave()` exports.
+
+## Your Answers
+
+```{r}
+#| label: your-answers-1
+#| echo: false
+learnr2::question(
+  "How many minutes, approximately, did it take you to complete this
+  tutorial? For example, an hour and a half would be 90 minutes.",
+  type = "reflection_editable",
+  validate = "integer"
+)
+```
+
+```{r}
+#| label: your-answers-2
+#| echo: false
+learnr2::download_answers_button(filename_prefix = "faceting")
+```

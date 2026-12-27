@@ -1,0 +1,1717 @@
+---
+title: "A Case Study"
+subtitle: "End-to-end development of a spring extension: sinusoidal geometry, StatSpring, coordinate distortion, absolute-unit grid grobs (makeContent), GeomSpring, custom scales, and draw_key_spring()."
+format: live-html
+engine: knitr
+toc: true
+toc-depth: 2
+learnr2:
+  ordering: 21
+---
+
+{{< include _extensions/r-wasm/live/_knitr.qmd >}}
+
+```{r}
+#| label: setup
+#| include: false
+knitr::opts_chunk$set(out.width = "90%")
+library(tidyverse)
+library(grid)
+library(gtable)
+library(scales)
+library(ggthemes)
+```
+
+## Student Information
+
+```{r}
+#| label: student-information-1
+#| echo: false
+learnr2::student_info()
+```
+
+## Introduction
+
+This tutorial covers [Chapter 21: A case study](https://ggplot2-book.org/ext-springs.html) from [*ggplot2: Elegant Graphics for Data Analysis*](https://ggplot2-book.org/) by Hadley Wickham, Danielle Navarro, and Thomas Lin Pedersen. You will follow the complete five-phase engineering lifecycle of a full-featured **ggplot2** extension—`geom_spring()`—progressing from parametric circle-plus-motion trigonometry (`create_spring()`) and `StatSpring` through data-space coordinate distortion to resize-aware **grid** grobs (`springGrob()` + `makeContent.spring()`), `GeomSpring`, custom `tension` and `diameter` scales, and a miniature coiled-spring legend key (`draw_key_spring()`). Open this tutorial in Chrome or Edge so its voice questions work.
+
+### Exercise 1
+
+You should be doing this tutorial in a repo named `a-case-study`. If you are not, create one and then connect to it.
+
+Create a new file, `analysis.qmd`, with the title `"A Case Study"` and your name as the author. In a bash Terminal, render it:
+
+```bash
+quarto render analysis.qmd
+```
+
+Open `analysis.html` with Live Server (right-click it in the Explorer → **Open with Live Server**) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to "Render" when we want you to take these steps.
+
+Create a `.gitignore` with `analysis_files` followed by a blank line. Commit and push. Use AI however you like.
+
+If `show_file()` fails, it is probably because you have not yet loaded `library(learnr2)` in the R Terminal.
+
+In the R Terminal, run `show_file(".gitignore")`. CP/CR.
+
+```{r}
+#| label: introduction-1
+#| echo: false
+learnr2::question(
+  "You should be doing this tutorial in a repo named a-case-study. If you are not, create one and then connect to it. Create a new file, analysis.qmd, with the title \"A Case Study\" and your name as the author. In a bash Terminal, render it: quarto render analysis.qmd Open analysis.html with Live Server (right-click it in the Explorer -> Open with Live Server) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to \"Render\" when we want you to take these steps. Create a .gitignore with analysis_files followed by a blank line. Commit and push. Use AI however you like. If show_file() fails, it is probably because you have not yet loaded library(learnr2) in the R Terminal. In the R Terminal, run show_file(\".gitignore\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+analysis_files
+```
+
+###
+
+Why build a coiled spring geom as a capstone case study? Because a spring sits right in the sweet spot of **ggplot2** extension design: simple enough to code from scratch in one sitting, yet rich enough to require `Stat`, `Geom`, **grid** `makeContent()` unit conversion, custom continuous scales, *and* custom legend keys!
+
+### Exercise 2
+
+Add a chunk to `analysis.qmd` that loads **[tidyverse](https://www.tidyverse.org/)**, `grid`, **[gtable](https://gtable.r-lib.org/)**, **[scales](https://scales.r-lib.org/)**, and **[ggthemes](https://jrnold.github.io/ggthemes/)**, with `#| message: false` so startup messages stay out of the rendered page. Add `execute: echo: false` to the YAML header. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: introduction-2
+#| echo: false
+learnr2::question(
+  "Add a chunk to analysis.qmd that loads tidyverse, grid, gtable, scales, and ggthemes, with #| message: false so startup messages stay out of the rendered page. Add execute: echo: false to the YAML header. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+#| message: false
+library(tidyverse)
+library(grid)
+library(gtable)
+library(scales)
+library(ggthemes)
+```
+
+###
+
+Extension authors work iteratively: start with a plain R geometry function, wrap it in a `Stat` to get a prototype running quickly, test where data-space coordinates break, and drop down to **grid** only when physical units (`"cm"`, `"mm"`) demand it!
+
+## Sinusoidal spring math, StatSpring, and data-space distortion
+
+How do you draw a coiled spring from `(x, y)` to `(xend, yend)`? Trace a circle of radius `diameter / 2` while sliding its center steadily along the segment—with total revolutions controlled by Euclidean distance divided by `diameter * tension`!
+
+### Exercise 1
+
+Start a new chunk in `analysis.qmd` that traces a `3`-loop horizontal spring (`150` points with `radians = seq(0, 6 * pi, length.out = 150)`, `drift = seq(0, 4, length.out = 150)`, `px = cos(radians) + drift`, `py = sin(radians)`) and summarizes `n_pts = n()`, `min_x = round(min(px), 2)`, `max_x = round(max(px), 2)`, `min_y = round(min(py), 2)`, and `max_y = round(max(py), 2)`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: sinusoidal-spring-math-statspring-and-data-space-distortion-1
+#| echo: false
+learnr2::question(
+  "Start a new chunk in analysis.qmd tracing 150 points of a 3-loop spring (radians = seq(0, 6 * pi, length.out = 150), drift = seq(0, 4, length.out = 150), px = cos(radians) + drift, py = sin(radians)) and summarizing n_pts, min_x, max_x, min_y, and max_y. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: sinusoidal-spring-math-statspring-and-data-space-distortion-1-answer
+#| echo: true
+tibble(
+  radians = seq(0, 6 * pi, length.out = 150),
+  drift = seq(0, 4, length.out = 150),
+  px = cos(radians) + drift,
+  py = sin(radians)
+) |>
+  summarize(
+    n_pts = n(),
+    min_x = round(min(px), 2),
+    max_x = round(max(px), 2),
+    min_y = round(min(py), 2),
+    max_y = round(max(py), 2)
+  )
+```
+
+###
+
+Superimposing circular motion (`cos`, `sin`) onto linear translation (`drift`) sweeps `x` from `-0.83` to `5.00` while oscillating `y` between `-1.00` and `+1.00`!
+
+### Exercise 2
+
+Write the dependency-free base-R helper `create_spring(x, y, xend, yend, diameter = 1, tension = 0.75, n = 50)` validating `tension > 0`, `diameter != 0`, and `n > 0` with `rlang::abort()`, computing `length <- sqrt((x - xend)^2 + (y - yend)^2)`, `n_rev <- length / (diameter * tension)`, and `n_pts <- max(2L, round(n * n_rev))`, and test it from `(x = 2, y = 2)` to `(xend = 10, yend = 6)` with `geom_path()` + `coord_fixed()`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: sinusoidal-spring-math-statspring-and-data-space-distortion-2
+#| echo: false
+learnr2::question(
+  "Write create_spring(x, y, xend, yend, diameter = 1, tension = 0.75, n = 50) with rlang::abort() checks, test spring_df <- create_spring(2, 2, 10, 6, diameter = 1.6, tension = 0.6), and plot it with geom_path() and coord_fixed(). Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: sinusoidal-spring-math-statspring-and-data-space-distortion-2-answer
+#| echo: true
+#| fig-alt: "Smooth coiled diagonal spring stretching from (2, 2) up to (10, 6) in 1:1 Cartesian coordinates generated by create_spring()."
+create_spring <- function(x, y, xend, yend, diameter = 1, tension = 0.75, n = 50) {
+  if (tension <= 0) rlang::abort("`tension` must exceed zero.")
+  if (diameter == 0) rlang::abort("`diameter` cannot be zero.")
+  if (n <= 0) rlang::abort("`n` must exceed zero.")
+
+  dist_len <- sqrt((x - xend)^2 + (y - yend)^2)
+  n_rev <- dist_len / (diameter * tension)
+  n_pts <- max(2L, round(n * n_rev))
+
+  rad <- seq(0, n_rev * 2 * pi, length.out = n_pts)
+  cx <- seq(x, xend, length.out = n_pts)
+  cy <- seq(y, yend, length.out = n_pts)
+
+  data.frame(
+    x = cos(rad) * diameter / 2 + cx,
+    y = sin(rad) * diameter / 2 + cy
+  )
+}
+
+create_spring(2, 2, 10, 6, diameter = 1.6, tension = 0.6) |>
+  ggplot(aes(x = x, y = y)) +
+  geom_path(linewidth = 0.9, color = "#1e3a8a") +
+  coord_fixed() +
+  theme_minimal()
+```
+
+###
+
+Writing `create_spring()` with pure base R (`seq`, `cos`, `sin`, `data.frame`) plus `rlang::abort()` keeps your extension fast and free of heavy runtime dependencies!
+
+### Exercise 3
+
+Wrap `create_spring()` inside `StatSpring` (`setup_data` ensuring every input row gets a unique `group` ID so `GeomPath` never connects separate springs together, and `compute_panel` binding each spring's path onto its non-position columns!) plus `geom_spring_stat()` and `stat_spring()`. Test both `geom_spring_stat()` and `stat_spring(geom = "point", n = 14)` on a `3`-row tibble with `coord_fixed()`! Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: sinusoidal-spring-math-statspring-and-data-space-distortion-3
+#| echo: false
+learnr2::question(
+  "Define StatSpring (setup_data deduplicating group, compute_panel calling create_spring() per row and preserving non-position columns, required_aes = c(\"x\", \"y\", \"xend\", \"yend\")) plus geom_spring_stat() and stat_spring(), and plot 3 colored springs on coord_fixed() overlaying path and n = 14 point beads. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: sinusoidal-spring-math-statspring-and-data-space-distortion-3-answer
+#| echo: true
+#| fig-alt: "Three colored springs in 1:1 space rendered simultaneously as smooth paths via geom_spring_stat() and discrete bead vertices via stat_spring(geom = 'point', n = 14)."
+create_spring <- function(x, y, xend, yend, diameter = 1, tension = 0.75, n = 50) {
+  dist_len <- sqrt((x - xend)^2 + (y - yend)^2)
+  n_rev <- dist_len / (diameter * tension)
+  n_pts <- max(2L, round(n * n_rev))
+  rad <- seq(0, n_rev * 2 * pi, length.out = n_pts)
+  data.frame(
+    x = cos(rad) * diameter / 2 + seq(x, xend, length.out = n_pts),
+    y = sin(rad) * diameter / 2 + seq(y, yend, length.out = n_pts)
+  )
+}
+
+StatSpring <- ggproto("StatSpring", Stat,
+  required_aes = c("x", "y", "xend", "yend"),
+  setup_data = function(data, params) {
+    if (anyDuplicated(data$group)) {
+      data$group <- paste(data$group, seq_len(nrow(data)), sep = "-")
+    }
+    data
+  },
+  compute_panel = function(data, scales, diameter = 1, tension = 0.75, n = 50) {
+    keep <- setdiff(names(data), c("x", "y", "xend", "yend"))
+    paths <- lapply(seq_len(nrow(data)), function(i) {
+      sp <- create_spring(data$x[i], data$y[i], data$xend[i], data$yend[i], diameter, tension, n)
+      cbind(sp, unclass(data[i, keep, drop = FALSE]))
+    })
+    do.call(rbind, paths)
+  }
+)
+
+geom_spring_stat <- function(mapping = NULL, data = NULL, stat = StatSpring,
+                             position = "identity", ..., diameter = 1,
+                             tension = 0.75, n = 50, na.rm = FALSE,
+                             show.legend = NA, inherit.aes = TRUE) {
+  layer(
+    data = data, mapping = mapping, stat = stat, geom = GeomPath,
+    position = position, show.legend = show.legend, inherit.aes = inherit.aes,
+    params = list(diameter = diameter, tension = tension, n = n, na.rm = na.rm, ...)
+  )
+}
+
+stat_spring <- function(mapping = NULL, data = NULL, geom = "path",
+                        position = "identity", ..., diameter = 1,
+                        tension = 0.75, n = 50, na.rm = FALSE,
+                        show.legend = NA, inherit.aes = TRUE) {
+  layer(
+    data = data, mapping = mapping, stat = StatSpring, geom = geom,
+    position = position, show.legend = show.legend, inherit.aes = inherit.aes,
+    params = list(diameter = diameter, tension = tension, n = n, na.rm = na.rm, ...)
+  )
+}
+
+demo3 <- tibble(
+  x = c(1, 1, 2), y = c(1, 5, 8),
+  xend = c(9, 8, 10), yend = c(3, 6, 4),
+  tier = c("A", "B", "C")
+)
+
+ggplot(demo3, aes(x = x, y = y, xend = xend, yend = yend, color = tier)) +
+  geom_spring_stat(diameter = 1.1, tension = 0.65, alpha = 0.45) +
+  stat_spring(geom = "point", diameter = 1.1, tension = 0.65, n = 14, size = 1.7) +
+  scale_color_colorblind() +
+  coord_fixed() +
+  theme_minimal()
+```
+
+###
+
+Because each spring starts as a *single* input row rather than a multi-row group, implementing `compute_panel()` instead of `compute_group()` avoids `nrow(data)` redundant split-combine passes!
+
+### Exercise 4
+
+In your own words, explain why `StatSpring$setup_data()` appends row indices when `data$group` has duplicates, what breaks when `diameter` and `tension` move to `optional_aes` inside `StatSpring`, and why data-space springs distort on unequal `x` and `y` scales.
+
+```{r}
+#| label: sinusoidal-spring-math-statspring-and-data-space-distortion-4
+#| echo: false
+learnr2::question(
+  "In your own words, explain why StatSpring$setup_data() appends row indices when data$group has duplicates, what breaks when diameter and tension move to optional_aes inside StatSpring, and why data-space springs distort on unequal x and y scales.",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+When multiple springs share the same discrete color or no mapped grouping at all, they share identical `group` IDs—so without deduplicating `group` in `setup_data()`, `GeomPath` would connect the end of spring `1` straight onto the start of spring `2`! Moving `diameter` and `tension` into `StatSpring`'s `optional_aes` lets users map them to columns, but strips away default values and fixed layer parameters—and even after promoting to a data-space `Geom`, expressing `diameter` in raw axis units squashes coils into spikes whenever `x` spans `0`–`3` while `y` spans `0`–`25`!
+
+###
+
+Let's witness that exact aspect-ratio distortion in a coordinate-space `GeomSpringData` right now!
+
+### Exercise 5
+
+Promote `StatSpring` to a coordinate-space `GeomSpringData` (`default_aes` supplying `diameter = 1, tension = 0.75`, delegating to `GeomPath$draw_panel()`), and plot a spring from `(x = 0, y = 0)` to `(xend = 3, yend = 25)` *without* `coord_fixed()` to see how unequal axis scales stretch circular coils into tall sawtooth spikes! Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: sinusoidal-spring-math-statspring-and-data-space-distortion-5
+#| echo: false
+learnr2::question(
+  "Define GeomSpringData delegating to GeomPath$draw_panel() with default_aes diameter = 1 and tension = 0.75, and plot a single spring from (0, 0) to (3, 25) without coord_fixed() to expose data-space aspect-ratio distortion. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: sinusoidal-spring-math-statspring-and-data-space-distortion-5-answer
+#| echo: true
+#| fig-alt: "Severely distorted spring from (0, 0) to (3, 25) where diameter = 1 spans one-third of the x-axis width but only 4% of the y-axis height, squashing loops into horizontal zig-zags."
+create_spring <- function(x, y, xend, yend, diameter = 1, tension = 0.75, n = 50) {
+  dist_len <- sqrt((x - xend)^2 + (y - yend)^2)
+  n_rev <- dist_len / (diameter * tension)
+  n_pts <- max(2L, round(n * n_rev))
+  rad <- seq(0, n_rev * 2 * pi, length.out = n_pts)
+  data.frame(
+    x = cos(rad) * diameter / 2 + seq(x, xend, length.out = n_pts),
+    y = sin(rad) * diameter / 2 + seq(y, yend, length.out = n_pts)
+  )
+}
+
+GeomSpringData <- ggproto("GeomSpringData", Geom,
+  required_aes = c("x", "y", "xend", "yend"),
+  default_aes = aes(
+    colour = "black", linewidth = 0.7, linetype = 1L,
+    alpha = NA, diameter = 1, tension = 0.75
+  ),
+  setup_data = function(data, params) {
+    if (is.null(data$group)) data$group <- seq_len(nrow(data))
+    if (anyDuplicated(data$group)) data$group <- paste(data$group, seq_len(nrow(data)), sep = "-")
+    data
+  },
+  draw_panel = function(data, panel_params, coord, n = 50, na.rm = FALSE) {
+    keep <- setdiff(names(data), c("x", "y", "xend", "yend"))
+    sp <- lapply(seq_len(nrow(data)), function(i) {
+      p <- create_spring(
+        data$x[i], data$y[i], data$xend[i], data$yend[i],
+        data$diameter[i], data$tension[i], n
+      )
+      cbind(p, unclass(data[i, keep, drop = FALSE]))
+    })
+    GeomPath$draw_panel(do.call(rbind, sp), panel_params, coord, na.rm = na.rm)
+  }
+)
+
+ggplot() +
+  layer(
+    geom = GeomSpringData, stat = "identity", position = "identity",
+    data = tibble(x = 0, y = 0, xend = 3, yend = 25),
+    mapping = aes(x = x, y = y, xend = xend, yend = yend),
+    params = list(color = "#dc2626")
+  ) +
+  theme_minimal()
+```
+
+###
+
+Look at that zig-zag: `diameter = 1` equals `33%` of the `0`–`3` x-axis yet only `4%` of the `0`–`25` y-axis! Data-space springs *only* stay circular when `x` and `y` share identical units under `coord_fixed()`.
+
+### Exercise 6
+
+Verify that `GeomSpringData` *does* support both mapped `aes(tension = ...)` *and* fixed `diameter = 0.9` simultaneously whenever `x` and `y` share equal `1:1` units (`coord_fixed()`): plot `4` parallel horizontal springs (`y = c(2, 4, 6, 8)`) with `tension = c(0.25, 0.5, 0.85, 1.4)` and fixed `diameter = 0.9`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: sinusoidal-spring-math-statspring-and-data-space-distortion-6
+#| echo: false
+learnr2::question(
+  "Using GeomSpringData and coord_fixed(), plot 4 horizontal springs from x = 0 to xend = 10 at y = c(2, 4, 6, 8) mapping tension = c(0.25, 0.5, 0.85, 1.4) while setting fixed diameter = 0.9. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: sinusoidal-spring-math-statspring-and-data-space-distortion-6-answer
+#| echo: true
+#| fig-alt: "Four horizontal springs of equal 0.9-unit diameter under coord_fixed(), showing tight dense coils at tension = 0.25 on the bottom relaxing progressively to loose wide loops at tension = 1.4 on top."
+create_spring <- function(x, y, xend, yend, diameter = 1, tension = 0.75, n = 50) {
+  dist_len <- sqrt((x - xend)^2 + (y - yend)^2)
+  n_rev <- dist_len / (diameter * tension)
+  n_pts <- max(2L, round(n * n_rev))
+  rad <- seq(0, n_rev * 2 * pi, length.out = n_pts)
+  data.frame(
+    x = cos(rad) * diameter / 2 + seq(x, xend, length.out = n_pts),
+    y = sin(rad) * diameter / 2 + seq(y, yend, length.out = n_pts)
+  )
+}
+
+GeomSpringData <- ggproto("GeomSpringData", Geom,
+  required_aes = c("x", "y", "xend", "yend"),
+  default_aes = aes(
+    colour = "#1e3a8a", linewidth = 0.8, linetype = 1L,
+    alpha = NA, diameter = 1, tension = 0.75
+  ),
+  setup_data = function(data, params) {
+    if (is.null(data$group)) data$group <- seq_len(nrow(data))
+    if (anyDuplicated(data$group)) data$group <- paste(data$group, seq_len(nrow(data)), sep = "-")
+    data
+  },
+  draw_panel = function(data, panel_params, coord, n = 50, na.rm = FALSE) {
+    keep <- setdiff(names(data), c("x", "y", "xend", "yend"))
+    sp <- lapply(seq_len(nrow(data)), function(i) {
+      p <- create_spring(
+        data$x[i], data$y[i], data$xend[i], data$yend[i],
+        data$diameter[i], data$tension[i], n
+      )
+      cbind(p, unclass(data[i, keep, drop = FALSE]))
+    })
+    GeomPath$draw_panel(do.call(rbind, sp), panel_params, coord, na.rm = na.rm)
+  }
+)
+
+geom_spring_data <- function(mapping = NULL, data = NULL, stat = "identity",
+                             position = "identity", ..., n = 50, na.rm = FALSE,
+                             show.legend = NA, inherit.aes = TRUE) {
+  layer(
+    data = data, mapping = mapping, stat = stat, geom = GeomSpringData,
+    position = position, show.legend = show.legend, inherit.aes = inherit.aes,
+    params = list(n = n, na.rm = na.rm, ...)
+  )
+}
+
+tibble(
+  x = 0, xend = 10,
+  y = c(2, 4, 6, 8), yend = c(2, 4, 6, 8),
+  tension = c(0.25, 0.5, 0.85, 1.4)
+) |>
+  ggplot(aes(x = x, y = y, xend = xend, yend = yend, tension = tension)) +
+  geom_spring_data(diameter = 0.9) +
+  coord_fixed() +
+  theme_minimal()
+```
+
+###
+
+Now let's put `geom_spring_data()` to work on a genuine `1:1`-unit dataset (`cty` MPG vs `hwy` MPG on `mpg`!) before building the physical-millimeter **grid** version in Topic 2!
+
+### Exercise 7
+
+Summarize `1999`-to-`2008` `(cty, hwy)` fleet coordinates across the `6` largest `mpg` vehicle classes (`class != "2seater"`): print `class`, `cty_1999`, `hwy_1999`, `cty_2008`, `hwy_2008`, and `mean_displ = round(mean(displ), 2)`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: sinusoidal-spring-math-statspring-and-data-space-distortion-7
+#| echo: false
+learnr2::question(
+  "Filter mpg to class != \"2seater\", compute 1999 and 2008 mean cty and hwy plus overall mean_displ by class, and print class, cty_1999, hwy_1999, cty_2008, hwy_2008, and mean_displ. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: sinusoidal-spring-math-statspring-and-data-space-distortion-7-answer
+#| echo: true
+mpg |>
+  filter(class != "2seater") |>
+  mutate(mean_displ = round(mean(displ), 2), .by = class) |>
+  summarize(cty = round(mean(cty), 1), hwy = round(mean(hwy), 1), .by = c(class, mean_displ, year)) |>
+  pivot_wider(names_from = year, values_from = c(cty, hwy))
+```
+
+###
+
+Notice how `subcompact` (`hwy` `29.0` $\to$ `27.1` mpg) and `compact` (`27.9` $\to$ `28.7` mpg) moved in opposite directions between `1999` and `2008`, while `suv` jumped `+1.5` highway mpg (`17.5` $\to$ `19.0`)!
+
+### Exercise 8
+
+Build a rough `coord_fixed()` trajectory plot on those `6` vehicle classes connecting `(cty_1999, hwy_1999)` to `(cty_2008, hwy_2008)` with `geom_spring_data(diameter = 0.55, tension = 0.45)`, hollow `1999` start rings, and solid `2008` end dots! Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: sinusoidal-spring-math-statspring-and-data-space-distortion-8
+#| echo: false
+learnr2::question(
+  "Plot 1999-to-2008 (cty, hwy) shifts across the 6 non-2seater classes of mpg using geom_spring_data(diameter = 0.55, tension = 0.45), hollow 1999 start circles, solid 2008 end dots, and coord_fixed(). Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: sinusoidal-spring-math-statspring-and-data-space-distortion-8-answer
+#| echo: true
+#| fig-alt: "1:1 MPG trajectory plot connecting 1999 (hollow ring) to 2008 (solid dot) mean city and highway mileage via coiled springs across six vehicle classes."
+create_spring <- function(x, y, xend, yend, diameter = 1, tension = 0.75, n = 50) {
+  dist_len <- sqrt((x - xend)^2 + (y - yend)^2)
+  n_rev <- dist_len / (diameter * tension)
+  n_pts <- max(2L, round(n * n_rev))
+  rad <- seq(0, n_rev * 2 * pi, length.out = n_pts)
+  data.frame(
+    x = cos(rad) * diameter / 2 + seq(x, xend, length.out = n_pts),
+    y = sin(rad) * diameter / 2 + seq(y, yend, length.out = n_pts)
+  )
+}
+
+GeomSpringData <- ggproto("GeomSpringData", Geom,
+  required_aes = c("x", "y", "xend", "yend"),
+  default_aes = aes(
+    colour = "black", linewidth = 0.75, linetype = 1L,
+    alpha = NA, diameter = 0.55, tension = 0.45
+  ),
+  setup_data = function(data, params) {
+    if (is.null(data$group)) data$group <- seq_len(nrow(data))
+    if (anyDuplicated(data$group)) data$group <- paste(data$group, seq_len(nrow(data)), sep = "-")
+    data
+  },
+  draw_panel = function(data, panel_params, coord, n = 50, na.rm = FALSE) {
+    keep <- setdiff(names(data), c("x", "y", "xend", "yend"))
+    sp <- lapply(seq_len(nrow(data)), function(i) {
+      p <- create_spring(
+        data$x[i], data$y[i], data$xend[i], data$yend[i],
+        data$diameter[i], data$tension[i], n
+      )
+      cbind(p, unclass(data[i, keep, drop = FALSE]))
+    })
+    GeomPath$draw_panel(do.call(rbind, sp), panel_params, coord, na.rm = na.rm)
+  }
+)
+
+geom_spring_data <- function(mapping = NULL, data = NULL, stat = "identity",
+                             position = "identity", ..., n = 50, na.rm = FALSE,
+                             show.legend = NA, inherit.aes = TRUE) {
+  layer(
+    data = data, mapping = mapping, stat = stat, geom = GeomSpringData,
+    position = position, show.legend = show.legend, inherit.aes = inherit.aes,
+    params = list(n = n, na.rm = na.rm, ...)
+  )
+}
+
+cls_shift <- mpg |>
+  filter(class != "2seater") |>
+  summarize(cty = mean(cty), hwy = mean(hwy), .by = c(class, year)) |>
+  pivot_wider(names_from = year, values_from = c(cty, hwy))
+
+ggplot(cls_shift, aes(x = cty_1999, y = hwy_1999, xend = cty_2008, yend = hwy_2008, color = class)) +
+  geom_spring_data() +
+  geom_point(shape = 21, fill = "white", size = 3) +
+  geom_point(aes(x = cty_2008, y = hwy_2008), size = 3.2) +
+  coord_fixed()
+```
+
+###
+
+Because both axes are measured in miles per gallon and `coord_fixed()` locks `1:1` physical scaling, every coil in `geom_spring_data()` stays round!
+
+### Exercise 9
+
+Polish that `coord_fixed()` `geom_spring_data()` `mpg` class-shift graphic for publication: add direct class labels next to each `2008` endpoint (`nudge_x = 0.65`, `hjust = 0`), color with `scale_color_colorblind(guide = "none")`, expand `xlim = c(11, 24)` and `ylim = c(15, 31)`, apply `theme_minimal()` with flush `plot.title.position = "plot"`, and add a Title-Case title, takeaway subtitle explaining `1999` rings $\to$ `2008` solid dots (`Midsize` `+1.9` hwy mpg and `SUV` `+0.9` hwy mpg vs `Subcompact` `-1.9` hwy mpg), readable axis labels, and source caption. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: sinusoidal-spring-math-statspring-and-data-space-distortion-9
+#| echo: false
+learnr2::question(
+  "Polish the coord_fixed() geom_spring_data() mpg class-shift plot for publication: add direct class labels beside 2008 endpoints, apply Okabe-Ito colors without a redundant legend, set expanded limits in theme_minimal() with flush title, and add a Title-Case title, takeaway subtitle, axis labels, and source caption. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: sinusoidal-spring-math-statspring-and-data-space-distortion-9-answer
+#| echo: true
+#| fig-alt: "Finished 1:1 MPG spring trajectory plot across six vehicle classes from 1999 (hollow ring) to 2008 (solid dot). Midsize (+1.9 hwy mpg), Compact (+0.8), and SUV (+0.9) coil upward, while Subcompact (-1.9 hwy mpg) coils downward."
+create_spring <- function(x, y, xend, yend, diameter = 1, tension = 0.75, n = 50) {
+  dist_len <- sqrt((x - xend)^2 + (y - yend)^2)
+  n_rev <- dist_len / (diameter * tension)
+  n_pts <- max(2L, round(n * n_rev))
+  rad <- seq(0, n_rev * 2 * pi, length.out = n_pts)
+  data.frame(
+    x = cos(rad) * diameter / 2 + seq(x, xend, length.out = n_pts),
+    y = sin(rad) * diameter / 2 + seq(y, yend, length.out = n_pts)
+  )
+}
+
+GeomSpringData <- ggproto("GeomSpringData", Geom,
+  required_aes = c("x", "y", "xend", "yend"),
+  default_aes = aes(
+    colour = "black", linewidth = 0.85, linetype = 1L,
+    alpha = NA, diameter = 0.55, tension = 0.42
+  ),
+  setup_data = function(data, params) {
+    if (is.null(data$group)) data$group <- seq_len(nrow(data))
+    if (anyDuplicated(data$group)) data$group <- paste(data$group, seq_len(nrow(data)), sep = "-")
+    data
+  },
+  draw_panel = function(data, panel_params, coord, n = 50, na.rm = FALSE) {
+    keep <- setdiff(names(data), c("x", "y", "xend", "yend"))
+    sp <- lapply(seq_len(nrow(data)), function(i) {
+      p <- create_spring(
+        data$x[i], data$y[i], data$xend[i], data$yend[i],
+        data$diameter[i], data$tension[i], n
+      )
+      cbind(p, unclass(data[i, keep, drop = FALSE]))
+    })
+    GeomPath$draw_panel(do.call(rbind, sp), panel_params, coord, na.rm = na.rm)
+  }
+)
+
+geom_spring_data <- function(mapping = NULL, data = NULL, stat = "identity",
+                             position = "identity", ..., n = 50, na.rm = FALSE,
+                             show.legend = NA, inherit.aes = TRUE) {
+  layer(
+    data = data, mapping = mapping, stat = stat, geom = GeomSpringData,
+    position = position, show.legend = show.legend, inherit.aes = inherit.aes,
+    params = list(n = n, na.rm = na.rm, ...)
+  )
+}
+
+cls_shift <- mpg |>
+  filter(class != "2seater") |>
+  summarize(cty = mean(cty), hwy = mean(hwy), .by = c(class, year)) |>
+  pivot_wider(names_from = year, values_from = c(cty, hwy)) |>
+  mutate(class_lbl = str_to_title(class))
+
+ggplot(cls_shift, aes(x = cty_1999, y = hwy_1999, xend = cty_2008, yend = hwy_2008, color = class_lbl)) +
+  geom_spring_data() +
+  geom_point(shape = 21, fill = "white", size = 2.9, stroke = 0.9) +
+  geom_point(aes(x = cty_2008, y = hwy_2008), size = 3.2) +
+  geom_text(
+    aes(x = cty_2008, y = hwy_2008, label = class_lbl),
+    nudge_x = 0.55,
+    hjust = 0,
+    size = 3.3,
+    fontface = "bold"
+  ) +
+  scale_color_colorblind(guide = "none") +
+  coord_fixed(xlim = c(12, 24.5), ylim = c(15.5, 30.5)) +
+  theme_minimal(base_size = 11.5) +
+  theme(plot.title.position = "plot") +
+  labs(
+    title = "Vehicle Class Fuel-Economy Trajectories from 1999 to 2008 in 1:1 MPG Space",
+    subtitle = "Coiled springs trace 1999 rings to 2008 solid dots: Midsize (+1.9 hwy mpg) climbed while Subcompact (-1.9) fell",
+    x = "Mean City Fuel Economy (MPG)",
+    y = "Mean Highway Fuel Economy (MPG)",
+    caption = "Source: US EPA fuel economy data via ggplot2::mpg (1:1 coord_fixed() preserves data-space spring coils)"
+  )
+```
+
+###
+
+Now, how do we make `geom_spring()` keep physical `0.35 cm` circular coils on *any* plot—even when `x` is `0`–`7,000` home sales and `y` is `\$120k`–`\$250k` home prices? Time to drop down to **grid**!
+
+### Exercise 10
+
+Look at your finished `1:1` `geom_spring_data()` graphic in `analysis.html`. Describe what this graphic shows.
+
+```{r}
+#| label: sinusoidal-spring-math-statspring-and-data-space-distortion-10
+#| echo: false
+learnr2::question(
+  "Look at your finished 1:1 geom_spring_data() graphic in analysis.html. Describe what this graphic shows.",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+This `1:1` fixed-aspect diagram tracks `1999` (hollow ring) to `2008` (solid dot) mean city and highway mileage across six vehicle classes connected by coiled springs. `Midsize` (`26.0` to `27.9` highway mpg), `Compact`, and `SUV` move upward and rightward toward higher efficiency, `Minivan` and `Pickup` shift slightly downward, and `Subcompact` retreats nearly `2` mpg from the top-right corner as heavier `2008` subcompacts replaced `1999` economy diesels.
+
+###
+
+Let's commit Topic 1 and build the full **grid** `springGrob()` + `makeContent.spring()` + `GeomSpring` + custom scales + `draw_key_spring()`!
+
+### Exercise 11
+
+Commit `analysis.qmd` with the message below, and push.
+
+```default
+Build create_spring helper and data-space spring layer extensions
+```
+
+In the bash Terminal, run `git log --oneline -3`. CP/CR.
+
+```{r}
+#| label: sinusoidal-spring-math-statspring-and-data-space-distortion-11
+#| echo: false
+learnr2::question(
+  "Commit analysis.qmd with the message below, and push. Build create_spring helper and data-space spring layer extensions In the bash Terminal, run git log --oneline -3. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+a-case-study $ git log --oneline -3
+8f12c09 Build create_spring helper and data-space spring layer extensions
+2d04e31 Initial setup with analysis.qmd and .gitignore
+```
+
+###
+
+In **grid**, `makeContent()` runs dynamically *at draw time* (and again whenever a window resizes!), allowing `convertX()`, `convertY()`, and `convertWidth()` to translate viewport coordinates and `cm` diameters into exact physical **millimeters** before computing spring coils!
+
+## Absolute-unit grid grobs, makeContent(), custom scales, and draw_key_spring()
+
+Let's complete Parts 4 and 5 of Chapter 21: `springGrob()` + `makeContent.spring()`, `GeomSpring`, `scale_tension_continuous()` + `scale_diameter_continuous()`, and `draw_key_spring()`, then deploy the finished extension on `txhousing`!
+
+### Exercise 1
+
+Start a new chunk at the bottom of `analysis.qmd` that summarizes `txhousing` across `6` diverse Texas markets (`Austin`, `Dallas`, `Houston`, `San Antonio`, `Midland`, `El Paso`) comparing `2006` vs `2014`: compute `sales_2006`, `sales_2014` (median monthly sales), `price_2006`, `price_2014` (annual median price in `\$1,000`s), and `price_sd = round(sd(median, na.rm = TRUE) / 1000, 1)` across `2006`–`2014`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: absolute-unit-grid-grobs-makecontent-custom-scales-and-draw-key-spring-1
+#| echo: false
+learnr2::question(
+  "Start a new chunk at the bottom of analysis.qmd summarizing 2006 vs 2014 median monthly sales (sales_2006, sales_2014), median price in $k (price_2006, price_2014), and 2006-2014 price_sd ($k) across Austin, Dallas, Houston, San Antonio, Midland, and El Paso in txhousing. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: absolute-unit-grid-grobs-makecontent-custom-scales-and-draw-key-spring-1-answer
+#| echo: true
+cities_tx <- c("Austin", "Dallas", "Houston", "San Antonio", "Midland", "El Paso")
+
+tx_vol <- txhousing |>
+  filter(city %in% cities_tx, year %in% 2006:2014) |>
+  summarize(price_sd = round(sd(median, na.rm = TRUE) / 1000, 1), .by = city)
+
+txhousing |>
+  filter(city %in% cities_tx, year %in% c(2006, 2014)) |>
+  summarize(
+    sales = round(median(sales, na.rm = TRUE)),
+    price = round(median(median, na.rm = TRUE) / 1000, 1),
+    .by = c(city, year)
+  ) |>
+  pivot_wider(names_from = year, values_from = c(sales, price)) |>
+  left_join(tx_vol, by = "city")
+```
+
+###
+
+Look at those axes: `sales` spans `158` to `7,140` homes/month while `price` spans `\$129k` to `\$247k`—any data-space spring would squash beyond recognition here, whereas a millimeter-space **grid** `springGrob()` will draw crisp circular coils!
+
+### Exercise 2
+
+First practice **grid**'s declarative building blocks (`circleGrob()`, `textGrob()`, `grobTree()`, `viewport()`, `gpar()`, `unit()`): create three circles with radii `unit(c(0.6, 1.1, 1.6), "cm")` and labels inside a `12`-degree rotated `viewport(angle = 12)` styled with `gpar(col = "#1d4ed8", fill = "#dbeafe", lwd = 2)` and render via `grid.newpage(); grid.draw(...)`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: absolute-unit-grid-grobs-makecontent-custom-scales-and-draw-key-spring-2
+#| echo: false
+learnr2::question(
+  "Construct three circles with physical radii unit(c(0.6, 1.1, 1.6), \"cm\") and text labels inside grobTree(..., vp = viewport(angle = 12), gp = gpar(col = \"#1d4ed8\", lwd = 2)), and draw them via grid.newpage() and grid.draw(). Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: absolute-unit-grid-grobs-makecontent-custom-scales-and-draw-key-spring-2-answer
+#| echo: true
+#| fig-alt: "Three physical-centimeter circles labeled 0.6 cm, 1.1 cm, and 1.6 cm arranged inside a 12-degree rotated grid viewport."
+cx <- c(0.25, 0.50, 0.78)
+cy <- c(0.50, 0.50, 0.50)
+
+c_grob <- circleGrob(
+  x = cx, y = cy,
+  r = unit(c(0.6, 1.1, 1.6), "cm"),
+  gp = gpar(col = "#1d4ed8", fill = "#dbeafe", lwd = 2)
+)
+t_grob <- textGrob(
+  label = c("0.6 cm", "1.1 cm", "1.6 cm"),
+  x = cx, y = cy,
+  gp = gpar(col = "#0f172a", fontface = "bold", fontsize = 9)
+)
+
+tree <- grobTree(c_grob, t_grob, vp = viewport(angle = 12))
+grid.newpage()
+grid.draw(tree)
+```
+
+###
+
+`unit(c(0.6, 1.1, 1.6), "cm")` stays `0.6`, `1.1`, and `1.6` physical centimeters regardless of `x`/`y` data scales or window aspect ratio!
+
+### Exercise 3
+
+Now write `springGrob()` (`gTree(..., cl = "spring")`) and its draw-time S3 method `makeContent.spring(x)` (converting `x0, y0, x1, y1` via `convertX(..., "mm", valueOnly = TRUE)` / `convertY(..., "mm", valueOnly = TRUE)` and `diameter` via `convertWidth(..., "mm", valueOnly = TRUE)`, calling `create_spring()`, and attaching `polylineGrob(..., default.units = "mm")` via `setChildren()`, registering `registerS3method("makeContent", "spring", makeContent.spring, envir = asNamespace("grid"))`). Draw two diagonal test springs with `diameter = unit(c(0.4, 0.9), "cm")` and `tension = c(0.3, 0.8)`! Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: absolute-unit-grid-grobs-makecontent-custom-scales-and-draw-key-spring-3
+#| echo: false
+learnr2::question(
+  "Define springGrob() returning gTree(..., cl = \"spring\") and makeContent.spring(x) converting positions and diameter to \"mm\" before calling create_spring() and polylineGrob(default.units = \"mm\"), register the S3 method on grid, and draw two test springs with 0.4 cm and 0.9 cm physical diameters. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: absolute-unit-grid-grobs-makecontent-custom-scales-and-draw-key-spring-3-answer
+#| echo: true
+#| fig-alt: "Two physical-millimeter coiled springs drawn directly via springGrob() and makeContent.spring(): a tightly coiled 0.4 cm spring from bottom-left to top-right and a wide 0.9 cm spring across the middle."
+create_spring <- function(x, y, xend, yend, diameter = 1, tension = 0.75, n = 50) {
+  dist_len <- sqrt((x - xend)^2 + (y - yend)^2)
+  n_rev <- dist_len / (diameter * tension)
+  n_pts <- max(2L, round(n * n_rev))
+  rad <- seq(0, n_rev * 2 * pi, length.out = n_pts)
+  data.frame(
+    x = cos(rad) * diameter / 2 + seq(x, xend, length.out = n_pts),
+    y = sin(rad) * diameter / 2 + seq(y, yend, length.out = n_pts)
+  )
+}
+
+springGrob <- function(x0 = unit(0, "npc"), y0 = unit(0, "npc"),
+                       x1 = unit(1, "npc"), y1 = unit(1, "npc"),
+                       diameter = unit(0.1, "npc"), tension = 0.75,
+                       n = 50, default.units = "npc", name = NULL,
+                       gp = gpar(), vp = NULL) {
+  if (!is.unit(x0)) x0 <- unit(x0, default.units)
+  if (!is.unit(x1)) x1 <- unit(x1, default.units)
+  if (!is.unit(y0)) y0 <- unit(y0, default.units)
+  if (!is.unit(y1)) y1 <- unit(y1, default.units)
+  if (!is.unit(diameter)) diameter <- unit(diameter, default.units)
+
+  gTree(
+    x0 = x0, y0 = y0, x1 = x1, y1 = y1,
+    diameter = diameter, tension = tension, n = n,
+    name = name, gp = gp, vp = vp, cl = "spring"
+  )
+}
+
+makeContent.spring <- function(x) {
+  x0 <- convertX(x$x0, "mm", valueOnly = TRUE)
+  x1 <- convertX(x$x1, "mm", valueOnly = TRUE)
+  y0 <- convertY(x$y0, "mm", valueOnly = TRUE)
+  y1 <- convertY(x$y1, "mm", valueOnly = TRUE)
+  diam <- convertWidth(x$diameter, "mm", valueOnly = TRUE)
+
+  paths <- lapply(seq_along(x0), function(i) {
+    cbind(
+      create_spring(x0[i], y0[i], x1[i], y1[i], diam[i], x$tension[i], x$n),
+      id = i
+    )
+  })
+  paths <- do.call(rbind, paths)
+
+  setChildren(x, gList(
+    polylineGrob(paths$x, paths$y, id = paths$id, default.units = "mm", gp = x$gp)
+  ))
+}
+registerS3method("makeContent", "spring", makeContent.spring, envir = asNamespace("grid"))
+
+sp_test <- springGrob(
+  x0 = c(0.1, 0.1), y0 = c(0.15, 0.55),
+  x1 = c(0.9, 0.9), y1 = c(0.85, 0.55),
+  diameter = unit(c(0.4, 0.9), "cm"),
+  tension = c(0.35, 0.75),
+  gp = gpar(col = c("#1d4ed8", "#dc2626"), lwd = 2)
+)
+grid.newpage()
+grid.draw(sp_test)
+```
+
+###
+
+Notice `polylineGrob(..., id = paths$id)`: a single vectorized `polylineGrob` draws *all* `k` springs in one C-level pass!
+
+### Exercise 4
+
+In your own words, explain why deferring `create_spring()` inside `makeContent.spring()` solves aspect-ratio and window-resize distortion, what `coord$transform(data, panel_params)` does inside `GeomSpring$draw_panel()`, and why custom aesthetics need `continuous_scale()` wrappers and `draw_key_spring()`.
+
+```{r}
+#| label: absolute-unit-grid-grobs-makecontent-custom-scales-and-draw-key-spring-4
+#| echo: false
+learnr2::question(
+  "In your own words, explain why deferring create_spring() inside makeContent.spring() solves aspect-ratio and window-resize distortion, what coord$transform(data, panel_params) does inside GeomSpring$draw_panel(), and why custom aesthetics need continuous_scale() wrappers and draw_key_spring().",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+`makeContent.spring()` executes at render and resize time when the physical millimeter dimensions of the active viewport are known, so converting both endpoints and `diameter` to `"mm"` before running `create_spring()` guarantees round coils on any aspect ratio. Inside `GeomSpring$draw_panel()`, `coord$transform()` normalizes data coordinates onto `[0, 1]` viewport units for `springGrob()`, while `scale_tension_continuous()` / `scale_diameter_continuous()` rescale arbitrary data columns into sensible coil ranges and `draw_key_spring()` replaces uninformative point dots in the legend with miniature springs.
+
+###
+
+Let's assemble the final `GeomSpring`, `geom_spring()`, custom scales, and `draw_key_spring()`!
+
+### Exercise 5
+
+Wrap `springGrob()` inside the final `GeomSpring` (`setup_params` checking `n > 0`, `draw_panel` calling `remove_missing()`, warning if `!coord$is_linear()`, transforming `coord <- coord$transform(data, panel_params)`, and returning `springGrob(..., default.units = "native", diameter = unit(coord$diameter, "cm"))` with `default_aes` `diameter = 0.35, tension = 0.75`) + `geom_spring()`. Re-run our earlier torture test—`(0, 0)` to `(3, 2500)`—to prove coils stay circular even across a `1:833` axis-scale mismatch! Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: absolute-unit-grid-grobs-makecontent-custom-scales-and-draw-key-spring-5
+#| echo: false
+learnr2::question(
+  "Define final GeomSpring wrapping springGrob() (with coord$transform() and unit(coord$diameter, \"cm\")) and geom_spring(), then plot a spring from (0, 0) to (3, 2500) to prove coils remain round across a 1:833 axis ratio. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: absolute-unit-grid-grobs-makecontent-custom-scales-and-draw-key-spring-5-answer
+#| echo: true
+#| fig-alt: "Crisp undistorted 0.45 cm coiled spring stretching from (0, 0) to (3, 2500) across wildly unequal x and y axes thanks to GeomSpring and makeContent.spring()."
+create_spring <- function(x, y, xend, yend, diameter = 1, tension = 0.75, n = 50) {
+  dist_len <- sqrt((x - xend)^2 + (y - yend)^2)
+  n_rev <- dist_len / (diameter * tension)
+  n_pts <- max(2L, round(n * n_rev))
+  rad <- seq(0, n_rev * 2 * pi, length.out = n_pts)
+  data.frame(
+    x = cos(rad) * diameter / 2 + seq(x, xend, length.out = n_pts),
+    y = sin(rad) * diameter / 2 + seq(y, yend, length.out = n_pts)
+  )
+}
+
+springGrob <- function(x0 = unit(0, "npc"), y0 = unit(0, "npc"),
+                       x1 = unit(1, "npc"), y1 = unit(1, "npc"),
+                       diameter = unit(0.1, "npc"), tension = 0.75,
+                       n = 50, default.units = "npc", name = NULL,
+                       gp = gpar(), vp = NULL) {
+  if (!is.unit(x0)) x0 <- unit(x0, default.units)
+  if (!is.unit(x1)) x1 <- unit(x1, default.units)
+  if (!is.unit(y0)) y0 <- unit(y0, default.units)
+  if (!is.unit(y1)) y1 <- unit(y1, default.units)
+  if (!is.unit(diameter)) diameter <- unit(diameter, default.units)
+  gTree(x0 = x0, y0 = y0, x1 = x1, y1 = y1, diameter = diameter,
+        tension = tension, n = n, name = name, gp = gp, vp = vp, cl = "spring")
+}
+
+makeContent.spring <- function(x) {
+  x0 <- convertX(x$x0, "mm", valueOnly = TRUE)
+  x1 <- convertX(x$x1, "mm", valueOnly = TRUE)
+  y0 <- convertY(x$y0, "mm", valueOnly = TRUE)
+  y1 <- convertY(x$y1, "mm", valueOnly = TRUE)
+  diam <- convertWidth(x$diameter, "mm", valueOnly = TRUE)
+  paths <- lapply(seq_along(x0), function(i) {
+    cbind(create_spring(x0[i], y0[i], x1[i], y1[i], diam[i], x$tension[i], x$n), id = i)
+  })
+  paths <- do.call(rbind, paths)
+  setChildren(x, gList(polylineGrob(paths$x, paths$y, id = paths$id, default.units = "mm", gp = x$gp)))
+}
+registerS3method("makeContent", "spring", makeContent.spring, envir = asNamespace("grid"))
+
+GeomSpring <- ggproto("GeomSpring", Geom,
+  required_aes = c("x", "y", "xend", "yend"),
+  default_aes = aes(
+    colour = "black", linewidth = 0.6, linetype = 1L,
+    alpha = NA, diameter = 0.35, tension = 0.75
+  ),
+  setup_params = function(data, params) {
+    if (is.null(params$n)) params$n <- 50 else if (params$n <= 0) rlang::abort("`n` must exceed 0.")
+    params
+  },
+  draw_panel = function(data, panel_params, coord, n = 50, lineend = "butt", na.rm = FALSE) {
+    data <- remove_missing(
+      data, na.rm = na.rm,
+      vars = c("x", "y", "xend", "yend", "linetype", "linewidth"),
+      name = "geom_spring"
+    )
+    if (is.null(data) || nrow(data) == 0) return(zeroGrob())
+    if (!coord$is_linear()) rlang::warn("geom_spring requires linear coordinates.")
+    coord <- coord$transform(data, panel_params)
+    springGrob(
+      coord$x, coord$y, coord$xend, coord$yend,
+      default.units = "native",
+      diameter = unit(coord$diameter, "cm"),
+      tension = coord$tension,
+      n = n,
+      gp = gpar(
+        col = alpha(coord$colour, coord$alpha),
+        lwd = coord$linewidth * .pt,
+        lty = coord$linetype,
+        lineend = lineend
+      )
+    )
+  }
+)
+
+geom_spring <- function(mapping = NULL, data = NULL, stat = "identity",
+                        position = "identity", ..., n = 50, lineend = "butt",
+                        na.rm = FALSE, show.legend = NA, inherit.aes = TRUE) {
+  layer(
+    data = data, mapping = mapping, stat = stat, geom = GeomSpring,
+    position = position, show.legend = show.legend, inherit.aes = inherit.aes,
+    params = list(n = n, lineend = lineend, na.rm = na.rm, ...)
+  )
+}
+
+ggplot(tibble(x = 0, y = 0, xend = 3, yend = 2500)) +
+  geom_spring(
+    aes(x = x, y = y, xend = xend, yend = yend),
+    diameter = 0.45, tension = 0.55, color = "#0f766e", linewidth = 0.8
+  ) +
+  theme_minimal()
+```
+
+###
+
+`x` runs `0` to `3` while `y` runs `0` to `2,500`, and every single loop is `0.45` centimeters round! Notice `lwd = coord$linewidth * .pt`: **ggplot2** stores `linewidth` in millimeters while **grid**'s `lwd` uses typographical points (`.pt = 72.27 / 25.4`).
+
+### Exercise 6
+
+Now write custom scale constructors `scale_tension_continuous(..., range = c(0.2, 1.2))` (`scale_tension <- scale_tension_continuous`), `scale_diameter_continuous(..., range = c(0.25, 0.65), unit = "cm")` (`scale_diameter <- scale_diameter_continuous`), and discrete guard `scale_tension_discrete <- function(...) rlang::abort("Tension requires continuous data.")`—plus `draw_key_spring(data, params, size)` inside `viewport(clip = "on")`, assigning `GeomSpring$draw_key <- draw_key_spring`! Test both scales and the new legend key (`theme(legend.key.size = unit(0.95, "cm"))`) on a `4`-spring demo! Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: absolute-unit-grid-grobs-makecontent-custom-scales-and-draw-key-spring-6
+#| echo: false
+learnr2::question(
+  "Define scale_tension_continuous() (alias scale_tension), scale_diameter_continuous() (alias scale_diameter), and draw_key_spring() assigned to GeomSpring$draw_key, then test mapping both tension and diameter on a 4-spring tibble with legend.key.size = unit(0.95, \"cm\"). Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: absolute-unit-grid-grobs-makecontent-custom-scales-and-draw-key-spring-6-answer
+#| echo: true
+#| fig-alt: "Four diagonal springs mapped to continuous tension and diameter scales alongside miniature coiled-spring legend keys rendered inside 0.95 cm legend boxes via draw_key_spring()."
+create_spring <- function(x, y, xend, yend, diameter = 1, tension = 0.75, n = 50) {
+  dist_len <- sqrt((x - xend)^2 + (y - yend)^2)
+  n_rev <- dist_len / (diameter * tension)
+  n_pts <- max(2L, round(n * n_rev))
+  rad <- seq(0, n_rev * 2 * pi, length.out = n_pts)
+  data.frame(
+    x = cos(rad) * diameter / 2 + seq(x, xend, length.out = n_pts),
+    y = sin(rad) * diameter / 2 + seq(y, yend, length.out = n_pts)
+  )
+}
+
+springGrob <- function(x0 = unit(0, "npc"), y0 = unit(0, "npc"),
+                       x1 = unit(1, "npc"), y1 = unit(1, "npc"),
+                       diameter = unit(0.1, "npc"), tension = 0.75,
+                       n = 50, default.units = "npc", name = NULL,
+                       gp = gpar(), vp = NULL) {
+  if (!is.unit(x0)) x0 <- unit(x0, default.units)
+  if (!is.unit(x1)) x1 <- unit(x1, default.units)
+  if (!is.unit(y0)) y0 <- unit(y0, default.units)
+  if (!is.unit(y1)) y1 <- unit(y1, default.units)
+  if (!is.unit(diameter)) diameter <- unit(diameter, default.units)
+  gTree(x0 = x0, y0 = y0, x1 = x1, y1 = y1, diameter = diameter,
+        tension = tension, n = n, name = name, gp = gp, vp = vp, cl = "spring")
+}
+
+makeContent.spring <- function(x) {
+  x0 <- convertX(x$x0, "mm", valueOnly = TRUE)
+  x1 <- convertX(x$x1, "mm", valueOnly = TRUE)
+  y0 <- convertY(x$y0, "mm", valueOnly = TRUE)
+  y1 <- convertY(x$y1, "mm", valueOnly = TRUE)
+  diam <- convertWidth(x$diameter, "mm", valueOnly = TRUE)
+  paths <- lapply(seq_along(x0), function(i) {
+    cbind(create_spring(x0[i], y0[i], x1[i], y1[i], diam[i], x$tension[i], x$n), id = i)
+  })
+  paths <- do.call(rbind, paths)
+  setChildren(x, gList(polylineGrob(paths$x, paths$y, id = paths$id, default.units = "mm", gp = x$gp)))
+}
+registerS3method("makeContent", "spring", makeContent.spring, envir = asNamespace("grid"))
+
+draw_key_spring <- function(data, params, size) {
+  springGrob(
+    x0 = 0, y0 = 0, x1 = 1, y1 = 1,
+    diameter = unit(data$diameter %||% 0.35, "cm"),
+    tension = data$tension %||% 0.75,
+    gp = gpar(
+      col = alpha(data$colour %||% "black", data$alpha),
+      lwd = (data$linewidth %||% 0.6) * .pt,
+      lty = data$linetype %||% 1
+    ),
+    vp = viewport(clip = "on")
+  )
+}
+
+GeomSpring <- ggproto("GeomSpring", Geom,
+  required_aes = c("x", "y", "xend", "yend"),
+  default_aes = aes(
+    colour = "#1e3a8a", linewidth = 0.65, linetype = 1L,
+    alpha = NA, diameter = 0.35, tension = 0.75
+  ),
+  draw_key = draw_key_spring,
+  setup_params = function(data, params) {
+    if (is.null(params$n)) params$n <- 50
+    params
+  },
+  draw_panel = function(data, panel_params, coord, n = 50, lineend = "butt", na.rm = FALSE) {
+    data <- remove_missing(
+      data, na.rm = na.rm,
+      vars = c("x", "y", "xend", "yend", "linetype", "linewidth"),
+      name = "geom_spring"
+    )
+    if (is.null(data) || nrow(data) == 0) return(zeroGrob())
+    coord <- coord$transform(data, panel_params)
+    springGrob(
+      coord$x, coord$y, coord$xend, coord$yend,
+      default.units = "native",
+      diameter = unit(coord$diameter, "cm"),
+      tension = coord$tension, n = n,
+      gp = gpar(
+        col = alpha(coord$colour, coord$alpha),
+        lwd = coord$linewidth * .pt,
+        lty = coord$linetype, lineend = lineend
+      )
+    )
+  }
+)
+
+geom_spring <- function(mapping = NULL, data = NULL, stat = "identity",
+                        position = "identity", ..., n = 50, lineend = "butt",
+                        na.rm = FALSE, show.legend = NA, inherit.aes = TRUE) {
+  layer(
+    data = data, mapping = mapping, stat = stat, geom = GeomSpring,
+    position = position, show.legend = show.legend, inherit.aes = inherit.aes,
+    params = list(n = n, lineend = lineend, na.rm = na.rm, ...)
+  )
+}
+
+scale_tension_continuous <- function(..., range = c(0.2, 1.2)) {
+  continuous_scale(aesthetics = "tension", palette = scales::pal_rescale(range), ...)
+}
+scale_tension <- scale_tension_continuous
+
+scale_diameter_continuous <- function(..., range = c(0.22, 0.55), unit = "cm") {
+  rng_cm <- convertWidth(unit(range, unit), "cm", valueOnly = TRUE)
+  continuous_scale(aesthetics = "diameter", palette = scales::pal_rescale(rng_cm), ...)
+}
+scale_diameter <- scale_diameter_continuous
+
+tibble(
+  x = 1:4, y = c(10, 20, 30, 40),
+  xend = 5:8, yend = c(35, 45, 55, 65),
+  stress = c(10, 30, 60, 100),
+  amp = c(1, 2, 3, 4)
+) |>
+  ggplot(aes(x = x, y = y, xend = xend, yend = yend, tension = stress, diameter = amp)) +
+  geom_spring() +
+  scale_tension(range = c(0.25, 1.2)) +
+  scale_diameter(range = c(0.22, 0.50)) +
+  theme_minimal() +
+  theme(legend.key.size = unit(0.95, "cm"))
+```
+
+###
+
+Look inside those `0.95 cm` legend boxes on the right: `draw_key_spring()` drew miniature diagonal springs coiled to match each break's exact `tension` and `diameter`!
+
+### Exercise 7
+
+Also verify Chapter 21's **gtable** manual assembly lesson (`gtable()`, `gtable_add_grob()`, `xaxisGrob()`, `yaxisGrob()`, `pointsGrob()`) in `8` lines: construct a minimal `3 × 3` `gtable` placing a `pointsGrob` of normalized `mpg` `(displ / 8, hwy / 50)` above an `xaxisGrob()` to see how `ggplotGrob()` positions viewports from scratch! Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: absolute-unit-grid-grobs-makecontent-custom-scales-and-draw-key-spring-7
+#| echo: false
+learnr2::question(
+  "Construct a 3x3 gtable(widths = unit(c(1.2, 1, 0.5), c(\"cm\", \"null\", \"cm\")), heights = unit(c(0.5, 1, 1.2), c(\"cm\", \"null\", \"cm\"))), add a pointsGrob() of mpg$displ / 8 and mpg$hwy / 50 plus xaxisGrob() and yaxisGrob() via gtable_add_grob(..., clip = \"off\"), and render with grid.newpage() and grid.draw(). Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: absolute-unit-grid-grobs-makecontent-custom-scales-and-draw-key-spring-7-answer
+#| echo: true
+#| fig-alt: "Minimal hand-assembled scatterplot of mpg displacement vs highway mileage built from raw grid pointsGrob, xaxisGrob, and yaxisGrob placed inside a 3x3 gtable."
+pts <- pointsGrob(
+  x = mpg$displ / 8, y = mpg$hwy / 50,
+  default.units = "npc", size = unit(4.5, "pt"),
+  gp = gpar(col = "#1e3a8a")
+)
+xa <- xaxisGrob(at = seq(0, 1, by = 0.25), label = seq(0, 8, by = 2))
+ya <- yaxisGrob(at = seq(0, 1, by = 0.2), label = seq(0, 50, by = 10))
+
+gt_manual <- gtable(
+  widths = unit(c(1.4, 1, 0.5), c("cm", "null", "cm")),
+  heights = unit(c(0.5, 1, 1.2), c("cm", "null", "cm"))
+) |>
+  gtable_add_grob(
+    grobs = list(pts, xa, ya),
+    t = c(2, 3, 2),
+    l = c(2, 2, 2),
+    clip = "off"
+  )
+
+grid.newpage()
+grid.draw(gt_manual)
+```
+
+###
+
+You just built a miniature **ggplot2** layout engine from bare **grid** + **gtable** primitives!
+
+### Exercise 8
+
+Now deploy your complete `geom_spring()` + `scale_tension()` + `draw_key_spring()` extension on `txhousing` (`2006` $\to$ `2014` across `Austin`, `Dallas`, `Houston`, `San Antonio`, `Midland`, and `El Paso`—or on `log10(sales)` vs `price` in `\$k` so low-volume `Midland` `167` and high-volume `Houston` `7,140` spread evenly across `x`!). Map `(x = sales_2006, y = price_2006, xend = sales_2014, yend = price_2014)` with `scale_x_log10()` and map `tension` to inverse volatility (`1 / price_sd`, so booming volatile `Midland` gets the tightest, highest-energy coils!). Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: absolute-unit-grid-grobs-makecontent-custom-scales-and-draw-key-spring-8
+#| echo: false
+learnr2::question(
+  "Build a rough geom_spring() trajectory plot on the 6 Texas markets (sales_2006, price_2006 -> sales_2014, price_2014) with scale_x_log10(), mapping color = city and tension = 1 / price_sd so high-volatility markets show tighter coils. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: absolute-unit-grid-grobs-makecontent-custom-scales-and-draw-key-spring-8-answer
+#| echo: true
+#| fig-alt: "Texas housing trajectory plot from 2006 to 2014 on log10 monthly sales vs median price ($k) connected by physical-millimeter coiled springs via geom_spring(), with Midland surging vertically in tight coils from $131k to $247k."
+create_spring <- function(x, y, xend, yend, diameter = 1, tension = 0.75, n = 50) {
+  dist_len <- sqrt((x - xend)^2 + (y - yend)^2)
+  n_rev <- dist_len / (diameter * tension)
+  n_pts <- max(2L, round(n * n_rev))
+  rad <- seq(0, n_rev * 2 * pi, length.out = n_pts)
+  data.frame(
+    x = cos(rad) * diameter / 2 + seq(x, xend, length.out = n_pts),
+    y = sin(rad) * diameter / 2 + seq(y, yend, length.out = n_pts)
+  )
+}
+
+springGrob <- function(x0 = unit(0, "npc"), y0 = unit(0, "npc"),
+                       x1 = unit(1, "npc"), y1 = unit(1, "npc"),
+                       diameter = unit(0.1, "npc"), tension = 0.75,
+                       n = 50, default.units = "npc", name = NULL,
+                       gp = gpar(), vp = NULL) {
+  if (!is.unit(x0)) x0 <- unit(x0, default.units)
+  if (!is.unit(x1)) x1 <- unit(x1, default.units)
+  if (!is.unit(y0)) y0 <- unit(y0, default.units)
+  if (!is.unit(y1)) y1 <- unit(y1, default.units)
+  if (!is.unit(diameter)) diameter <- unit(diameter, default.units)
+  gTree(x0 = x0, y0 = y0, x1 = x1, y1 = y1, diameter = diameter,
+        tension = tension, n = n, name = name, gp = gp, vp = vp, cl = "spring")
+}
+
+makeContent.spring <- function(x) {
+  x0 <- convertX(x$x0, "mm", valueOnly = TRUE)
+  x1 <- convertX(x$x1, "mm", valueOnly = TRUE)
+  y0 <- convertY(x$y0, "mm", valueOnly = TRUE)
+  y1 <- convertY(x$y1, "mm", valueOnly = TRUE)
+  diam <- convertWidth(x$diameter, "mm", valueOnly = TRUE)
+  paths <- lapply(seq_along(x0), function(i) {
+    cbind(create_spring(x0[i], y0[i], x1[i], y1[i], diam[i], x$tension[i], x$n), id = i)
+  })
+  paths <- do.call(rbind, paths)
+  setChildren(x, gList(polylineGrob(paths$x, paths$y, id = paths$id, default.units = "mm", gp = x$gp)))
+}
+registerS3method("makeContent", "spring", makeContent.spring, envir = asNamespace("grid"))
+
+draw_key_spring <- function(data, params, size) {
+  springGrob(
+    x0 = 0, y0 = 0, x1 = 1, y1 = 1,
+    diameter = unit(data$diameter %||% 0.32, "cm"),
+    tension = data$tension %||% 0.65,
+    gp = gpar(
+      col = alpha(data$colour %||% "black", data$alpha),
+      lwd = (data$linewidth %||% 0.7) * .pt,
+      lty = data$linetype %||% 1
+    ),
+    vp = viewport(clip = "on")
+  )
+}
+
+GeomSpring <- ggproto("GeomSpring", Geom,
+  required_aes = c("x", "y", "xend", "yend"),
+  default_aes = aes(
+    colour = "black", linewidth = 0.75, linetype = 1L,
+    alpha = NA, diameter = 0.32, tension = 0.65
+  ),
+  draw_key = draw_key_spring,
+  setup_params = function(data, params) {
+    if (is.null(params$n)) params$n <- 50
+    params
+  },
+  draw_panel = function(data, panel_params, coord, n = 50, lineend = "butt", na.rm = FALSE) {
+    data <- remove_missing(
+      data, na.rm = na.rm,
+      vars = c("x", "y", "xend", "yend", "linetype", "linewidth"),
+      name = "geom_spring"
+    )
+    if (is.null(data) || nrow(data) == 0) return(zeroGrob())
+    coord <- coord$transform(data, panel_params)
+    springGrob(
+      coord$x, coord$y, coord$xend, coord$yend,
+      default.units = "native",
+      diameter = unit(coord$diameter, "cm"),
+      tension = coord$tension, n = n,
+      gp = gpar(
+        col = alpha(coord$colour, coord$alpha),
+        lwd = coord$linewidth * .pt,
+        lty = coord$linetype, lineend = lineend
+      )
+    )
+  }
+)
+
+geom_spring <- function(mapping = NULL, data = NULL, stat = "identity",
+                        position = "identity", ..., n = 50, lineend = "butt",
+                        na.rm = FALSE, show.legend = NA, inherit.aes = TRUE) {
+  layer(
+    data = data, mapping = mapping, stat = stat, geom = GeomSpring,
+    position = position, show.legend = show.legend, inherit.aes = inherit.aes,
+    params = list(n = n, lineend = lineend, na.rm = na.rm, ...)
+  )
+}
+
+scale_tension_continuous <- function(..., range = c(0.25, 1.1)) {
+  continuous_scale(aesthetics = "tension", palette = scales::pal_rescale(range), ...)
+}
+
+cities_tx <- c("Austin", "Dallas", "Houston", "San Antonio", "Midland", "El Paso")
+tx_vol <- txhousing |>
+  filter(city %in% cities_tx, year %in% 2006:2014) |>
+  summarize(price_sd = sd(median, na.rm = TRUE) / 1000, .by = city)
+
+tx_sp <- txhousing |>
+  filter(city %in% cities_tx, year %in% c(2006, 2014)) |>
+  summarize(
+    sales = median(sales, na.rm = TRUE),
+    price = median(median, na.rm = TRUE) / 1000,
+    .by = c(city, year)
+  ) |>
+  pivot_wider(names_from = year, values_from = c(sales, price)) |>
+  left_join(tx_vol, by = "city")
+
+ggplot(tx_sp, aes(x = sales_2006, y = price_2006, xend = sales_2014, yend = price_2014, color = city, tension = 1 / price_sd)) +
+  geom_spring() +
+  scale_x_log10() +
+  scale_tension_continuous(range = c(0.28, 0.95))
+```
+
+###
+
+Notice how `scale_x_log10()` worked effortlessly with `geom_spring()` because `scale_x_log10()` is a *scale* transform (running inside `ggplot_build()` before `coord$transform()`), leaving `CoordCartesian` linear!
+
+### Exercise 9
+
+Polish that full-featured `geom_spring()` + `scale_tension()` + `draw_key_spring()` Texas housing trajectory graphic (`2006` hollow rings $\to$ `2014` solid dots across `Austin`, `Dallas`, `Houston`, `San Antonio`, `Midland`, and `El Paso`) for publication: format `scale_x_log10(labels = label_comma())` and `scale_y_continuous(labels = label_dollar(suffix = "k"))`, add direct city labels beside the `2014` endpoints (`guide = "none"` on color while displaying the custom `draw_key_spring` `"Price Stability"` legend at top with `legend.key.size = unit(0.95, "cm")`!), apply `scale_color_colorblind()`, `theme_minimal()` with flush `plot.title.position = "plot"`, and add a Title-Case title, takeaway subtitle citing `Midland`'s tightly coiled shale surge (`\$131k` to `\$247k`) and `Austin` (`\$172k` to `\$241k`), readable axis labels, and source caption. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: absolute-unit-grid-grobs-makecontent-custom-scales-and-draw-key-spring-9
+#| echo: false
+learnr2::question(
+  "Polish the Texas housing geom_spring() graphic for publication: mark 2006 hollow rings and 2014 solid dots with direct city labels, format log10 comma x-axis and $k y-axis, display the custom miniature-spring tension legend at top (legend.key.size = unit(0.95, \"cm\")), apply Okabe-Ito colors, theme_minimal() with flush title, and add a Title-Case title, takeaway subtitle citing Midland ($131k to $247k) and Austin ($172k to $241k), axis labels, and source caption. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: absolute-unit-grid-grobs-makecontent-custom-scales-and-draw-key-spring-9-answer
+#| echo: true
+#| fig-alt: "Finished Texas housing market trajectory plot from 2006 (hollow ring) to 2014 (solid dot) across Midland, Austin, Dallas, Houston, San Antonio, and El Paso connected by physical-millimeter GeomSpring coils with a miniature coiled-spring legend at top. Midland rockets vertically in tight high-volatility coils from $131k to $247k at ~165 monthly sales, while Austin ($172k to $241k) and Houston ($148k to $196k) climb at 2,600-7,100 monthly sales."
+create_spring <- function(x, y, xend, yend, diameter = 1, tension = 0.75, n = 50) {
+  dist_len <- sqrt((x - xend)^2 + (y - yend)^2)
+  n_rev <- dist_len / (diameter * tension)
+  n_pts <- max(2L, round(n * n_rev))
+  rad <- seq(0, n_rev * 2 * pi, length.out = n_pts)
+  data.frame(
+    x = cos(rad) * diameter / 2 + seq(x, xend, length.out = n_pts),
+    y = sin(rad) * diameter / 2 + seq(y, yend, length.out = n_pts)
+  )
+}
+
+springGrob <- function(x0 = unit(0, "npc"), y0 = unit(0, "npc"),
+                       x1 = unit(1, "npc"), y1 = unit(1, "npc"),
+                       diameter = unit(0.1, "npc"), tension = 0.75,
+                       n = 50, default.units = "npc", name = NULL,
+                       gp = gpar(), vp = NULL) {
+  if (!is.unit(x0)) x0 <- unit(x0, default.units)
+  if (!is.unit(x1)) x1 <- unit(x1, default.units)
+  if (!is.unit(y0)) y0 <- unit(y0, default.units)
+  if (!is.unit(y1)) y1 <- unit(y1, default.units)
+  if (!is.unit(diameter)) diameter <- unit(diameter, default.units)
+  gTree(x0 = x0, y0 = y0, x1 = x1, y1 = y1, diameter = diameter,
+        tension = tension, n = n, name = name, gp = gp, vp = vp, cl = "spring")
+}
+
+makeContent.spring <- function(x) {
+  x0 <- convertX(x$x0, "mm", valueOnly = TRUE)
+  x1 <- convertX(x$x1, "mm", valueOnly = TRUE)
+  y0 <- convertY(x$y0, "mm", valueOnly = TRUE)
+  y1 <- convertY(x$y1, "mm", valueOnly = TRUE)
+  diam <- convertWidth(x$diameter, "mm", valueOnly = TRUE)
+  paths <- lapply(seq_along(x0), function(i) {
+    cbind(create_spring(x0[i], y0[i], x1[i], y1[i], diam[i], x$tension[i], x$n), id = i)
+  })
+  paths <- do.call(rbind, paths)
+  setChildren(x, gList(polylineGrob(paths$x, paths$y, id = paths$id, default.units = "mm", gp = x$gp)))
+}
+registerS3method("makeContent", "spring", makeContent.spring, envir = asNamespace("grid"))
+
+draw_key_spring <- function(data, params, size) {
+  springGrob(
+    x0 = 0, y0 = 0, x1 = 1, y1 = 1,
+    diameter = unit(data$diameter %||% 0.32, "cm"),
+    tension = data$tension %||% 0.65,
+    gp = gpar(
+      col = alpha(data$colour %||% "#1e293b", data$alpha),
+      lwd = (data$linewidth %||% 0.8) * .pt,
+      lty = data$linetype %||% 1
+    ),
+    vp = viewport(clip = "on")
+  )
+}
+
+GeomSpring <- ggproto("GeomSpring", Geom,
+  required_aes = c("x", "y", "xend", "yend"),
+  default_aes = aes(
+    colour = "#1e293b", linewidth = 0.85, linetype = 1L,
+    alpha = NA, diameter = 0.34, tension = 0.65
+  ),
+  draw_key = draw_key_spring,
+  setup_params = function(data, params) {
+    if (is.null(params$n)) params$n <- 50
+    params
+  },
+  draw_panel = function(data, panel_params, coord, n = 50, lineend = "butt", na.rm = FALSE) {
+    data <- remove_missing(
+      data, na.rm = na.rm,
+      vars = c("x", "y", "xend", "yend", "linetype", "linewidth"),
+      name = "geom_spring"
+    )
+    if (is.null(data) || nrow(data) == 0) return(zeroGrob())
+    coord <- coord$transform(data, panel_params)
+    springGrob(
+      coord$x, coord$y, coord$xend, coord$yend,
+      default.units = "native",
+      diameter = unit(coord$diameter, "cm"),
+      tension = coord$tension, n = n,
+      gp = gpar(
+        col = alpha(coord$colour, coord$alpha),
+        lwd = coord$linewidth * .pt,
+        lty = coord$linetype, lineend = lineend
+      )
+    )
+  }
+)
+
+geom_spring <- function(mapping = NULL, data = NULL, stat = "identity",
+                        position = "identity", ..., n = 50, lineend = "butt",
+                        na.rm = FALSE, show.legend = NA, inherit.aes = TRUE) {
+  layer(
+    data = data, mapping = mapping, stat = stat, geom = GeomSpring,
+    position = position, show.legend = show.legend, inherit.aes = inherit.aes,
+    params = list(n = n, lineend = lineend, na.rm = na.rm, ...)
+  )
+}
+
+scale_tension_continuous <- function(..., range = c(0.28, 1.0)) {
+  continuous_scale(aesthetics = "tension", palette = scales::pal_rescale(range), ...)
+}
+
+cities_tx <- c("Austin", "Dallas", "Houston", "San Antonio", "Midland", "El Paso")
+tx_vol <- txhousing |>
+  filter(city %in% cities_tx, year %in% 2006:2014) |>
+  summarize(price_sd = sd(median, na.rm = TRUE) / 1000, .by = city)
+
+tx_sp <- txhousing |>
+  filter(city %in% cities_tx, year %in% c(2006, 2014)) |>
+  summarize(
+    sales = median(sales, na.rm = TRUE),
+    price = median(median, na.rm = TRUE) / 1000,
+    .by = c(city, year)
+  ) |>
+  pivot_wider(names_from = year, values_from = c(sales, price)) |>
+  left_join(tx_vol, by = "city")
+
+ggplot(
+  tx_sp,
+  aes(
+    x = sales_2006, y = price_2006,
+    xend = sales_2014, yend = price_2014,
+    color = city, tension = 1 / price_sd
+  )
+) +
+  geom_spring(diameter = 0.32) +
+  geom_point(shape = 21, fill = "white", size = 2.9, stroke = 0.9, show.legend = FALSE) +
+  geom_point(aes(x = sales_2014, y = price_2014), size = 3.2, show.legend = FALSE) +
+  geom_text(
+    aes(x = sales_2014, y = price_2014, label = city),
+    nudge_y = 6.5,
+    size = 3.3,
+    fontface = "bold",
+    show.legend = FALSE
+  ) +
+  scale_x_log10(labels = label_comma(), expand = expansion(mult = c(0.12, 0.14))) +
+  scale_y_continuous(labels = label_dollar(suffix = "k"), expand = expansion(mult = c(0.08, 0.12))) +
+  scale_color_colorblind(guide = "none") +
+  scale_tension_continuous(
+    name = "Coil Tension (Tighter = Higher 2006-14 Price Volatility)",
+    breaks = c(0.03, 0.08, 0.16),
+    labels = c("High Swing", "Moderate", "Steady"),
+    range = c(0.28, 0.95)
+  ) +
+  theme_minimal(base_size = 11.5) +
+  theme(
+    plot.title.position = "plot",
+    legend.position = "top",
+    legend.key.size = unit(0.92, "cm")
+  ) +
+  labs(
+    title = "Texas Housing Trajectories and Volatility Rendered via Custom GeomSpring (2006-2014)",
+    subtitle = "Physical-mm coils link 2006 rings to 2014 dots: Midland surged from $131k to $247k in tight high-volatility coils",
+    x = "Median Monthly Home Sales (Log Scale)",
+    y = "Annual Median Sale Price ($USD)",
+    caption = "Source: Texas A&M Real Estate Center via ggplot2::txhousing (rendered via custom springGrob, GeomSpring, and draw_key_spring)"
+  )
+```
+
+###
+
+Every piece of the **ggplot2** architecture—`scale_x_log10()`, `scale_tension_continuous()`, `GeomSpring`, `springGrob()`, `makeContent.spring()`, and `draw_key_spring()`—came together seamlessly in that capstone visualization!
+
+### Exercise 10
+
+Look at your finished `GeomSpring` Texas housing graphic in `analysis.html`. Describe what this graphic shows.
+
+```{r}
+#| label: absolute-unit-grid-grobs-makecontent-custom-scales-and-draw-key-spring-10
+#| echo: false
+learnr2::question(
+  "Look at your finished GeomSpring Texas housing graphic in analysis.html. Describe what this graphic shows.",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+This trajectory graphic connects `2006` (hollow ring) to `2014` (solid dot) median monthly sales and annual median home price across six Texas cities using physical-millimeter coiled springs whose coil tightness encodes `2006`–`2014` price volatility (`draw_key_spring()` shown in the top legend). Small oil-boom `Midland` (`~165` sales/month) shoots vertically from `\$131k` to `\$247k` with the tightest coils, `Austin` (`\$172k` to `\$241k`), `Dallas` (`\$155k` to `\$206k`), `Houston` (`\$148k` to `\$196k`), and `San Antonio` (`\$140k` to `\$182k`) climb steadily across higher volume brackets, and low-volatility `El Paso` (`\$129k` to `\$139k`) moves least.
+
+###
+
+Congratulations—you have worked through every chapter of *ggplot2: Elegant Graphics for Data Analysis*, from your first `aes(x = displ, y = hwy)` mapping all the way to custom **grid** grobs and legend keys!
+
+## Summary
+
+This tutorial covered [Chapter 21: A case study](https://ggplot2-book.org/ext-springs.html) from [*ggplot2: Elegant Graphics for Data Analysis*](https://ggplot2-book.org/) by Hadley Wickham, Danielle Navarro, and Thomas Lin Pedersen. You built a complete **ggplot2** extension across all five phases: parametric circle-plus-translation trigonometry (`create_spring()`), `StatSpring` (`setup_data()` and `compute_panel()`), data-space `GeomSpringData`, resize-aware **grid** grobs (`springGrob()` and `makeContent.spring()`), `GeomSpring` (`coord$transform()`), custom `continuous_scale()` constructors (`scale_tension()`, `scale_diameter()`), and a custom legend key glyph (`draw_key_spring()`).
+
+To see production-grade implementations of **grid**-backed geoms such as `geom_link()`, `geom_mark_hull()`, and `geom_sina()`, explore Thomas Lin Pedersen's [**ggforce** source repository](https://github.com/thomasp85/ggforce) alongside **ggplot2**'s own [`R/geom-*.R` source files](https://github.com/tidyverse/ggplot2/tree/main/R).
+
+### Exercise 1
+
+Render one last time. Commit and push.
+
+Open your repo on GitHub, click `analysis.qmd`, and paste the URL of that page below.
+
+```{r}
+#| label: summary-1
+#| echo: false
+learnr2::question(
+  "Render one last time. Commit and push. Open your repo on GitHub, click analysis.qmd, and paste the URL of that page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+Your answer should look like `https://github.com/your-github-username/a-case-study/blob/main/analysis.qmd`.
+
+###
+
+Your finished Quarto page pairs a `1:1` `coord_fixed()` fuel-economy trajectory plot with a full **grid**-powered `GeomSpring` + `draw_key_spring()` analysis of Texas housing booms.
+
+### Exercise 2
+
+Publish your analysis to GitHub Pages. In a bash Terminal, run:
+
+```bash
+quarto publish gh-pages analysis.qmd
+```
+
+Paste the URL of your published page.
+
+```{r}
+#| label: summary-2
+#| echo: false
+learnr2::question(
+  "Publish your analysis to GitHub Pages. In a bash Terminal, run: quarto publish gh-pages analysis.qmd Paste the URL of your published page.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+Your answer should look like `https://your-github-username.github.io/a-case-study/`.
+
+###
+
+This completes all `21` tutorials for *ggplot2: Elegant Graphics for Data Analysis*!
+
+## Your Answers
+
+```{r}
+#| label: your-answers-1
+#| echo: false
+learnr2::question(
+  "How many minutes, approximately, did it take you to complete this
+  tutorial? For example, an hour and a half would be 90 minutes.",
+  type = "reflection_editable",
+  validate = "integer"
+)
+```
+
+```{r}
+#| label: your-answers-2
+#| echo: false
+learnr2::download_answers_button(filename_prefix = "a-case-study")
+```

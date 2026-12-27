@@ -1,0 +1,1030 @@
+---
+title: "Themes"
+subtitle: "Complete themes, element_text(), element_line(), element_rect(), and element_blank() styling, plot-aligned titles, facet strip banners, and vector versus raster ggsave() exports."
+format: live-html
+engine: knitr
+toc: true
+toc-depth: 2
+learnr2:
+  ordering: 17
+---
+
+{{< include _extensions/r-wasm/live/_knitr.qmd >}}
+
+```{r}
+#| label: setup
+#| include: false
+knitr::opts_chunk$set(out.width = "90%")
+library(tidyverse)
+library(scales)
+library(ggthemes)
+```
+
+## Student Information
+
+```{r}
+#| label: student-information-1
+#| echo: false
+learnr2::student_info()
+```
+
+## Introduction
+
+This tutorial covers [Chapter 17: Themes](https://ggplot2-book.org/themes.html) from [*ggplot2: Elegant Graphics for Data Analysis*](https://ggplot2-book.org/) by Hadley Wickham, Danielle Navarro, and Thomas Lin Pedersen. You will learn how **ggplot2** cleanly separates data display from non-data styling through complete themes (including **[ggthemes](https://jrnold.github.io/ggthemes/)**) and the four element constructors (`element_text()`, `element_line()`, `element_rect()`, and `element_blank()`), how hierarchical theme elements govern plot titles, axes, legends, panels, and facet strips, and how `ggsave()` balances vector (`.pdf`) against raster (`.png`) resolution and file size. Open this tutorial in Chrome or Edge so its voice questions work.
+
+### Exercise 1
+
+You should be doing this tutorial in a repo named `themes`. If you are not, create one and then connect to it.
+
+Create a new file, `analysis.qmd`, with the title `"Themes"` and your name as the author. In a bash Terminal, render it:
+
+```bash
+quarto render analysis.qmd
+```
+
+Open `analysis.html` with Live Server (right-click it in the Explorer → **Open with Live Server**) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to "Render" when we want you to take these steps.
+
+Create a `.gitignore` with `analysis_files` followed by a blank line. Commit and push. Use AI however you like.
+
+If `show_file()` fails, it is probably because you have not yet loaded `library(learnr2)` in the R Terminal.
+
+In the R Terminal, run `show_file(".gitignore")`. CP/CR.
+
+```{r}
+#| label: introduction-1
+#| echo: false
+learnr2::question(
+  "You should be doing this tutorial in a repo named themes. If you are not, create one and then connect to it. Create a new file, analysis.qmd, with the title \"Themes\" and your name as the author. In a bash Terminal, render it: quarto render analysis.qmd Open analysis.html with Live Server (right-click it in the Explorer -> Open with Live Server) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to \"Render\" when we want you to take these steps. Create a .gitignore with analysis_files followed by a blank line. Commit and push. Use AI however you like. If show_file() fails, it is probably because you have not yet loaded library(learnr2) in the R Terminal. In the R Terminal, run show_file(\".gitignore\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+analysis_files
+```
+
+###
+
+Unlike base R graphics, where data coordinates and font sizes mix inside a single giant function call, **ggplot2** splits figure construction in two: geoms, stats, and scales decide *what* the data say, and the theme system polishes *how* every non-data label, background, tick, and gridline looks afterward.
+
+### Exercise 2
+
+Add a chunk to `analysis.qmd` that loads **[tidyverse](https://www.tidyverse.org/)**, **[scales](https://scales.r-lib.org/)**, and **ggthemes**, with `#| message: false` so startup messages stay out of the rendered page. Add `execute: echo: false` to the YAML header. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: introduction-2
+#| echo: false
+learnr2::question(
+  "Add a chunk to analysis.qmd that loads tidyverse, scales, and ggthemes, with #| message: false so startup messages stay out of the rendered page. Add execute: echo: false to the YAML header. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+#| message: false
+library(tidyverse)
+library(scales)
+library(ggthemes)
+```
+
+###
+
+Every complete theme (`theme_grey()`, `theme_bw()`, `theme_minimal()`, `theme_classic()`, `theme_void()`) accepts `base_size`—which sets the axis-title point size while scaling plot titles (`1.2x`) and tick/strip text (`0.8x`) harmoniously!
+
+## Complete themes, element constructors, and plot-level typography
+
+Four element functions style almost `40` hierarchical theme targets: `element_text()` for labels, `element_line()` for rules and ticks, `element_rect()` for backgrounds and borders, and `element_blank()` to delete an element and reclaim its layout space.
+
+### Exercise 1
+
+Start a new chunk in `analysis.qmd` that filters `mpg` to `cyl != 5` and summarizes `n = n()`, `mean_cty = round(mean(cty), 1)`, `mean_hwy = round(mean(hwy), 1)`, and overall Pearson correlation `r_overall = round(cor(mpg$cty, mpg$hwy), 3)` by `cyl`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: complete-themes-element-constructors-and-plot-level-typography-1
+#| echo: false
+learnr2::question(
+  "Start a new chunk in analysis.qmd that summarizes filter(mpg, cyl != 5) by cyl, printing n, mean_cty, mean_hwy, and r = round(cor(mpg$cty, mpg$hwy), 3) ordered by cyl. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: complete-themes-element-constructors-and-plot-level-typography-1-answer
+#| echo: true
+mpg |>
+  filter(cyl != 5) |>
+  summarize(
+    n = n(),
+    mean_cty = round(mean(cty), 1),
+    mean_hwy = round(mean(hwy), 1),
+    r_overall = round(cor(mpg$cty, mpg$hwy), 3),
+    .by = cyl
+  ) |>
+  arrange(cyl)
+```
+
+###
+
+City and highway mileage correlate at $r = 0.956$ across `mpg`, stepping cleanly down from `21.0 / 28.8` mpg (`4`-cylinder) to `16.2 / 22.8` mpg (`6`-cylinder) and `12.6 / 17.6` mpg (`8`-cylinder)!
+
+### Exercise 2
+
+Test an external complete theme from Jeffrey Arnold's **ggthemes** package: plot `hwy` against `cty` colored by `factor(cyl)` (`cyl != 5`) on `mpg` using Edward Tufte's minimalist ink-sparing `ggthemes::theme_tufte(base_size = 12, base_family = "sans")` and `scale_color_colorblind()`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: complete-themes-element-constructors-and-plot-level-typography-2
+#| echo: false
+learnr2::question(
+  "Plot hwy against cty colored by factor(cyl) on filter(mpg, cyl != 5) using ggthemes::theme_tufte(base_size = 12, base_family = \"sans\") and scale_color_colorblind(). Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: complete-themes-element-constructors-and-plot-level-typography-2-answer
+#| echo: true
+#| fig-alt: "Scatterplot of highway mpg against city mpg across 4, 6, and 8 cylinders styled with ggthemes::theme_tufte(), eliminating background fill, panel borders, and gridlines."
+mpg |>
+  filter(cyl != 5) |>
+  ggplot(aes(x = cty, y = hwy, color = factor(cyl))) +
+  geom_jitter(width = 0.2, height = 0.2, size = 2.1, alpha = 0.85) +
+  scale_color_colorblind(name = "Cylinders") +
+  theme_tufte(base_size = 12, base_family = "sans")
+```
+
+###
+
+Always call a complete theme (`theme_bw()`, `theme_minimal()`, `theme_tufte()`) *before* `theme(...)`—putting a complete theme *after* `theme(...)` wipes out every custom override you just wrote!
+
+### Exercise 3
+
+Customize typography with `element_text()`, `margin()`, and `plot.title.position = "plot"`: plot `hwy` against `cty` (`cyl != 5`) with `theme_minimal()` followed by `theme(plot.title.position = "plot", plot.title = element_text(face = "bold", size = 14, margin = margin(b = 4)), plot.subtitle = element_text(color = "grey35", margin = margin(b = 10)))`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: complete-themes-element-constructors-and-plot-level-typography-3
+#| echo: false
+learnr2::question(
+  "Style hwy vs cty on filter(mpg, cyl != 5) with theme_minimal() plus plot.title.position = \"plot\", bold 14pt plot.title with bottom margin, and grey35 plot.subtitle with bottom margin. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: complete-themes-element-constructors-and-plot-level-typography-3-answer
+#| echo: true
+#| fig-alt: "Scatterplot of highway vs city mpg demonstrating plot.title.position = 'plot', aligning the bold 14pt title and grey subtitle flush with the left edge of the y-axis title rather than indenting to the panel box."
+mpg |>
+  filter(cyl != 5) |>
+  ggplot(aes(x = cty, y = hwy, color = factor(cyl))) +
+  geom_jitter(width = 0.2, height = 0.2, alpha = 0.85) +
+  scale_color_colorblind(name = "Cylinders") +
+  theme_minimal() +
+  theme(
+    plot.title.position = "plot",
+    plot.title = element_text(face = "bold", size = 14, margin = margin(b = 4)),
+    plot.subtitle = element_text(color = "grey35", margin = margin(b = 10))
+  ) +
+  labs(
+    title = "Highway and City Fuel Economy Track Tightly (r = 0.956)",
+    subtitle = "Flush plot-aligned typography prevents awkward indentation over wide y-axis labels"
+  )
+```
+
+###
+
+Remember the `margin(t, r, b, l)` clockwise mnemonic (**T**op, **R**ight, **B**ottom, **L**eft—"trouble"!) whenever you add breathing room under titles or beside rotated y-axis labels.
+
+### Exercise 4
+
+In your own words, explain why **ggplot2** separates data mapping from theme styling, name the four core element functions and what each draws, and explain why `panel.border` requires `fill = NA`.
+
+```{r}
+#| label: complete-themes-element-constructors-and-plot-level-typography-4
+#| echo: false
+learnr2::question(
+  "In your own words, explain why ggplot2 separates data mapping from theme styling, name the four core element functions and what each draws, and explain why panel.border requires fill = NA.",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+Separating data rendering from non-data styling lets you explore data structure quickly without fighting visual minutiae, then apply publication typography and house style cleanly at the end. `element_text()` styles labels, `element_line()` styles rules and ticks, `element_rect()` styles rectangular backgrounds and frames, and `element_blank()` deletes an element and reclaims its space—while `panel.border` sits *on top* of the plotted data layer, so omitting `fill = NA` paints an opaque box hiding every point!
+
+###
+
+Let's test `element_rect()`, rotated `axis.text.x`, and `theme_update()` restoration!
+
+### Exercise 5
+
+Style backgrounds, borders, and an inside-panel legend box using `element_rect()`: plot `hwy` against `cty` (`cyl != 5`) with `plot.background = element_rect(fill = "#f8fafc", color = NA)`, `panel.background = element_rect(fill = "white", color = NA)`, `panel.border = element_rect(fill = NA, color = "grey35", linewidth = 0.6)`, and a boxed legend tucked inside the top-left corner (`legend.position = "inside"`, `legend.position.inside = c(0.15, 0.80)`). Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: complete-themes-element-constructors-and-plot-level-typography-5
+#| echo: false
+learnr2::question(
+  "Style hwy vs cty (cyl != 5) using element_rect() for a soft #f8fafc plot background, white panel background, hollow grey35 panel.border (fill = NA), and a white-filled grey-bordered legend tucked inside the upper-left corner. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: complete-themes-element-constructors-and-plot-level-typography-5-answer
+#| echo: true
+#| fig-alt: "Scatterplot of highway vs city mpg on a crisp white panel framed by a grey35 border against a pale slate plot background, with a bordered legend box tucked cleanly inside the open upper-left panel corner."
+mpg |>
+  filter(cyl != 5) |>
+  ggplot(aes(x = cty, y = hwy, color = factor(cyl))) +
+  geom_jitter(width = 0.2, height = 0.2, size = 2.1, alpha = 0.85) +
+  scale_color_colorblind(name = "Cylinders") +
+  theme_minimal() +
+  theme(
+    plot.background = element_rect(fill = "#f8fafc", color = NA),
+    panel.background = element_rect(fill = "white", color = NA),
+    panel.border = element_rect(fill = NA, color = "grey35", linewidth = 0.6),
+    legend.position = "inside",
+    legend.position.inside = c(0.15, 0.78),
+    legend.background = element_rect(fill = "white", color = "grey75", linewidth = 0.4)
+  )
+```
+
+###
+
+Because `cty` and `hwy` climb along the main diagonal, the upper-left corner is `100%` empty data space—the ideal home for an inside legend!
+
+### Exercise 6
+
+Theme elements inherit down a tree (`axis.text` $\to$ `axis.text.x` and `axis.text.y`), and when long x-axis category names collide (if horizontal bars aren't an option), Chapter 17's cleanest rotation recipe is `angle = -30, hjust = 0, vjust = 1`. Test that recipe on `mpg` (`str_to_title(manufacturer)` on `x`, `hwy` boxplots on `y`). Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: complete-themes-element-constructors-and-plot-level-typography-6
+#| echo: false
+learnr2::question(
+  "Draw boxplots of hwy across str_to_title(manufacturer) on mpg using theme(axis.text.x = element_text(angle = -30, hjust = 0, vjust = 1)) so all 15 manufacturer names angle cleanly downward without colliding. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: complete-themes-element-constructors-and-plot-level-typography-6-answer
+#| echo: true
+#| fig-alt: "Boxplots of highway mpg across all 15 car manufacturers with x-axis labels angled at -30 degrees (hjust = 0, vjust = 1) so multi-word names like Land Rover and Mercedes-Benz read cleanly without overlap."
+ggplot(mpg, aes(x = str_to_title(manufacturer), y = hwy)) +
+  geom_boxplot(fill = "#dbeafe", color = "#1e3a8a") +
+  theme_minimal() +
+  theme(
+    axis.text.x = element_text(angle = -30, hjust = 0, vjust = 1, size = 9.5),
+    plot.margin = margin(t = 10, r = 25, b = 10, l = 10)
+  ) +
+  labs(x = NULL, y = "Highway MPG")
+```
+
+###
+
+Negative `-30` degrees (`hjust = 0, vjust = 1`) reads naturally left-to-right without craning the viewer's neck `90` degrees sideways!
+
+### Exercise 7
+
+Test `theme_update()` and immediate restoration via `theme_set(old_theme)` inside a single chunk: temporarily set a linen background and navy axis text via `old_theme <- theme_update(...)`, print a quick `mpg` plot, and immediately call `theme_set(old_theme)` so subsequent chunks stay on the default theme! Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: complete-themes-element-constructors-and-plot-level-typography-7
+#| echo: false
+learnr2::question(
+  "Save old_theme <- theme_update(panel.background = element_rect(fill = \"linen\", color = NA), axis.title = element_text(color = \"#1e3a8a\", face = \"bold\")), print a plot of hwy vs displ on mpg, and immediately restore theme_set(old_theme). Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: complete-themes-element-constructors-and-plot-level-typography-7-answer
+#| echo: true
+#| fig-alt: "Scatterplot of highway mpg against engine displacement rendered on a warm linen panel with bold navy axis titles via theme_update(), before restoring the previous session theme."
+old_theme <- theme_update(
+  panel.background = element_rect(fill = "linen", color = NA),
+  axis.title = element_text(color = "#1e3a8a", face = "bold")
+)
+
+p_temp <- ggplot(mpg, aes(x = displ, y = hwy)) +
+  geom_point(color = "#1e3a8a", alpha = 0.75)
+print(p_temp)
+
+theme_set(old_theme)
+```
+
+###
+
+Capturing `old_theme <- theme_update(...)` is the idiomatic way to apply temporary house styling across a batch of figures and leave the R session spotless afterward!
+
+### Exercise 8
+
+Build a rough journal-ready scatterplot on `filter(mpg, cyl != 5)` (`cty` vs `hwy`, colored by `factor(cyl)`) with a `y = x` reference line (`geom_abline()`), `theme_bw()`, removed minor gridlines, thin pale major gridlines, and an upper-left inside legend. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: complete-themes-element-constructors-and-plot-level-typography-8
+#| echo: false
+learnr2::question(
+  "Build a rough journal-styled scatterplot of hwy against cty colored by factor(cyl) on filter(mpg, cyl != 5) with geom_abline(), theme_bw(), no minor gridlines, and an upper-left inside legend. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: complete-themes-element-constructors-and-plot-level-typography-8-answer
+#| echo: true
+#| fig-alt: "Journal-styled scatterplot of highway vs city mpg across 4, 6, and 8 cylinders on a white bordered panel with thin major gridlines, no minor gridlines, a y = x reference line, and an upper-left inside legend."
+mpg |>
+  filter(cyl != 5) |>
+  ggplot(aes(x = cty, y = hwy, color = factor(cyl))) +
+  geom_abline(slope = 1, intercept = 0, color = "grey65", linewidth = 0.8) +
+  geom_jitter(width = 0.2, height = 0.2, alpha = 0.85) +
+  scale_color_colorblind(name = "Cylinders") +
+  theme_bw() +
+  theme(
+    panel.grid.minor = element_blank(),
+    legend.position = "inside",
+    legend.position.inside = c(0.14, 0.78)
+  )
+```
+
+###
+
+Starting from `theme_bw()` and pruning `panel.grid.minor` already gets `80%` of the way to a clean academic journal figure!
+
+### Exercise 9
+
+Polish that `mpg` journal graphic with full editorial theme control: set `plot.title.position = "plot"` and `plot.caption.position = "plot"`, warm `#f8fafc` outer `plot.background` with `12`pt plot margins, crisp white `panel.background`, subtle dotted `grey78` major gridlines (`element_line(linetype = "dotted", linewidth = 0.4)`), `axis.ticks = element_line(color = "grey60", linewidth = 0.3)`, boxed inside-top-left legend (`override.aes = list(size = 3.2)`), `scale_color_colorblind()`, and a Title-Case title, takeaway subtitle citing $r = 0.956$ across `4`-, `6`-, and `8`-cylinder tiers, readable axis labels, and source caption. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: complete-themes-element-constructors-and-plot-level-typography-9
+#| echo: false
+learnr2::question(
+  "Polish the mpg journal graphic with bespoke editorial theme settings: flush plot-aligned title and caption, #f8fafc outer background, white bordered panel, dotted grey major gridlines, no minor gridlines, boxed upper-left inside legend, Okabe-Ito cylinder palette, and a Title-Case title, takeaway subtitle citing r = 0.956, axis labels, and source caption. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: complete-themes-element-constructors-and-plot-level-typography-9-answer
+#| echo: true
+#| fig-alt: "Finished editorial-themed scatterplot of highway vs city mpg across 230 4-, 6-, and 8-cylinder cars (r = 0.956) on a white framed panel over a soft slate background, with dotted major gridlines, a labeled y = x line, and a boxed upper-left legend."
+mpg |>
+  filter(cyl != 5) |>
+  ggplot(aes(x = cty, y = hwy, color = paste0(cyl, " Cylinders"))) +
+  geom_abline(slope = 1, intercept = 0, color = "grey55", linetype = "dashed", linewidth = 0.7) +
+  annotate("text", x = 28, y = 26.2, label = "Parity (hwy = cty)", size = 3, color = "grey40", angle = 33) +
+  geom_jitter(width = 0.22, height = 0.22, size = 2.2, alpha = 0.85) +
+  scale_color_colorblind(
+    name = "Engine Size",
+    guide = guide_legend(override.aes = list(size = 3.4, alpha = 1))
+  ) +
+  theme_bw(base_size = 11.5) +
+  theme(
+    plot.title.position = "plot",
+    plot.caption.position = "plot",
+    plot.background = element_rect(fill = "#f8fafc", color = NA),
+    plot.margin = margin(12, 14, 10, 12),
+    plot.title = element_text(face = "bold", size = 13.5, color = "#0f172a", margin = margin(b = 3)),
+    plot.subtitle = element_text(size = 10, color = "#475569", margin = margin(b = 10)),
+    plot.caption = element_text(size = 8.5, color = "#64748b", hjust = 0, margin = margin(t = 8)),
+    panel.background = element_rect(fill = "white", color = NA),
+    panel.border = element_rect(fill = NA, color = "#cbd5e1", linewidth = 0.7),
+    panel.grid.major = element_line(color = "grey80", linetype = "dotted", linewidth = 0.45),
+    panel.grid.minor = element_blank(),
+    axis.ticks = element_line(color = "#94a3b8", linewidth = 0.35),
+    legend.position = "inside",
+    legend.position.inside = c(0.16, 0.79),
+    legend.background = element_rect(fill = "white", color = "#cbd5e1", linewidth = 0.45),
+    legend.title = element_text(face = "bold", size = 9.5)
+  ) +
+  labs(
+    title = "Highway and City Fuel Economy Couple Tightly Across Cylinder Tiers",
+    subtitle = "Mileage correlates at r = 0.956, stepping from 28.8/21.0 mpg (4-cyl) down to 17.6/12.6 mpg (8-cyl)",
+    x = "City Fuel Economy (Miles per Gallon)",
+    y = "Highway Fuel Economy (Miles per Gallon)",
+    caption = "Source: US EPA fuel economy data via ggplot2::mpg (230 4-, 6-, and 8-cylinder vehicles)"
+  )
+```
+
+###
+
+Every visual detail in that chart—flush headline hierarchy, soft card background, restrained dotted grid, crisp border, and tucked legend—came purely from `theme()`, without changing a single data mapping!
+
+### Exercise 10
+
+Look at your finished editorial-themed `mpg` graphic in `analysis.html`. Describe what this graphic shows.
+
+```{r}
+#| label: complete-themes-element-constructors-and-plot-level-typography-10
+#| echo: false
+learnr2::question(
+  "Look at your finished editorial-themed mpg graphic in analysis.html. Describe what this graphic shows.",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+This publication-styled scatterplot compares highway and city fuel economy across `230` four-, six-, and eight-cylinder vehicles framed inside a white bordered panel with subtle dotted gridlines and an upper-left legend box. All points sit strictly above the dashed `hwy = cty` line along a tight $r = 0.956$ diagonal, separating cleanly from `8`-cylinder vehicles in the lower left (`~13` city / `18` highway mpg) through `6`-cylinder mid-tier cars up to `4`-cylinder compacts reaching past `30` city and `40` highway mpg.
+
+###
+
+Notice `plot.caption.position = "plot"` + `hjust = 0` at the bottom: left-aligning the source caption under the y-axis creates a clean vertical left spine from title to source!
+
+### Exercise 11
+
+Commit `analysis.qmd` with the message below, and push.
+
+```default
+Style plot typography, backgrounds, and inside legend with theme elements
+```
+
+In the bash Terminal, run `git log --oneline -3`. CP/CR.
+
+```{r}
+#| label: complete-themes-element-constructors-and-plot-level-typography-11
+#| echo: false
+learnr2::question(
+  "Commit analysis.qmd with the message below, and push. Style plot typography, backgrounds, and inside legend with theme elements In the bash Terminal, run git log --oneline -3. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+themes $ git log --oneline -3
+5d21a90 Style plot typography, backgrounds, and inside legend with theme elements
+2f08c14 Initial setup with analysis.qmd and .gitignore
+```
+
+###
+
+Now let's style panel directional gridlines, facet strip headers, `aspect.ratio`, and vector-versus-raster `ggsave()` exports!
+
+## Panel grids, facet strips, and vector versus raster ggsave() exports
+
+Faceted graphics introduce strip banners (`strip.background`, `strip.text`) and inter-panel gutters (`panel.spacing`), while exporting graphics requires choosing deliberately between infinitely zoomable vector files (`.pdf`, `.svg`) and fixed-pixel raster files (`.png`).
+
+### Exercise 1
+
+Start a new chunk at the bottom of `analysis.qmd` that filters `txhousing` to `6` major Texas metros (`Austin`, `Dallas`, `Houston`, `San Antonio`, `Fort Worth`, `El Paso`) in `2005` and `2014`, computes `yr_med = median(median, na.rm = TRUE)` per `(city, year)`, pivots wider (`y2005`, `y2014`), and prints `city`, `y2005`, `y2014`, and `pct_gain = round(100 * (y2014 / y2005 - 1), 1)` ordered by descending `pct_gain`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: panel-grids-facet-strips-and-vector-versus-raster-ggsave-exports-1
+#| echo: false
+learnr2::question(
+  "Start a new chunk at the bottom of analysis.qmd that computes 2005 vs 2014 annual median home price (yr_med) across Austin, Dallas, Houston, San Antonio, Fort Worth, and El Paso in txhousing, printing city, y2005, y2014, and pct_gain ordered from highest to lowest pct_gain. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: panel-grids-facet-strips-and-vector-versus-raster-ggsave-exports-1-answer
+#| echo: true
+cities6 <- c("Austin", "Dallas", "Houston", "San Antonio", "Fort Worth", "El Paso")
+
+txhousing |>
+  filter(city %in% cities6, year %in% c(2005, 2014)) |>
+  summarize(yr_med = median(median, na.rm = TRUE), .by = c(city, year)) |>
+  pivot_wider(names_from = year, values_from = yr_med, names_prefix = "y") |>
+  mutate(pct_gain = round(100 * (y2014 / y2005 - 1), 1)) |>
+  arrange(desc(pct_gain))
+```
+
+###
+
+`Austin` (`\$159.2k` to `\$240.8k`, `+51.3%`), `San Antonio` (`+37.0%`), and `Houston` (`+36.9%`) surged between `2005` and `2014`, whereas `El Paso` (`+26.9%`) and `Fort Worth` (`+24.1%`) grew more moderately!
+
+### Exercise 2
+
+Directional grid pruning is one of the fastest ways to make bar charts look crisp: on horizontal bars (`y` = category, `x` = value), horizontal gridlines (`panel.grid.major.y = element_blank()`) add pure visual clutter while vertical gridlines (`panel.grid.major.x`) act as clean ruler ticks! Plot `2014` `yr_med` across those `6` Texas metros as horizontal bars with `panel.grid.major.y = element_blank()` and `panel.grid.minor = element_blank()`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: panel-grids-facet-strips-and-vector-versus-raster-ggsave-exports-2
+#| echo: false
+learnr2::question(
+  "Plot 2014 annual median home price across the 6 Texas metros as horizontal bars ordered by price, removing horizontal and minor gridlines via panel.grid.major.y = element_blank() and panel.grid.minor = element_blank(). Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: panel-grids-facet-strips-and-vector-versus-raster-ggsave-exports-2-answer
+#| echo: true
+#| fig-alt: "Horizontal bar chart of 2014 Texas metro median home prices from Austin ($240.8k) and Dallas ($205.5k) down to El Paso ($138.6k) with horizontal gridlines stripped away so only vertical dollar reference lines cross the bars."
+cities6 <- c("Austin", "Dallas", "Houston", "San Antonio", "Fort Worth", "El Paso")
+
+txhousing |>
+  filter(city %in% cities6, year == 2014) |>
+  summarize(yr_med = median(median, na.rm = TRUE), .by = city) |>
+  mutate(city = fct_reorder(city, yr_med)) |>
+  ggplot(aes(x = yr_med, y = city)) +
+  geom_col(fill = "#1e3a8a", width = 0.68) +
+  scale_x_continuous(labels = label_dollar(scale = 1e-3, suffix = "k"), expand = expansion(mult = c(0, 0.05))) +
+  theme_minimal() +
+  theme(
+    panel.grid.major.y = element_blank(),
+    panel.grid.minor = element_blank()
+  ) +
+  labs(x = "2014 Median Price", y = NULL)
+```
+
+###
+
+Notice how `element_blank()` reclaims space when hiding titles or legends—if you ever need an *invisible* element that still reserves layout height to align adjacent plots, set `color = NA, fill = NA` instead of `element_blank()`!
+
+### Exercise 3
+
+Test `theme(aspect.ratio = 9 / 16)` (which sets the *physical* height-to-width ratio of the panel box itself, regardless of data units—unlike `coord_fixed()`, which sets physical length per data unit!) on `economics` (`date` vs `uempmed`). Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: panel-grids-facet-strips-and-vector-versus-raster-ggsave-exports-3
+#| echo: false
+learnr2::question(
+  "Plot uempmed against date on economics with geom_area() and theme_minimal() + theme(aspect.ratio = 9 / 16) to lock a widescreen 16:9 panel box. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: panel-grids-facet-strips-and-vector-versus-raster-ggsave-exports-3-answer
+#| echo: true
+#| fig-alt: "Widescreen 16:9 area chart of US median unemployment duration from 1967 to 2015 shaped via theme(aspect.ratio = 9 / 16)."
+ggplot(economics, aes(x = date, y = uempmed)) +
+  geom_area(fill = "#93c5fd", color = "#1d4ed8", linewidth = 0.7) +
+  theme_minimal() +
+  theme(aspect.ratio = 9 / 16) +
+  labs(x = NULL, y = "Median Weeks Unemployed")
+```
+
+###
+
+`theme(aspect.ratio = 1)` gives you a dead-square panel box even when `x` is years and `y` is dollars!
+
+### Exercise 4
+
+Compare dark `theme_dark()` styling when you extend the dark canvas all the way out to `plot.background = element_rect(fill = "#0f172a", color = NA)` and flip text elements to crisp pale slate (`text = element_text(color = "#e2e8f0")`, `axis.text = element_text(color = "#cbd5e1")`) on `mpg` (`displ` vs `hwy` colored by `drv`). Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: panel-grids-facet-strips-and-vector-versus-raster-ggsave-exports-4
+#| echo: false
+learnr2::question(
+  "Style hwy vs displ colored by drv on mpg for dark-mode slide decks by combining theme_dark() with a #0f172a plot/legend background and light #e2e8f0 text and axis labels. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: panel-grids-facet-strips-and-vector-versus-raster-ggsave-exports-4-answer
+#| echo: true
+#| fig-alt: "Dark-mode scatterplot of highway mpg against displacement colored in bright yellow, cyan, and coral on a cohesive charcoal-navy background with crisp light-slate labels."
+ggplot(mpg, aes(x = displ, y = hwy, color = drv)) +
+  geom_point(size = 2.3, alpha = 0.9) +
+  scale_color_manual(values = c("4" = "#fbbf24", "f" = "#38bdf8", "r" = "#fb7185")) +
+  theme_dark() +
+  theme(
+    plot.background = element_rect(fill = "#0f172a", color = NA),
+    panel.background = element_rect(fill = "#1e293b", color = NA),
+    legend.background = element_rect(fill = "#0f172a", color = NA),
+    legend.key = element_rect(fill = "#1e293b", color = NA),
+    text = element_text(color = "#e2e8f0"),
+    axis.text = element_text(color = "#cbd5e1")
+  ) +
+  labs(title = "Full-Bleed Dark Theme for Slide Presentations", color = "Drive")
+```
+
+###
+
+Out of the box, `theme_dark()` darkens *only* `panel.background` while leaving `plot.background` white—setting `plot.background`, `legend.background`, and root `text` completes a true dark-mode figure!
+
+### Exercise 5
+
+In your own words, contrast vector formats (`.pdf`, `.svg`) against raster formats (`.png`, `.tiff`) when exporting with `ggsave()`, explain the two situations where raster beats vector, and describe what `width`, `height`, and `dpi` control.
+
+```{r}
+#| label: panel-grids-facet-strips-and-vector-versus-raster-ggsave-exports-5
+#| echo: false
+learnr2::question(
+  "In your own words, contrast vector formats (.pdf, .svg) against raster formats (.png, .tiff) when exporting with ggsave(), explain the two situations where raster beats vector, and describe what width, height, and dpi control.",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+Vector files store geometric drawing instructions (lines, circles, text) so they zoom infinitely without pixelation, whereas raster files store a fixed grid of colored pixels. Raster formats beat vector formats when a scatterplot contains tens of thousands of points (which bloat and lag vector PDFs) or when embedding into slide tools with poor vector support—and `width` and `height` set physical dimensions (defaulting to inches) while `dpi` sets pixels per inch (`96` for screens, `300`–`600` for print) on raster exports.
+
+###
+
+Let's measure that exact vector-versus-raster file-size crossover empirically using temporary files!
+
+### Exercise 6
+
+Benchmark `ggsave()` file sizes on a `15,000`-point `diamonds` scatterplot (`set.seed(1)`, `slice_sample(diamonds, n = 15000)`): save `p_dense` to three `tempfile()` paths—a `.pdf` vector file, a `96`-dpi `.png`, and a `300`-dpi `.png` (`width = 6, height = 4`)—record `round(file.size(...) / 1024, 1)` in kilobytes, `unlink()` all three temp files immediately so no stray files pollute your workspace, and print the `3`-row comparison tibble! Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: panel-grids-facet-strips-and-vector-versus-raster-ggsave-exports-6
+#| echo: false
+learnr2::question(
+  "Sample 15,000 rows from diamonds (seed = 1), build a carat-vs-price scatterplot p_dense, ggsave() it (width = 6, height = 4) to temporary .pdf, 96-dpi .png, and 300-dpi .png files via tempfile(), capture file sizes in KB, unlink() the temporary files, and print the 3-row tibble. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: panel-grids-facet-strips-and-vector-versus-raster-ggsave-exports-6-answer
+#| echo: true
+set.seed(1)
+p_dense <- diamonds |>
+  slice_sample(n = 15000) |>
+  ggplot(aes(x = carat, y = price)) +
+  geom_point(alpha = 0.2, size = 0.8) +
+  theme_minimal()
+
+f_pdf <- tempfile(fileext = ".pdf")
+f_png96 <- tempfile(fileext = ".png")
+f_png300 <- tempfile(fileext = ".png")
+
+ggsave(f_pdf, plot = p_dense, width = 6, height = 4)
+ggsave(f_png96, plot = p_dense, width = 6, height = 4, dpi = 96)
+ggsave(f_png300, plot = p_dense, width = 6, height = 4, dpi = 300)
+
+sizes <- tibble(
+  format = c("Vector PDF", "Raster PNG (96 dpi)", "Raster PNG (300 dpi)"),
+  size_kb = round(file.size(c(f_pdf, f_png96, f_png300)) / 1024, 1)
+)
+unlink(c(f_pdf, f_png96, f_png300))
+print(sizes)
+```
+
+###
+
+Look at those numbers: storing `15,000` individual circle instructions bloats the vector `.pdf` to well over `500`–`900` KB, whereas a `96`-dpi web `.png` is just a few dozen KB and even a print-grade `300`-dpi `.png` (`1800 × 1200` pixels) stays dramatically lighter!
+
+### Exercise 7
+
+Test facet strip and gutter theming (`strip.background`, `strip.text`, `panel.spacing`) on `txhousing` (`2000`–`2014` annual median price across our `6` major Texas metros): draw `facet_wrap(~ city, ncol = 3)` with dark navy strip headers (`strip.background = element_rect(fill = "#1e293b", color = NA)`, `strip.text = element_text(color = "white", face = "bold")`) and generous `panel.spacing = unit(0.45, "cm")`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: panel-grids-facet-strips-and-vector-versus-raster-ggsave-exports-7
+#| echo: false
+learnr2::question(
+  "Plot annual median home price (2000-2014) across the 6 Texas metros with facet_wrap(~ city, ncol = 3), styling dark #1e293b strip.background, bold white strip.text, and 0.45 cm panel.spacing. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: panel-grids-facet-strips-and-vector-versus-raster-ggsave-exports-7-answer
+#| echo: true
+#| fig-alt: "Six-panel small-multiple line chart of annual median home prices from 2000 to 2014 across Austin, Dallas, El Paso, Fort Worth, Houston, and San Antonio with bold white strip titles on dark slate banners."
+cities6 <- c("Austin", "Dallas", "Houston", "San Antonio", "Fort Worth", "El Paso")
+
+txhousing |>
+  filter(city %in% cities6, year <= 2014) |>
+  summarize(yr_med = median(median, na.rm = TRUE), .by = c(city, year)) |>
+  ggplot(aes(x = year, y = yr_med)) +
+  geom_line(color = "#2563eb", linewidth = 0.9) +
+  scale_y_continuous(labels = label_dollar(scale = 1e-3, suffix = "k")) +
+  facet_wrap(~ city, ncol = 3) +
+  theme_bw() +
+  theme(
+    strip.background = element_rect(fill = "#1e293b", color = NA),
+    strip.text = element_text(color = "white", face = "bold"),
+    panel.spacing = unit(0.45, "cm")
+  )
+```
+
+###
+
+`strip.text.x` styles horizontal strips on both `facet_wrap()` and `facet_grid()`, while `strip.text.y` targets vertical row strips on `facet_grid()`!
+
+### Exercise 8
+
+Build a rough `6`-panel small-multiple Texas housing graphic (`2000`–`2014` annual median home price across `Austin`, `Houston`, `San Antonio`, `Dallas`, `Fort Worth`, and `El Paso`, ordered by `2014` median price) combining grey shadow trajectories of all `6` cities in every panel (`select(-city)` grouped by `city_bg`) behind the highlighted city's bold curve! Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: panel-grids-facet-strips-and-vector-versus-raster-ggsave-exports-8
+#| echo: false
+learnr2::question(
+  "Build a rough 6-panel facet_wrap(~ city, ncol = 3) Texas median-price plot (2000-2014) ordered by descending 2014 price, placing pale grey trajectories of all 6 peers in every panel behind the highlighted city's curve. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: panel-grids-facet-strips-and-vector-versus-raster-ggsave-exports-8-answer
+#| echo: true
+#| fig-alt: "Six-panel small-multiple line chart ordered from Austin ($240.8k) and Dallas ($205.5k) down to Fort Worth ($142.3k) and El Paso ($138.6k), comparing each metro's bold trajectory against pale grey trajectories of the other five peers."
+cities6 <- c("Austin", "Dallas", "Houston", "San Antonio", "Fort Worth", "El Paso")
+
+tx6 <- txhousing |>
+  filter(city %in% cities6, year <= 2014) |>
+  summarize(yr_med = median(median, na.rm = TRUE), .by = c(city, year)) |>
+  mutate(city = fct_reorder(city, -yr_med * (year == 2014), .fun = sum))
+
+tx6_bg <- tx6 |> mutate(city_bg = city) |> select(-city)
+
+ggplot(tx6, aes(x = year, y = yr_med)) +
+  geom_line(data = tx6_bg, aes(group = city_bg), color = "grey80", linewidth = 0.6) +
+  geom_line(color = "#1d4ed8", linewidth = 1.1) +
+  facet_wrap(~ city, ncol = 3)
+```
+
+###
+
+Peer shadow trajectories + custom facet strips are a classic newspaper data-desk combination!
+
+### Exercise 9
+
+Polish that `6`-panel Texas housing small-multiple graphic with a cohesive publication theme: dark `#0f172a` strip banners with bold white titles, `#f8fafc` outer plot background, white panel interiors with subtle horizontal dotted `grey80` gridlines and **zero** vertical or minor gridlines (`panel.grid.major.x = element_blank()`, `panel.grid.minor = element_blank()`), `0.42` cm panel gutters, `plot.title.position = "plot"`, `plot.caption.position = "plot"`, endpoint dots marking `2014` prices, dollar y-labels (`\$100k`–`\$250k`), Title-Case title, takeaway subtitle citing `Austin` (`\$240.8k`, `+51.3%` vs `2005`) and `Dallas` (`\$205.5k`, `+32.8%`), and a source caption. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: panel-grids-facet-strips-and-vector-versus-raster-ggsave-exports-9
+#| echo: false
+learnr2::question(
+  "Polish the 6-panel Texas housing chart with a complete publication theme: #0f172a strip banners with bold white text, #f8fafc outer background, white panels with horizontal dotted gridlines only, 0.42 cm panel spacing, 2014 endpoint dots, flush plot-aligned title and caption, dollar y-ticks, Title-Case title, takeaway subtitle citing Austin ($240.8k) and Dallas ($205.5k), and source caption. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: panel-grids-facet-strips-and-vector-versus-raster-ggsave-exports-9-answer
+#| echo: true
+#| fig-alt: "Finished editorial 6-panel small-multiple chart of annual median home prices (2000-2014) across Austin ($240.8k), Dallas ($205.5k), Houston ($195.5k), San Antonio ($181.6k), Fort Worth ($142.3k), and El Paso ($138.6k) with dark navy strip banners, grey peer trajectories, horizontal dotted gridlines, and 2014 endpoint markers."
+cities6 <- c("Austin", "Dallas", "Houston", "San Antonio", "Fort Worth", "El Paso")
+
+tx6 <- txhousing |>
+  filter(city %in% cities6, year <= 2014) |>
+  summarize(yr_med = median(median, na.rm = TRUE), .by = c(city, year)) |>
+  mutate(city = fct_reorder(city, -yr_med * (year == 2014), .fun = sum))
+
+tx6_bg <- tx6 |> mutate(city_bg = city) |> select(-city)
+
+ggplot(tx6, aes(x = year, y = yr_med)) +
+  geom_line(data = tx6_bg, aes(group = city_bg), color = "grey82", linewidth = 0.6) +
+  geom_line(color = "#0284c7", linewidth = 1.15) +
+  geom_point(data = filter(tx6, year == 2014), color = "#0f172a", size = 2.4) +
+  scale_x_continuous(breaks = c(2000, 2005, 2010, 2014)) +
+  scale_y_continuous(labels = label_dollar(scale = 1e-3, suffix = "k")) +
+  facet_wrap(~ city, ncol = 3) +
+  theme_minimal(base_size = 11) +
+  theme(
+    plot.title.position = "plot",
+    plot.caption.position = "plot",
+    plot.background = element_rect(fill = "#f8fafc", color = NA),
+    plot.margin = margin(12, 14, 10, 12),
+    plot.title = element_text(face = "bold", size = 13.5, color = "#0f172a", margin = margin(b = 3)),
+    plot.subtitle = element_text(size = 10, color = "#475569", margin = margin(b = 10)),
+    plot.caption = element_text(size = 8.5, color = "#64748b", hjust = 0, margin = margin(t = 8)),
+    panel.background = element_rect(fill = "white", color = NA),
+    panel.border = element_rect(fill = NA, color = "#e2e8f0", linewidth = 0.6),
+    panel.grid.major.y = element_line(color = "grey80", linetype = "dotted", linewidth = 0.45),
+    panel.grid.major.x = element_blank(),
+    panel.grid.minor = element_blank(),
+    panel.spacing = unit(0.42, "cm"),
+    strip.background = element_rect(fill = "#0f172a", color = NA),
+    strip.text = element_text(color = "white", face = "bold", size = 9.5, margin = margin(4, 6, 4, 6))
+  ) +
+  labs(
+    title = "Austin and Major Texas Metros Pulled Ahead After 2011",
+    subtitle = "Annual median price surged to $240.8k in Austin (+51.3% vs. 2005) and $205.5k in Dallas (+32.8%)",
+    x = NULL,
+    y = "Annual Median Sale Price",
+    caption = "Source: Texas A&M Real Estate Center via ggplot2::txhousing (grey lines show the other five metros)"
+  )
+```
+
+###
+
+Look how effortlessly your eye scans across those six framed cards: dark strip headers anchor each metro's name, horizontal dotted rules trace `\$150k` and `\$200k` benchmarks, and zero vertical grid clutter competes with the trajectories!
+
+### Exercise 10
+
+Look at your finished `6`-panel themed Texas housing graphic in `analysis.html`. Describe what this graphic shows.
+
+```{r}
+#| label: panel-grids-facet-strips-and-vector-versus-raster-ggsave-exports-10
+#| echo: false
+learnr2::question(
+  "Look at your finished 6-panel themed Texas housing graphic in analysis.html. Describe what this graphic shows.",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+This six-panel small-multiple chart tracks annual median home prices from `2000` to `2014` across Texas's six largest metros ordered by `2014` price, styled with dark navy strip banners, subtle horizontal dotted gridlines, and pale grey peer trajectories in every panel. `Austin` sits atop the peer cloud throughout and accelerates steeply past `\$240,000` after `2011`, `Dallas` (`\$205,500`), `Houston` (`\$195,500`), and `San Antonio` (`\$181,650`) climb into the middle-upper band, and `Fort Worth` (`\$142,300`) and `El Paso` (`\$138,600`) track along the lower edge of the group.
+
+###
+
+Now imagine reusing that exact `theme(...)` recipe across `20` plots in a report—instead of copying `22` lines of `theme()` code `20` times, Chapter 18 shows how to turn themes, layers, and plots into clean R functions!
+
+## Summary
+
+This tutorial covered [Chapter 17: Themes](https://ggplot2-book.org/themes.html) from [*ggplot2: Elegant Graphics for Data Analysis*](https://ggplot2-book.org/) by Hadley Wickham, Danielle Navarro, and Thomas Lin Pedersen. You learned how **ggplot2** separates data encoding from non-data styling, how complete themes (**ggthemes**, `theme_bw()`, `theme_minimal()`, `theme_dark()`) combine with `element_text()`, `element_line()`, `element_rect()`, and `element_blank()` across plot, axis, legend, panel, and strip hierarchies, and how `ggsave()` trades off vector scalability against raster file size and resolution.
+
+For the complete catalog of ~`100` theme elements and aesthetic specifications, consult the official [**ggplot2** `theme()` reference](https://ggplot2.tidyverse.org/reference/theme.html), [`vignette("ggplot2-specs")`](https://ggplot2.tidyverse.org/articles/ggplot2-specs.html), and Jeffrey Arnold's [**ggthemes** gallery](https://jrnold.github.io/ggthemes/).
+
+### Exercise 1
+
+Render one last time. Commit and push.
+
+Open your repo on GitHub, click `analysis.qmd`, and paste the URL of that page below.
+
+```{r}
+#| label: summary-1
+#| echo: false
+learnr2::question(
+  "Render one last time. Commit and push. Open your repo on GitHub, click analysis.qmd, and paste the URL of that page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+Your answer should look like `https://github.com/your-github-username/themes/blob/main/analysis.qmd`.
+
+###
+
+Your finished Quarto page pairs an editorial-themed `mpg` parity graphic (with inside legend and flush typography) with a `6`-panel dark-banner small-multiple comparison of major Texas housing markets.
+
+### Exercise 2
+
+Publish your analysis to GitHub Pages. In a bash Terminal, run:
+
+```bash
+quarto publish gh-pages analysis.qmd
+```
+
+Paste the URL of your published page.
+
+```{r}
+#| label: summary-2
+#| echo: false
+learnr2::question(
+  "Publish your analysis to GitHub Pages. In a bash Terminal, run: quarto publish gh-pages analysis.qmd Paste the URL of your published page.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+Your answer should look like `https://your-github-username.github.io/themes/`.
+
+###
+
+The next tutorial, "Programming with ggplot2," shows how to bundle reusable components, forward `...`, embrace tidy-evaluation variables, and map functional pipelines over plot lists.
+
+## Your Answers
+
+```{r}
+#| label: your-answers-1
+#| echo: false
+learnr2::question(
+  "How many minutes, approximately, did it take you to complete this
+  tutorial? For example, an hour and a half would be 90 minutes.",
+  type = "reflection_editable",
+  validate = "integer"
+)
+```
+
+```{r}
+#| label: your-answers-2
+#| echo: false
+learnr2::download_answers_button(filename_prefix = "themes")
+```

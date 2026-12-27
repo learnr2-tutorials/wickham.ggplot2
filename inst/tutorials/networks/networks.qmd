@@ -1,0 +1,1010 @@
+---
+title: "Networks"
+subtitle: "Tidygraph node and edge tables, centrality algorithms, ggraph stress layouts, edge fans and caps, network faceting, and circular dendrograms."
+format: live-html
+engine: knitr
+toc: true
+toc-depth: 2
+learnr2:
+  ordering: 7
+---
+
+{{< include _extensions/r-wasm/live/_knitr.qmd >}}
+
+```{r}
+#| label: setup
+#| include: false
+knitr::opts_chunk$set(out.width = "90%")
+library(tidyverse)
+library(tidygraph)
+library(ggraph)
+library(scales)
+data(highschool, package = "ggraph")
+```
+
+## Student Information
+
+```{r}
+#| label: student-information-1
+#| echo: false
+learnr2::student_info()
+```
+
+## Introduction
+
+This tutorial covers [Chapter 7: Networks](https://ggplot2-book.org/networks.html) from [*ggplot2: Elegant Graphics for Data Analysis*](https://ggplot2-book.org/) by Hadley Wickham, Danielle Navarro, and Thomas Lin Pedersen. You will learn how **[tidygraph](https://tidygraph.data-imaginist.com/)** represents relational graphs as paired node and edge tables with inline centrality and clustering algorithms, and how **[ggraph](https://ggraph.data-imaginist.com/)** extends **[ggplot2](https://ggplot2.tidyverse.org/)** with topological layouts, specialized node and edge geoms, temporal network faceting, and circular dendrograms. Open this tutorial in Chrome or Edge so its voice questions work.
+
+### Exercise 1
+
+You should be doing this tutorial in a repo named `networks`. If you are not, create one and then connect to it.
+
+Create a new file, `analysis.qmd`, with the title `"Networks"` and your name as the author. In a bash Terminal, render it:
+
+```bash
+quarto render analysis.qmd
+```
+
+Open `analysis.html` with Live Server (right-click it in the Explorer → **Open with Live Server**) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to "Render" when we want you to take these steps.
+
+Create a `.gitignore` with `analysis_files` followed by a blank line. Commit and push. Use AI however you like.
+
+If `show_file()` fails, it is probably because you have not yet loaded `library(learnr2)` in the R Terminal.
+
+In the R Terminal, run `show_file(".gitignore")`. CP/CR.
+
+```{r}
+#| label: introduction-1
+#| echo: false
+learnr2::question(
+  "You should be doing this tutorial in a repo named networks. If you are not, create one and then connect to it. Create a new file, analysis.qmd, with the title \"Networks\" and your name as the author. In a bash Terminal, render it: quarto render analysis.qmd Open analysis.html with Live Server (right-click it in the Explorer -> Open with Live Server) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to \"Render\" when we want you to take these steps. Create a .gitignore with analysis_files followed by a blank line. Commit and push. Use AI however you like. If show_file() fails, it is probably because you have not yet loaded library(learnr2) in the R Terminal. In the R Terminal, run show_file(\".gitignore\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+analysis_files
+```
+
+###
+
+Unlike tabular scatterplots where `x` and `y` map directly to measured columns, network data consists of entities (**nodes** or vertices) and connections (**edges** or links) whose 2D screen positions must be computed algorithmically by a **layout** from the graph's topology.
+
+### Exercise 2
+
+Add a chunk to `analysis.qmd` that loads **[tidyverse](https://www.tidyverse.org/)**, **tidygraph**, **ggraph**, and **[scales](https://scales.r-lib.org/)**, with `#| message: false` so startup messages stay out of the rendered page. Add `execute: echo: false` to the YAML header. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: introduction-2
+#| echo: false
+learnr2::question(
+  "Add a chunk to analysis.qmd that loads tidyverse, tidygraph, ggraph, and scales, with #| message: false so startup messages stay out of the rendered page. Add execute: echo: false to the YAML header. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+#| message: false
+library(tidyverse)
+library(tidygraph)
+library(ggraph)
+library(scales)
+```
+
+###
+
+Built on **[igraph](https://r.igraph.org/)**, **tidygraph** pairs two linked tibbles (`nodes` and `edges`) manipulated with familiar **[dplyr](https://dplyr.tidyverse.org/)** verbs, while **ggraph** draws general networks and hierarchies alongside specialized R packages like **[GGally](https://ggobi.github.io/ggally/)** and phylogenetic **[ggtree](https://yulab-smu.top/treedata-book/)**.
+
+## Friendship networks, centrality, and temporal faceting
+
+James Coleman's classic longitudinal study asked high-school boys in Illinois `"What fellows here in school do you go around with most often?"` in autumn `1957` and spring `1958`. Because friendship nominations are asymmetric (`A` can name `B` without `B` naming `A`), `highschool` forms a **directed** multigraph with dramatic clique consolidation across the school year!
+
+### Exercise 1
+
+Start a new chunk in `analysis.qmd` that loads `data(highschool, package = "ggraph")` and prints `as_tibble(highschool)`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: friendship-networks-centrality-and-temporal-faceting-1
+#| echo: false
+learnr2::question(
+  "Start a new chunk in analysis.qmd that loads data(highschool, package = \"ggraph\") and prints as_tibble(highschool). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: friendship-networks-centrality-and-temporal-faceting-1-answer
+#| echo: true
+data(highschool, package = "ggraph")
+as_tibble(highschool)
+```
+
+###
+
+`highschool` is an edgelist of `506` directed friendship nominations (`from` boy ID, `to` boy ID, `year`). Notice a subtle trap in numeric IDs: `from` and `to` run from `1` up to `71`, yet there are only `70` distinct boys because ID `4` never appears—so converting `from` and `to` to character strings before building a graph prevents inserting a phantom `0`-edge node!
+
+### Exercise 2
+
+Verify nomination counts by `year` (`243` in `1957`, `263` in `1958`) and check how many directed `(from, to)` pairs appear in one year versus *both* years (`parallel` edges!). Replace the code in that chunk to print `count(highschool, year)` and `highschool |> count(from, to) |> count(n, name = "directed_pairs")`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: friendship-networks-centrality-and-temporal-faceting-2
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk to print nomination counts by year and a count of how many directed (from, to) pairs appear once versus twice across 1957 and 1958. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: friendship-networks-centrality-and-temporal-faceting-2-answer
+#| echo: true
+highschool |>
+  count(year)
+
+highschool |>
+  count(from, to) |>
+  count(n, name = "directed_pairs")
+```
+
+###
+
+`226` directed nominations occurred in just one wave, while `140` directed friendships persisted across both `1957` and `1958` (`226 + 2 * 140 = 506` total edges)—meaning `140` parallel duplicate pairs will stack invisibly on top of one another if drawn as plain straight segments!
+
+### Exercise 3
+
+Convert `highschool` (with character `from` and `to`) into a directed `tbl_graph`, activate the `nodes` table to compute incoming nominations (`in_deg = centrality_degree(mode = "in")`), outgoing nominations (`out_deg = centrality_degree(mode = "out")`), and PageRank (`pr = centrality_pagerank()`), and print the top `6` boys ordered by `in_deg`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: friendship-networks-centrality-and-temporal-faceting-3
+#| echo: false
+learnr2::question(
+  "Convert highschool (with character from and to) into a directed tbl_graph, activate nodes to compute in_deg, out_deg, and PageRank pr, and print the top 6 boys ordered by descending in_deg. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: friendship-networks-centrality-and-temporal-faceting-3-answer
+#| echo: true
+highschool |>
+  mutate(across(c(from, to), as.character)) |>
+  as_tbl_graph(directed = TRUE) |>
+  activate(nodes) |>
+  mutate(
+    in_deg = centrality_degree(mode = "in"),
+    out_deg = centrality_degree(mode = "out"),
+    pr = centrality_pagerank()
+  ) |>
+  as_tibble() |>
+  arrange(desc(in_deg)) |>
+  slice(1:6)
+```
+
+###
+
+Boy `"70"` received the most raw nominations across both years (`in_deg = 23`, `pr = 0.0614`), yet boy `"71"` (`in_deg = 21`) actually ranks **#1 on PageRank** (`0.0641`, nearly `2.5x` boy `"22"`'s `0.0257` despite identical `21` nominations!) because `"71"` was nominated by other high-status boys!
+
+### Exercise 4
+
+Look at that top-six centrality table in `analysis.html`. Describe what this table shows.
+
+```{r}
+#| label: friendship-networks-centrality-and-temporal-faceting-4
+#| echo: false
+learnr2::question(
+  "Look at that top-six centrality table in analysis.html. Describe what this table shows.",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+This six-row table lists the most frequently nominated boys in the high-school network alongside their incoming degree, outgoing degree, and PageRank centrality. Boy `"70"` leads raw incoming nominations at `23`, while boy `"71"` has `21` incoming nominations and the highest PageRank score at `0.0641`, more than double boy `"22"` (`0.0257`) who also has `21` incoming nominations.
+
+###
+
+Now let's test **ggraph** layouts, parallel edge fans, arrow clipping caps, and temporal edge faceting!
+
+### Exercise 5
+
+Draw a first `"stress"` network plot (`set.seed(1)` before `ggraph()`) on the directed `highschool` graph comparing straight edges against curved `geom_edge_fan()` edges—use `geom_edge_fan(aes(color = factor(year)), alpha = 0.45)` and `geom_node_point()` so parallel `1957` and `1958` nominations bow apart instead of hiding behind one line! Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: friendship-networks-centrality-and-temporal-faceting-5
+#| echo: false
+learnr2::question(
+  "Set random seed 1, convert highschool (character from/to) to a directed tbl_graph, and draw a stress-layout ggraph with fanned edges colored by factor(year) (alpha = 0.45) and node points. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: friendship-networks-centrality-and-temporal-faceting-5-answer
+#| echo: true
+#| fig-alt: "Force-directed stress network diagram of 70 high-school boys where persistent 1957 and 1958 friendships bow into paired two-color fan arcs rather than overlapping as single straight lines."
+set.seed(1)
+highschool |>
+  mutate(across(c(from, to), as.character)) |>
+  as_tbl_graph(directed = TRUE) |>
+  ggraph(layout = "stress") +
+  geom_edge_fan(aes(color = factor(year)), alpha = 0.45) +
+  geom_node_point(size = 2.4)
+```
+
+###
+
+Notice two **ggraph** essentials: `x` and `y` are never specified inside `aes()` because `"stress"` computes node coordinates automatically, and `geom_edge_fan()` curves multi-edges apart so `1957` and `1958` ties between the same pair both stay visible!
+
+### Exercise 6
+
+Test directed arrow clipping (`start_cap` and `end_cap`) on `1958`'s core hub (`centrality_degree(mode = "in") >= 7` or filtering to the `12` highest-PageRank boys in `1958`) so arrowheads stop cleanly at a `3`-mm circle boundary around each node instead of getting buried underneath the node circle! Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: friendship-networks-centrality-and-temporal-faceting-6
+#| echo: false
+learnr2::question(
+  "Filter highschool to 1958, build a directed tbl_graph, keep the top 12 boys by PageRank centrality, and draw a stress-layout network (seed = 1) with directed edge arrows clipped by 3.5-mm circular start_cap and end_cap margins around labeled node circles. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: friendship-networks-centrality-and-temporal-faceting-6-answer
+#| echo: true
+#| fig-alt: "Directed network of the 12 highest-PageRank boys in 1958 with node IDs inside circles and arrowheads stopping cleanly outside each node perimeter via 3.5-mm circular end caps."
+set.seed(1)
+highschool |>
+  filter(year == 1958) |>
+  mutate(across(c(from, to), as.character)) |>
+  as_tbl_graph(directed = TRUE) |>
+  activate(nodes) |>
+  mutate(pr = centrality_pagerank()) |>
+  arrange(desc(pr)) |>
+  slice(1:12) |>
+  ggraph(layout = "stress") +
+  geom_edge_fan(
+    arrow = arrow(length = unit(2.2, "mm"), type = "closed"),
+    start_cap = circle(3.5, "mm"),
+    end_cap = circle(3.5, "mm"),
+    color = "grey45",
+    alpha = 0.7
+  ) +
+  geom_node_point(size = 7, color = "#dbeafe") +
+  geom_node_text(aes(label = name), size = 3, fontface = "bold") +
+  theme_void()
+```
+
+###
+
+Without `end_cap = circle(3.5, "mm")`, edges run all the way to the node center `(x, y)` and large points swallow the arrowheads completely!
+
+### Exercise 7
+
+Check quantitatively how the whole `70`-boy network topology changed between `1957` and `1958` before faceting by `year`. Replace the code in that chunk to compute for each `year` (`1957` and `1958`) the number of `edges`, number of weakly connected components (`weak_components = max(group_components(type = "weak"))` on active nodes), and percentage of reciprocated mutual nominations (`mutual_pct = 100 * mean(edge_is_mutual())`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: friendship-networks-centrality-and-temporal-faceting-7
+#| echo: false
+learnr2::question(
+  "Compute a two-row summary comparing 1957 and 1958 on highschool: edges, weak_components (connected components among boys active in that year), and mutual_pct (percentage of directed edges reciprocated in that year). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: friendship-networks-centrality-and-temporal-faceting-7-answer
+#| echo: true
+map_dfr(c(1957, 1958), function(yr) {
+  g <- highschool |>
+    filter(year == yr) |>
+    mutate(across(c(from, to), as.character)) |>
+    as_tbl_graph(directed = TRUE)
+  n_comp <- g |>
+    activate(nodes) |>
+    mutate(comp = group_components(type = "weak")) |>
+    as_tibble() |>
+    summarize(c = max(comp)) |>
+    pull(c)
+  g |>
+    activate(edges) |>
+    mutate(mut = edge_is_mutual()) |>
+    as_tibble() |>
+    summarize(
+      year = yr,
+      edges = n(),
+      weak_components = n_comp,
+      mutual_pct = 100 * mean(mut)
+    )
+})
+```
+
+###
+
+Aha! In autumn `1957`, the class split into **`2` completely disconnected cliques** (`weak_components == 2`, `243` edges, `51.0%` mutual), whereas by spring `1958` new cross-group ties (`263` edges, `46.4%` mutual) bridged the divide into **`1` single connected network**!
+
+### Exercise 8
+
+Visualize that `1957`-to-`1958` clique merger using **ggraph**'s specialized `facet_edges(~ year)` (which keeps every boy at identical `(x, y)` coordinates across both panels while drawing each year's edges in its own facet!). Build a rough two-panel `facet_edges(~ year)` `"stress"` plot (`set.seed(1)`), coloring nodes by inline `centrality_pagerank()`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: friendship-networks-centrality-and-temporal-faceting-8
+#| echo: false
+learnr2::question(
+  "Set random seed 1 and build a rough two-panel facet_edges(~ year) stress-layout plot on the directed highschool graph, coloring nodes by centrality_pagerank(). Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: friendship-networks-centrality-and-temporal-faceting-8-answer
+#| echo: true
+#| fig-alt: "Two-panel network diagram faceted by edges into 1957 and 1958 with fixed boy positions colored by PageRank. In 1957 a top-left cluster is completely severed from the main cluster, whereas in 1958 multiple bridge edges connect the two groups."
+set.seed(1)
+highschool |>
+  mutate(across(c(from, to), as.character)) |>
+  as_tbl_graph(directed = TRUE) |>
+  activate(nodes) |>
+  mutate(pr = centrality_pagerank()) |>
+  ggraph(layout = "stress") +
+  geom_edge_link0(alpha = 0.3, color = "grey40") +
+  geom_node_point(aes(color = pr), size = 2.8) +
+  scale_color_viridis_c() +
+  facet_edges(~ year)
+```
+
+###
+
+Look at the `1957` panel versus the `1958` panel: keeping node positions fixed across `facet_edges(~ year)` makes the severed cluster in `1957`—and the new bridge edges linking it in `1958`—jump off the page! (Notice also fast `geom_edge_link0()`, which draws single segments without expanding each edge into `100` interpolation points.)
+
+### Exercise 9
+
+Polish that two-panel `1957`-versus-`1958` `facet_edges(~ year)` network into a publication-ready graphic: set `set.seed(1)`, color edges subtly (`grey55`, `alpha = 0.35`), map both node `fill` (`plasma` viridis scale) and `size` (`range = c(2, 5.5)`) to total incoming nominations `centrality_degree(mode = "in")` using outlined circles (`shape = 21`, `color = "grey20"`, `stroke = 0.35`), apply `theme_void()` with bold strip titles and a top legend, and add a Title-Case title, takeaway subtitle citing `2` disconnected cliques in `1957` (`243` ties) merging into `1` connected network in `1958` (`263` ties), and a source caption. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: friendship-networks-centrality-and-temporal-faceting-9
+#| echo: false
+learnr2::question(
+  "Polish that two-panel 1957-vs-1958 facet_edges(~ year) friendship network for publication: set seed 1, draw outlined node circles (shape = 21) sized and plasma-filled by incoming nominations centrality_degree(mode = \"in\"), apply theme_void() with bold facet strip labels and a top legend, and add a Title-Case title, takeaway subtitle citing 2 disconnected cliques in 1957 (243 ties) merging into 1 connected network in 1958 (263 ties), and a source caption. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: friendship-networks-centrality-and-temporal-faceting-9-answer
+#| echo: true
+#| fig-alt: "Finished two-panel stress network faceted by edges into 1957 (243 ties, 2 disconnected components) and 1958 (263 ties, 1 connected component) across 70 high-school boys sized and plasma-filled by incoming nominations (0 to 23). Bridge friendships in 1958 unite the previously isolated subgroup with the main network."
+set.seed(1)
+highschool |>
+  mutate(
+    across(c(from, to), as.character),
+    year = paste("School Year:", year)
+  ) |>
+  as_tbl_graph(directed = TRUE) |>
+  activate(nodes) |>
+  mutate(in_deg = centrality_degree(mode = "in")) |>
+  ggraph(layout = "stress") +
+  geom_edge_link0(color = "grey55", alpha = 0.35, width = 0.45) +
+  geom_node_point(
+    aes(
+      fill = in_deg,
+      size = in_deg
+    ),
+    shape = 21,
+    color = "grey20",
+    stroke = 0.35
+  ) +
+  scale_fill_viridis_c(option = "plasma") +
+  scale_size_continuous(range = c(2, 5.5)) +
+  guides(
+    fill = guide_legend("Incoming Nominations"),
+    size = guide_legend("Incoming Nominations")
+  ) +
+  facet_edges(~ year) +
+  theme_void() +
+  theme(
+    legend.position = "top",
+    strip.text = element_text(face = "bold", size = 11, margin = margin(b = 6)),
+    plot.title = element_text(face = "bold", margin = margin(b = 4)),
+    plot.subtitle = element_text(margin = margin(b = 8))
+  ) +
+  labs(
+    title = "High-School Friendship Network Evolution (Autumn 1957 vs. Spring 1958)",
+    subtitle = "Two completely separate cliques in 1957 (243 ties) merged into one connected network in 1958 (263 ties)",
+    caption = "Source: James Coleman (1964) Illinois high-school friendship survey via ggraph::highschool (70 boys)"
+  )
+```
+
+###
+
+Using `guide_legend()` with the identical title `"Incoming Nominations"` on both `fill` and `size` merges color and circle diameter into one clean combined key row!
+
+### Exercise 10
+
+Look at your finished two-panel friendship network in `analysis.html`. Describe what this graphic shows.
+
+```{r}
+#| label: friendship-networks-centrality-and-temporal-faceting-10
+#| echo: false
+learnr2::question(
+  "Look at your finished two-panel friendship network in analysis.html. Describe what this graphic shows.",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+This two-panel network diagram compares friendship ties among `70` Illinois high-school boys in `1957` and `1958` with fixed node positions sized and colored from purple to bright yellow by total incoming nominations (`0` to `23`). In `1957` (`243` ties), one subgroup of boys has zero connections to the rest of the class, whereas by `1958` (`263` ties) several cross-group bridge friendships link everyone into a single connected network.
+
+###
+
+Notice why **ggraph** needs `facet_edges()` and `facet_nodes()` rather than standard `facet_wrap()`: edges belong to *pairs* of nodes, so splitting edges by year requires repeating all `70` nodes in both panels!
+
+### Exercise 11
+
+Commit `analysis.qmd` with the message below, and push.
+
+```default
+Analyze longitudinal friendship network with tidygraph and ggraph
+```
+
+In the bash Terminal, run `git log --oneline -3`. CP/CR.
+
+```{r}
+#| label: friendship-networks-centrality-and-temporal-faceting-11
+#| echo: false
+learnr2::question(
+  "Commit analysis.qmd with the message below, and push. Analyze longitudinal friendship network with tidygraph and ggraph In the bash Terminal, run git log --oneline -3. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+networks $ git log --oneline -3
+5a91e34 Analyze longitudinal friendship network with tidygraph and ggraph
+1d42b08 Initial setup with analysis.qmd and .gitignore
+```
+
+###
+
+Not every graph comes from a social edgelist: hierarchical clustering trees (`hclust`) are directed acyclic graphs too, and **ggraph** renders them as dendrograms and treemaps!
+
+## Hierarchical trees, circular dendrograms, and treemaps
+
+How does hierarchical clustering group R's most vivid named colors in perceptual CIE `(L, u, v)` space, and why should circular trees set `circular = TRUE` inside the layout rather than applying `coord_polar()`? Let's find out on `luv_colours`.
+
+### Exercise 1
+
+Start a new chunk at the bottom of `analysis.qmd` that filters `luv_colours` to unnumbered color names (`!str_detect(col, "[0-9]$")`) with high perceptual chroma (`sqrt(u^2 + v^2) / 100 > 110`) and prints the count alongside the top `8` rows (`col`, `L`, `u`, `v`, `chroma`) ordered by descending chroma. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: hierarchical-trees-circular-dendrograms-and-treemaps-1
+#| echo: false
+learnr2::question(
+  "Start a new chunk at the bottom of analysis.qmd that filters luv_colours to unnumbered color names (!str_detect(col, \"[0-9]$\")) with chroma = sqrt(u^2 + v^2) / 100 > 110, printing the row count and top 8 colors by chroma. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: hierarchical-trees-circular-dendrograms-and-treemaps-1-answer
+#| echo: true
+vivid_luv <- luv_colours |>
+  mutate(chroma = sqrt(u^2 + v^2) / 100) |>
+  filter(!str_detect(col, "[0-9]$"), chroma > 110)
+
+nrow(vivid_luv)
+vivid_luv |>
+  arrange(desc(chroma)) |>
+  slice(1:8)
+```
+
+###
+
+Filtering out numbered duplicates (`red1`–`red4`) leaves exactly `24` vivid named R colors—spanning `red`, `orangered`, `tomato`, `darkorange`, `chartreuse`, `lawngreen`, `dodgerblue`, `blue`, `darkviolet`, `magenta`, and `deeppink`!
+
+### Exercise 2
+
+Cluster those `24` vivid colors by Euclidean distance in `(L, u, v)` space (`column_to_rownames("col") |> select(L, u, v) |> dist() |> hclust()`), convert the `hclust` tree via `as_tbl_graph()`, and summarize the resulting node table (`total_nodes = n()`, `leaves = sum(leaf)`, `internal_branches = sum(!leaf)`, `max_height = max(height)`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: hierarchical-trees-circular-dendrograms-and-treemaps-2
+#| echo: false
+learnr2::question(
+  "Cluster those 24 vivid colors with dist() and hclust() on (L, u, v) (setting col as row names first), convert to tbl_graph with as_tbl_graph(), and summarize total_nodes, leaves = sum(leaf), internal_branches = sum(!leaf), and max_height = max(height). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: hierarchical-trees-circular-dendrograms-and-treemaps-2-answer
+#| echo: true
+vivid_tree <- luv_colours |>
+  mutate(chroma = sqrt(u^2 + v^2) / 100) |>
+  filter(!str_detect(col, "[0-9]$"), chroma > 110) |>
+  column_to_rownames("col") |>
+  select(L, u, v) |>
+  dist() |>
+  hclust() |>
+  as_tbl_graph()
+
+vivid_tree |>
+  activate(nodes) |>
+  as_tibble() |>
+  summarize(
+    total_nodes = n(),
+    leaves = sum(leaf),
+    internal_branches = sum(!leaf),
+    max_height = max(height)
+  )
+```
+
+###
+
+Every binary clustering tree over $N = 24$ leaves contains $N - 1 = 23$ internal merge nodes (`47` total nodes), and **tidygraph** automatically attaches `label` (each leaf's R color name!), `leaf` (`TRUE`/`FALSE`), and merge `height`!
+
+### Exercise 3
+
+First draw a linear elbow dendrogram (`layout = "dendrogram"`, `height = height`) of `vivid_tree` using `geom_edge_elbow()` and leaf points colored by their own R color (`aes(filter = leaf, color = label)` + `scale_color_identity()`). Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: hierarchical-trees-circular-dendrograms-and-treemaps-3
+#| echo: false
+learnr2::question(
+  "Draw a linear dendrogram (layout = \"dendrogram\", height = height) of vivid_tree with elbow edges and leaf points colored by their own R color name via scale_color_identity(). Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: hierarchical-trees-circular-dendrograms-and-treemaps-3-answer
+#| echo: true
+#| fig-alt: "Linear hierarchical dendrogram of 24 vivid R colors with right-angle elbow branches ordered by perceptual CIE Luv distance, grouping greens on one major branch, blues and purples on a second, and pinks, reds, and oranges on a third."
+ggraph(vivid_tree, layout = "dendrogram", height = height) +
+  geom_edge_elbow(color = "grey45") +
+  geom_node_point(aes(filter = leaf, color = label), size = 4) +
+  scale_color_identity() +
+  theme_void()
+```
+
+###
+
+Look at **ggraph**'s inline `filter = leaf` aesthetic: every node and edge geom in **ggraph** accepts `filter` inside `aes()`, letting you draw circles and labels *only* on the `24` terminal leaves without touching the `23` internal branch junctions!
+
+### Exercise 4
+
+See why wrapping a linear dendrogram inside `coord_polar()` distorts straight tree connections, whereas passing `circular = TRUE` directly to the layout (`ggraph(vivid_tree, layout = "dendrogram", circular = TRUE)`) keeps edges geometrically clean! Draw the `circular = TRUE` dendrogram with smooth diagonal curves (`geom_edge_diagonal()`) and `coord_fixed()`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: hierarchical-trees-circular-dendrograms-and-treemaps-4
+#| echo: false
+learnr2::question(
+  "Draw vivid_tree with layout = \"dendrogram\", circular = TRUE, smooth diagonal edges (geom_edge_diagonal), leaf points colored by their identity color, and coord_fixed(). Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: hierarchical-trees-circular-dendrograms-and-treemaps-4-answer
+#| echo: true
+#| fig-alt: "Circular dendrogram of 24 vivid R colors radiating from a central root to 24 colored leaf dots arranged evenly around a circle with smooth Bezier diagonal branches."
+ggraph(vivid_tree, layout = "dendrogram", circular = TRUE) +
+  geom_edge_diagonal(color = "grey50") +
+  geom_node_point(aes(filter = leaf, color = label), size = 4) +
+  scale_color_identity() +
+  coord_fixed() +
+  theme_void()
+```
+
+###
+
+Setting `circular = TRUE` inside the layout positions the `24` leaves in a ring *before* edges are drawn in Cartesian coordinates (`coord_fixed()`), whereas `coord_polar()` warps straight chords into spiral arcs!
+
+### Exercise 5
+
+In your own words, explain why `x` and `y` in **ggraph** differ from `x` and `y` in standard tabular **ggplot2** plots, and why `circular = TRUE` belongs in the layout rather than `coord_polar()`.
+
+```{r}
+#| label: hierarchical-trees-circular-dendrograms-and-treemaps-5
+#| echo: false
+learnr2::question(
+  "In your own words, explain why x and y in ggraph differ from x and y in standard tabular ggplot2 plots, and why circular = TRUE belongs in the layout rather than coord_polar().",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+In tabular plots, `x` and `y` map measured data variables, whereas in **ggraph** a layout algorithm computes `x` and `y` from the network's connections so node positions carry topological rather than numeric meaning. Setting `circular = TRUE` in the layout places nodes around a circle while letting edges draw naturally in Cartesian space, whereas `coord_polar()` bends the edges themselves into distorted arcs.
+
+###
+
+Notice too that trees and networks need not draw lines at all: `layout = "treemap"` draws nested `geom_node_tile()` rectangles, and `layout = "matrix"` draws adjacency dots!
+
+### Exercise 6
+
+Test a non-line tree representation by drawing `vivid_tree` as a `treemap` (`ggraph(vivid_tree, layout = "treemap")`) with `geom_node_tile(aes(filter = leaf, fill = label), color = "white", linewidth = 1)` and `geom_node_text(aes(filter = leaf, label = label))`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: hierarchical-trees-circular-dendrograms-and-treemaps-6
+#| echo: false
+learnr2::question(
+  "Draw vivid_tree using layout = \"treemap\" with white-bordered leaf tiles filled by their identity color name and labeled with their color name. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: hierarchical-trees-circular-dendrograms-and-treemaps-6-answer
+#| echo: true
+#| fig-alt: "Treemap of 24 vivid R colors grouped into nested color-family blocks: greens (chartreuse, green, lawngreen) together, blues and violets together, and pinks, reds, and oranges together."
+ggraph(vivid_tree, layout = "treemap") +
+  geom_node_tile(aes(filter = leaf, fill = label), color = "white", linewidth = 1.2) +
+  geom_node_text(
+    aes(filter = leaf, label = label),
+    color = "white",
+    fontface = "bold",
+    size = 3
+  ) +
+  scale_fill_identity() +
+  theme_void()
+```
+
+###
+
+Same `vivid_tree` object, zero lines: treemaps encode hierarchical branch membership through spatial containment rather than connecting edges!
+
+### Exercise 7
+
+Test one more non-line network paradigm from Chapter 7 before finishing our circular dendrogram: an adjacency **matrix** plot (`layout = "matrix"`, `geom_edge_point()`), where nodes define rows and columns ordered by `node_rank_traveller()` so dense friendship blocks cluster tightly along the main diagonal! Draw `highschool` (`year == 1958`) as a matrix plot with `geom_edge_point(size = 1.6)` and `coord_fixed()`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: hierarchical-trees-circular-dendrograms-and-treemaps-7
+#| echo: false
+learnr2::question(
+  "Filter highschool to 1958, convert to a directed tbl_graph, and draw a matrix layout ordered by node_rank_traveller() with geom_edge_point() and coord_fixed(). Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: hierarchical-trees-circular-dendrograms-and-treemaps-7-answer
+#| echo: true
+#| fig-alt: "Square adjacency matrix dot plot of the 1958 highschool friendship network ordered by traveling-salesperson seriation, concentrating mutual friendship cliques into tight square blocks along the diagonal without a single crossing line."
+highschool |>
+  filter(year == 1958) |>
+  mutate(across(c(from, to), as.character)) |>
+  as_tbl_graph(directed = TRUE) |>
+  ggraph(layout = "matrix", sort.by = node_rank_traveller()) +
+  geom_edge_point(size = 1.5, color = "#1e3a8a") +
+  coord_fixed() +
+  theme_void()
+```
+
+###
+
+Matrix layouts eliminate line-crossing hairballs completely on dense graphs, turning cohesive cliques into unmistakable square blocks along the diagonal!
+
+### Exercise 8
+
+Also see how **ggraph**'s `2`-suffixed edge geoms (`geom_edge_link2()`) interpolate node attributes (`node.in_deg`) smoothly along each edge from sender to receiver! Draw `highschool` (`year == 1958`, top `15` boys by PageRank, `set.seed(1)`) with `geom_edge_link2(aes(color = node.in_deg), width = 1.1)` and `geom_node_point(aes(color = in_deg), size = 4)`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: hierarchical-trees-circular-dendrograms-and-treemaps-8
+#| echo: false
+learnr2::question(
+  "Filter highschool to 1958, build a directed tbl_graph computing in_deg and PageRank on nodes, keep the top 15 boys by PageRank, and draw a stress layout (seed = 1) using geom_edge_link2(aes(color = node.in_deg)) and node points colored by in_deg. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: hierarchical-trees-circular-dendrograms-and-treemaps-8-answer
+#| echo: true
+#| fig-alt: "Core 1958 friendship subnetwork of 15 boys where each connecting edge smoothly blends color from the sender boy's incoming degree at one end to the receiver boy's incoming degree at the other end."
+set.seed(1)
+highschool |>
+  filter(year == 1958) |>
+  mutate(across(c(from, to), as.character)) |>
+  as_tbl_graph(directed = TRUE) |>
+  activate(nodes) |>
+  mutate(
+    in_deg = centrality_degree(mode = "in"),
+    pr = centrality_pagerank()
+  ) |>
+  arrange(desc(pr)) |>
+  slice(1:15) |>
+  ggraph(layout = "stress") +
+  geom_edge_link2(aes(color = node.in_deg), width = 1.1, alpha = 0.8) +
+  geom_node_point(aes(color = in_deg), size = 4.2) +
+  scale_edge_color_viridis() +
+  scale_color_viridis_c() +
+  theme_void()
+```
+
+###
+
+Every **ggraph** edge geom comes in three variants: base (`geom_edge_link()`, allowing `after_stat(index)` direction gradients), `0`-suffixed (`geom_edge_link0()`, fastest pure segments), and `2`-suffixed (`geom_edge_link2()`, interpolating endpoint `node.` variables)!
+
+### Exercise 9
+
+Now polish the circular perceptual dendrogram (`layout = "dendrogram", circular = TRUE`) of all `24` vivid R colors into a publication-ready graphic: draw smooth diagonal edges, leaf points colored by `scale_color_identity()`, outward radial leaf labels kept right-side up around the wheel with expanded `(-1.55, 1.55)` limits and `coord_fixed()`, `theme_void()`, and a Title-Case title, takeaway subtitle, and source caption. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: hierarchical-trees-circular-dendrograms-and-treemaps-9
+#| echo: false
+learnr2::question(
+  "Polish the circular perceptual dendrogram of the 24 vivid R colors for publication: draw smooth diagonal edges, leaf points colored by scale_color_identity(), outward radial leaf labels kept right-side up around the wheel with expanded (-1.55, 1.55) limits and coord_fixed(), theme_void(), and a Title-Case title, takeaway subtitle, and source caption. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: hierarchical-trees-circular-dendrograms-and-treemaps-9-answer
+#| echo: true
+#| fig-alt: "Finished circular dendrogram of 24 vivid unnumbered R colors clustered by Euclidean CIE Luv distance, with smooth radial branches, true-color leaf dots, and readable outward labels grouping greens, blues/violets, magentas/pinks, and reds/oranges around the circle."
+vivid_tree <- luv_colours |>
+  mutate(chroma = sqrt(u^2 + v^2) / 100) |>
+  filter(!str_detect(col, "[0-9]$"), chroma > 110) |>
+  column_to_rownames("col") |>
+  select(L, u, v) |>
+  dist() |>
+  hclust() |>
+  as_tbl_graph()
+
+ggraph(vivid_tree, layout = "dendrogram", circular = TRUE) +
+  geom_edge_diagonal(color = "grey65", width = 0.6) +
+  geom_node_point(aes(filter = leaf, color = label), size = 4.5) +
+  geom_node_text(
+    aes(
+      filter = leaf,
+      label = label,
+      angle = if_else(x < 0, node_angle(x, y) + 180, node_angle(x, y)),
+      hjust = if_else(x < 0, 1.18, -0.18)
+    ),
+    size = 3,
+    fontface = "bold",
+    color = "grey20"
+  ) +
+  scale_color_identity() +
+  coord_fixed(clip = "off") +
+  expand_limits(x = c(-1.55, 1.55), y = c(-1.55, 1.55)) +
+  theme_void() +
+  theme(
+    plot.title = element_text(face = "bold", margin = margin(b = 4)),
+    plot.subtitle = element_text(margin = margin(b = 6))
+  ) +
+  labs(
+    title = "Circular Perceptual Dendrogram of R's 24 Most Vivid Named Colors",
+    subtitle = "CIE Luv clustering cleanly separates greens, blues and violets, magentas, and reds and oranges",
+    caption = "Source: R grDevices color coordinates via ggplot2::luv_colours (unnumbered colors with chroma > 110)"
+  )
+```
+
+###
+
+`node_angle(x, y)` computes each leaf's exact spoke angle in degrees, and adding `180` degrees on the left half (`x < 0`) with flipped `hjust` keeps every single radial label upright!
+
+### Exercise 10
+
+Look at your finished circular color dendrogram in `analysis.html`. Describe what this graphic shows.
+
+```{r}
+#| label: hierarchical-trees-circular-dendrograms-and-treemaps-10
+#| echo: false
+learnr2::question(
+  "Look at your finished circular color dendrogram in analysis.html. Describe what this graphic shows.",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+This circular dendrogram arranges R's `24` highest-chroma unnumbered colors around a ring, connected to a central root by hierarchical clustering branches computed in perceptual CIE `Luv` space. Neighboring branches group perceptually similar color families cleanly—bright greens (`chartreuse`, `green`, `lawngreen`), blues and purples (`dodgerblue`, `blue`, `darkviolet`), pinks and magentas (`magenta`, `deeppink`), and warm reds and oranges (`red`, `orangered`, `darkorange`).
+
+###
+
+Notice how **tidygraph** + **ggraph** turned a base-R `hclust` object into a grammatical layer pipeline using the exact same `aes()`, `scale_color_identity()`, `coord_fixed()`, and `labs()` vocabulary as the rest of **ggplot2**.
+
+## Summary
+
+This tutorial covered [Chapter 7: Networks](https://ggplot2-book.org/networks.html) from [*ggplot2: Elegant Graphics for Data Analysis*](https://ggplot2-book.org/) by Hadley Wickham, Danielle Navarro, and Thomas Lin Pedersen. You learned how **tidygraph** represents relational graphs as paired node and edge tables with inline centrality and clustering algorithms, and how **ggraph** extends **ggplot2** with topological layouts, specialized node and edge geoms, temporal network faceting, and circular dendrograms.
+
+For complete guides to network layouts, node geoms, and edge variants, explore Thomas Lin Pedersen's [**ggraph** documentation](https://ggraph.data-imaginist.com/) and [**tidygraph** package site](https://tidygraph.data-imaginist.com/).
+
+### Exercise 1
+
+Render one last time. Commit and push.
+
+Open your repo on GitHub, click `analysis.qmd`, and paste the URL of that page below.
+
+```{r}
+#| label: summary-1
+#| echo: false
+learnr2::question(
+  "Render one last time. Commit and push. Open your repo on GitHub, click analysis.qmd, and paste the URL of that page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+Your answer should look like `https://github.com/your-github-username/networks/blob/main/analysis.qmd`.
+
+###
+
+Your finished Quarto page pairs a two-panel `1957`-versus-`1958` Illinois high-school friendship consolidation graphic with a circular perceptual dendrogram of R's `24` most vivid named colors.
+
+### Exercise 2
+
+Publish your analysis to GitHub Pages. In a bash Terminal, run:
+
+```bash
+quarto publish gh-pages analysis.qmd
+```
+
+Paste the URL of your published page.
+
+```{r}
+#| label: summary-2
+#| echo: false
+learnr2::question(
+  "Publish your analysis to GitHub Pages. In a bash Terminal, run: quarto publish gh-pages analysis.qmd Paste the URL of your published page.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+Your answer should look like `https://your-github-username.github.io/networks/`.
+
+###
+
+The next tutorial, "Annotations," explores how **ggplot2**, **ggrepel**, **ggforce**, **gghighlight**, and **ggtext** layer direct labels, callouts, background shading, and cross-facet reference baselines.
+
+## Your Answers
+
+```{r}
+#| label: your-answers-1
+#| echo: false
+learnr2::question(
+  "How many minutes, approximately, did it take you to complete this
+  tutorial? For example, an hour and a half would be 90 minutes.",
+  type = "reflection_editable",
+  validate = "integer"
+)
+```
+
+```{r}
+#| label: your-answers-2
+#| echo: false
+learnr2::download_answers_button(filename_prefix = "networks")
+```

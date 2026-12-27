@@ -1,0 +1,971 @@
+---
+title: "Coordinate Systems"
+subtitle: "Cartesian zooming, conditional axis flipping, fixed aspect ratios, segment munching, coord_transform() back-transformation, polar coordinates, and map projections."
+format: live-html
+engine: knitr
+toc: true
+toc-depth: 2
+learnr2:
+  ordering: 15
+---
+
+{{< include _extensions/r-wasm/live/_knitr.qmd >}}
+
+```{r}
+#| label: setup
+#| include: false
+knitr::opts_chunk$set(out.width = "90%")
+library(tidyverse)
+library(scales)
+library(mapproj)
+library(ggthemes)
+```
+
+## Student Information
+
+```{r}
+#| label: student-information-1
+#| echo: false
+learnr2::student_info()
+```
+
+## Introduction
+
+This tutorial covers [Chapter 15: Coordinate systems](https://ggplot2-book.org/coord.html) from [*ggplot2: Elegant Graphics for Data Analysis*](https://ggplot2-book.org/) by Hadley Wickham, Danielle Navarro, and Thomas Lin Pedersen. You will learn how **ggplot2**'s linear coordinates (`coord_cartesian()`, `coord_flip()`, and `coord_fixed()`) zoom like a magnifying glass without discarding data, rotate conditional smoothers without altering model equations, and lock physical aspect ratios, and how non-linear coordinate systems (`coord_transform()`, `coord_polar()`, `coord_quickmap()`, and **[mapproj](https://cran.r-project.org/package=mapproj)**-powered `coord_map()`) bend geometric shapes via segment munching. Open this tutorial in Chrome or Edge so its voice questions work.
+
+### Exercise 1
+
+You should be doing this tutorial in a repo named `coordinate-systems`. If you are not, create one and then connect to it.
+
+Create a new file, `analysis.qmd`, with the title `"Coordinate Systems"` and your name as the author. In a bash Terminal, render it:
+
+```bash
+quarto render analysis.qmd
+```
+
+Open `analysis.html` with Live Server (right-click it in the Explorer → **Open with Live Server**) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to "Render" when we want you to take these steps.
+
+Create a `.gitignore` with `analysis_files` followed by a blank line. Commit and push. Use AI however you like.
+
+If `show_file()` fails, it is probably because you have not yet loaded `library(learnr2)` in the R Terminal.
+
+In the R Terminal, run `show_file(".gitignore")`. CP/CR.
+
+```{r}
+#| label: introduction-1
+#| echo: false
+learnr2::question(
+  "You should be doing this tutorial in a repo named coordinate-systems. If you are not, create one and then connect to it. Create a new file, analysis.qmd, with the title \"Coordinate Systems\" and your name as the author. In a bash Terminal, render it: quarto render analysis.qmd Open analysis.html with Live Server (right-click it in the Explorer -> Open with Live Server) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to \"Render\" when we want you to take these steps. Create a .gitignore with analysis_files followed by a blank line. Commit and push. Use AI however you like. If show_file() fails, it is probably because you have not yet loaded library(learnr2) in the R Terminal. In the R Terminal, run show_file(\".gitignore\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+analysis_files
+```
+
+###
+
+Every **ggplot2** coordinate system carries two responsibilities: combining position `1` (`x`) and position `2` (`y`) onto a 2D canvas, and drawing the axes, gridlines, and panel background that match that geometry.
+
+### Exercise 2
+
+Add a chunk to `analysis.qmd` that loads **[tidyverse](https://www.tidyverse.org/)**, **[scales](https://scales.r-lib.org/)**, **mapproj**, and **[ggthemes](https://jrnold.github.io/ggthemes/)**, with `#| message: false` so startup messages stay out of the rendered page. Add `execute: echo: false` to the YAML header. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: introduction-2
+#| echo: false
+learnr2::question(
+  "Add a chunk to analysis.qmd that loads tidyverse, scales, mapproj, and ggthemes, with #| message: false so startup messages stay out of the rendered page. Add execute: echo: false to the YAML header. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+#| message: false
+library(tidyverse)
+library(scales)
+library(mapproj)
+library(ggthemes)
+```
+
+###
+
+Coordinate systems divide cleanly into **linear** systems (`coord_cartesian()`, `coord_flip()`, and `coord_fixed()`), where straight lines stay straight and rectangles stay rectangles, and **non-linear** systems (`coord_transform()`, `coord_polar()`, and `coord_map()`), where straight lines bend into curves and rectangles warp into arcs or wedges.
+
+## Linear coordinate systems: zooming, flipping, and fixed ratios
+
+Why do `coord_cartesian(xlim = c(4, 6))` and `scale_x_continuous(limits = c(4, 6))` produce different trend curves, and why does `coord_flip()` give a different regression slope than swapping `x` and `y`? Let's verify both mathematically and visually on `mpg`.
+
+### Exercise 1
+
+Start a new chunk in `analysis.qmd` that summarizes `mpg`: print `n_total = n()`, `n_4_to_6 = sum(displ >= 4 & displ <= 6)`, the OLS slope `slope_cty_on_displ = coef(lm(cty ~ displ, data = mpg))[[2]]`, and the implied rotated slope `inv_slope_displ_on_cty = 1 / coef(lm(displ ~ cty, data = mpg))[[2]]`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: linear-coordinate-systems-zooming-flipping-and-fixed-ratios-1
+#| echo: false
+learnr2::question(
+  "Start a new chunk in analysis.qmd that prints n_total = nrow(mpg), n_4_to_6 = sum(mpg$displ >= 4 & mpg$displ <= 6), slope_cty_on_displ = coef(lm(cty ~ displ, data = mpg))[[2]], and inv_slope_displ_on_cty = 1 / coef(lm(displ ~ cty, data = mpg))[[2]]. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: linear-coordinate-systems-zooming-flipping-and-fixed-ratios-1-answer
+#| echo: true
+tibble(
+  n_total = nrow(mpg),
+  n_4_to_6 = sum(mpg$displ >= 4 & mpg$displ <= 6),
+  slope_cty_on_displ = round(coef(lm(cty ~ displ, data = mpg))[[2]], 2),
+  inv_slope_displ_on_cty = round(1 / coef(lm(displ ~ cty, data = mpg))[[2]], 2)
+)
+```
+
+###
+
+Only `81` of `234` vehicles sit inside `4`–`6` liters (`153` get discarded if you censor via scale limits!), and regressing `cty ~ displ` gives `-2.63` mpg/L whereas inverting `displ ~ cty` gives `-4.13` mpg/L because least squares minimizes vertical vs horizontal errors!
+
+### Exercise 2
+
+Zoom into `displ` from `4` to `6` liters on `mpg` (`hwy` vs `displ`, `geom_point()` + `geom_smooth()`) the *safe* magnifying-glass way using `coord_cartesian(xlim = c(4, 6))` so all `234` vehicles still estimate the smooth curve. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: linear-coordinate-systems-zooming-flipping-and-fixed-ratios-2
+#| echo: false
+learnr2::question(
+  "Plot hwy against displ with geom_point() and geom_smooth() on mpg zoomed to xlim = c(4, 6) via coord_cartesian() so all 234 cars still inform the loess curve. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: linear-coordinate-systems-zooming-flipping-and-fixed-ratios-2-answer
+#| echo: true
+#| fig-alt: "Magnifying-glass zoom of highway mpg against engine displacement between 4 and 6 liters using coord_cartesian(xlim = c(4, 6)), preserving the full-dataset loess curve smoothly across both left and right panel edges."
+ggplot(mpg, aes(x = displ, y = hwy)) +
+  geom_point(size = 2.2, alpha = 0.75) +
+  geom_smooth(formula = y ~ x, method = "loess", color = "#2563eb") +
+  coord_cartesian(xlim = c(4, 6)) +
+  theme_minimal()
+```
+
+###
+
+Notice how the blue ribbon extends smoothly right through `x = 4` and `x = 6` without widening abruptly at the edges—because `coord_cartesian()` crops the viewport *after* `stat_smooth()` has already fit all `234` rows!
+
+### Exercise 3
+
+Now see why `coord_flip()` still matters for conditional models even though modern **ggplot2** supports horizontal geoms directly: plot `cty` conditional on `displ` (`ggplot(mpg, aes(x = displ, y = cty)) + geom_point() + geom_smooth() + coord_flip()`) so **ggplot2** fits $E[\text{cty} \mid \text{displ}]$ *first* and then rotates the axes `90` degrees! Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: linear-coordinate-systems-zooming-flipping-and-fixed-ratios-3
+#| echo: false
+learnr2::question(
+  "Plot cty against displ on mpg with geom_point(), geom_smooth(), and coord_flip() so the smooth fits cty conditional on displ before rotating 90 degrees. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: linear-coordinate-systems-zooming-flipping-and-fixed-ratios-3-answer
+#| echo: true
+#| fig-alt: "Rotated scatterplot placing city mpg along the horizontal axis and engine displacement along the vertical axis via coord_flip(), displaying the smooth curve of expected city mpg conditional on displacement."
+ggplot(mpg, aes(x = displ, y = cty)) +
+  geom_point(alpha = 0.65) +
+  geom_smooth(formula = y ~ x, method = "loess", color = "#0f766e") +
+  coord_flip() +
+  theme_minimal()
+```
+
+###
+
+If you instead wrote `aes(x = cty, y = displ)`, `geom_smooth()` would estimate expected displacement conditional on city mileage ($E[\text{displ} \mid \text{cty}]$)—a completely different statistical curve!
+
+### Exercise 4
+
+In your own words, state the two main jobs of a **ggplot2** coordinate system, contrast `coord_cartesian(xlim = ...)` against `scale_x_continuous(limits = ...)`, and explain why `coord_flip()` differs from swapping `x` and `y` when a statistical summary layer is present.
+
+```{r}
+#| label: linear-coordinate-systems-zooming-flipping-and-fixed-ratios-4
+#| echo: false
+learnr2::question(
+  "In your own words, state the two main jobs of a ggplot2 coordinate system, contrast coord_cartesian(xlim = ...) against scale_x_continuous(limits = ...), and explain why coord_flip() differs from swapping x and y when a statistical summary layer is present.",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+A coordinate system combines the two position aesthetics onto a 2D plane and draws the matching axes, gridlines, and panel background. Scale limits censor out-of-range observations before statistics run, whereas `coord_cartesian()` zooms into a viewport after statistics finish—and `coord_flip()` computes conditional models of `y` given `x` first before rotating the plot, whereas swapping `x` and `y` models `x` given `y`.
+
+###
+
+Let's also test `coord_cartesian(clip = "off")` and `coord_fixed()`!
+
+### Exercise 5
+
+By default, **ggplot2** clips geometric marks at the panel boundary (`clip = "on"`), which can slice edge labels in half—setting `coord_cartesian(clip = "off")` lets text breathe cleanly into the plot margin! Plot `hwy` against `displ` on `mpg` and label the rightmost vehicle (`displ == 7.0`, `Chevrolet Corvette`) with `hjust = -0.1` and `coord_cartesian(clip = "off")` plus `plot.margin = margin(r = 55)`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: linear-coordinate-systems-zooming-flipping-and-fixed-ratios-5
+#| echo: false
+learnr2::question(
+  "Plot hwy against displ on mpg, add a right-justified callout label next to the 7.0L Chevrolet Corvette extending past the right panel edge, and set coord_cartesian(clip = \"off\") with widened right plot margin so the text isn't clipped. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: linear-coordinate-systems-zooming-flipping-and-fixed-ratios-5-answer
+#| echo: true
+#| fig-alt: "Scatterplot of highway mpg against engine displacement with clip = off allowing the 7.0L Corvette callout label at the far right edge to extend cleanly into the right margin without being truncated."
+ggplot(mpg, aes(x = displ, y = hwy)) +
+  geom_point(alpha = 0.55, color = "grey40") +
+  geom_point(data = filter(mpg, displ == 7), color = "#dc2626", size = 3.2) +
+  geom_text(
+    data = filter(mpg, displ == 7),
+    aes(label = "Corvette (7.0L)"),
+    hjust = -0.12,
+    fontface = "bold",
+    color = "#dc2626",
+    size = 3.3
+  ) +
+  coord_cartesian(clip = "off") +
+  theme_minimal() +
+  theme(plot.margin = margin(t = 10, r = 65, b = 10, l = 10))
+```
+
+###
+
+`coord_cartesian(clip = "off")` is indispensable for direct line-end labels on time series and slopegraphs!
+
+### Exercise 6
+
+Test `coord_fixed(ratio = 10)` on `faithfuld` (`waiting` `43`–`96` minutes on `x`, `eruptions` `1.5`–`5.1` minutes on `y`, `geom_contour_filled(aes(z = density))`) so `1` minute of eruption duration on `y` occupies `10` times the physical screen distance of `1` minute of waiting time on `x`, locking the panel shape regardless of browser window width. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: linear-coordinate-systems-zooming-flipping-and-fixed-ratios-6
+#| echo: false
+learnr2::question(
+  "Draw geom_contour_filled(aes(z = density)) of eruptions against waiting on faithfuld with coord_fixed(ratio = 10) so the physical aspect ratio stays locked across window sizes. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: linear-coordinate-systems-zooming-flipping-and-fixed-ratios-6-answer
+#| echo: true
+#| fig-alt: "Filled density contours of Old Faithful eruption duration against waiting time with coord_fixed(ratio = 10) locking a balanced rectangular panel geometry."
+ggplot(faithfuld, aes(x = waiting, y = eruptions, z = density)) +
+  geom_contour_filled(show.legend = FALSE) +
+  scale_x_continuous(expand = c(0, 0)) +
+  scale_y_continuous(expand = c(0, 0)) +
+  coord_fixed(ratio = 10) +
+  theme_minimal()
+```
+
+###
+
+Remember: `ratio` in `coord_fixed(ratio = ...)` specifies physical `y`-unit length divided by physical `x`-unit length—and when `x` and `y` share identical units (miles per gallon!), `coord_fixed(ratio = 1)` makes the `y = x` parity line a true `45`-degree diagonal!
+
+### Exercise 7
+
+Summarize the highway-over-city mileage gap (`diff_mpg = hwy - cty`) across `drv` on `mpg`, printing `n = n()`, `min_diff = min(hwy - cty)`, `mean_diff = round(mean(hwy - cty), 1)`, and `max_diff = max(hwy - cty)` per drivetrain. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: linear-coordinate-systems-zooming-flipping-and-fixed-ratios-7
+#| echo: false
+learnr2::question(
+  "Summarize the highway-minus-city mileage difference (hwy - cty) by drv on mpg, printing n, min_diff, mean_diff, and max_diff. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: linear-coordinate-systems-zooming-flipping-and-fixed-ratios-7-answer
+#| echo: true
+mpg |>
+  summarize(
+    n = n(),
+    min_diff = min(hwy - cty),
+    mean_diff = round(mean(hwy - cty), 1),
+    max_diff = max(hwy - cty),
+    .by = drv
+  )
+```
+
+###
+
+Every single car in `mpg` achieves higher highway than city mileage (`min_diff >= 2` mpg), with front-wheel-drive (`f`) cars gaining an average of `+8.0` mpg on the highway (`up to +12` mpg) versus `+4.8` mpg for four-wheel-drive (`4`) vehicles!
+
+### Exercise 8
+
+Build a rough `1:1` parity scatterplot (`coord_fixed()`) of `hwy` against `cty` colored by `drv` on `mpg`, adding `geom_abline(slope = 1, intercept = 0)` and shared `c(8, 45)` limits on both axes so the `y = x` parity line bisects a square panel at an exact `45`-degree angle. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: linear-coordinate-systems-zooming-flipping-and-fixed-ratios-8
+#| echo: false
+learnr2::question(
+  "Build a rough 1:1 square parity scatterplot of hwy against cty colored by drv on mpg using coord_fixed(xlim = c(8, 45), ylim = c(8, 45)) and geom_abline(slope = 1, intercept = 0). Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: linear-coordinate-systems-zooming-flipping-and-fixed-ratios-8-answer
+#| echo: true
+#| fig-alt: "Square 1:1 parity scatterplot of highway mpg against city mpg from 8 to 45 mpg with a 45-degree y = x diagonal, showing all 234 cars sitting strictly above the parity line."
+ggplot(mpg, aes(x = cty, y = hwy, color = drv)) +
+  geom_abline(slope = 1, intercept = 0, linetype = "dashed", color = "grey45") +
+  geom_jitter(width = 0.25, height = 0.25, alpha = 0.8) +
+  coord_fixed(xlim = c(8, 45), ylim = c(8, 45))
+```
+
+###
+
+Without `coord_fixed()`, stretching the browser window flattens `y = x` to `25` or `30` degrees, tricking the human eye when judging perpendicular vertical distances above parity!
+
+### Exercise 9
+
+Polish that `coord_fixed()` city-versus-highway parity chart for publication: draw solid `y = x` (`"Equal MPG"`) and dotted `y = x + 10` (`"+10 MPG Highway Gain"`) reference lines with direct text annotations, color drivetrains with `scale_color_colorblind(labels = c("4" = "4-Wheel", "f" = "Front-Wheel", "r" = "Rear-Wheel"))`, lock `coord_fixed(xlim = c(8, 45), ylim = c(8, 45))`, apply `theme_minimal()` with a top legend, and add a Title-Case title, takeaway subtitle citing `+8.0` mpg average gain for front-wheel vs `+4.8` mpg for `4WD`, readable axis/legend labels, and a source caption. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: linear-coordinate-systems-zooming-flipping-and-fixed-ratios-9
+#| echo: false
+learnr2::question(
+  "Polish the 1:1 coord_fixed() city-vs-highway parity chart for publication: draw labeled y = x and y = x + 10 reference diagonals, style drivetrains with Okabe-Ito colors and readable labels, apply theme_minimal() with a top legend, and add a Title-Case title, takeaway subtitle citing +8.0 mpg front-wheel vs +4.8 mpg 4WD highway advantage, axis/legend labels, and source caption. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: linear-coordinate-systems-zooming-flipping-and-fixed-ratios-9-answer
+#| echo: true
+#| fig-alt: "Finished square 1:1 parity scatterplot of highway mpg against city mpg across 234 vehicles with labeled y = x parity and y = x + 10 reference lines. Every car sits above parity, with front-wheel cars averaging +8.0 mpg above city mileage versus +4.8 mpg for four-wheel drive."
+ggplot(mpg, aes(x = cty, y = hwy, color = drv)) +
+  geom_abline(slope = 1, intercept = 0, color = "grey35", linewidth = 0.7) +
+  geom_abline(slope = 1, intercept = 10, linetype = "dotted", color = "grey50", linewidth = 0.7) +
+  annotate("text", x = 36, y = 33.5, label = "Parity (hwy = cty)", angle = 45, size = 3, color = "grey30") +
+  annotate("text", x = 29, y = 41.2, label = "+10 MPG Bonus", angle = 45, size = 3, color = "grey45") +
+  geom_jitter(width = 0.25, height = 0.25, size = 2.1, alpha = 0.82) +
+  scale_x_continuous(breaks = seq(10, 45, by = 5)) +
+  scale_y_continuous(breaks = seq(10, 45, by = 5)) +
+  scale_color_colorblind(
+    name = "Drivetrain",
+    labels = c("4" = "4-Wheel", "f" = "Front-Wheel", "r" = "Rear-Wheel")
+  ) +
+  coord_fixed(xlim = c(8, 45), ylim = c(8, 45)) +
+  theme_minimal() +
+  theme(legend.position = "top") +
+  labs(
+    title = "Highway vs. City Fuel Economy Under a True 1:1 Aspect Ratio",
+    subtitle = "Every vehicle beats parity, led by front-wheel cars (+8.0 mpg mean gain) over 4-wheel drive (+4.8 mpg)",
+    x = "City Fuel Economy (MPG)",
+    y = "Highway Fuel Economy (MPG)",
+    caption = "Source: US EPA fuel economy data via ggplot2::mpg (234 models; 0.25-mpg jitter resolves integer ties)"
+  )
+```
+
+###
+
+Because `coord_fixed()` guarantees a `1:1` unit grid, `angle = 45` aligns both text annotations flush along the `slope = 1` diagonals!
+
+### Exercise 10
+
+Look at your finished `coord_fixed()` parity chart in `analysis.html`. Describe what this graphic shows.
+
+```{r}
+#| label: linear-coordinate-systems-zooming-flipping-and-fixed-ratios-10
+#| echo: false
+learnr2::question(
+  "Look at your finished coord_fixed() parity chart in analysis.html. Describe what this graphic shows.",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+This square `1:1` parity plot compares highway and city fuel economy from `8` to `45` mpg across `234` vehicles colored by drivetrain, anchored by `45`-degree `hwy = cty` and `+10` mpg reference lines. Every car sits strictly above parity, and the vertical gap widens as mileage rises: `4`-wheel-drive trucks cluster in the lower left around `4` to `6` mpg above parity, whereas front-wheel-drive sedans and compacts sit `7` to `11` mpg above their city rating.
+
+###
+
+Whenever `x` and `y` measure the exact same quantity (before vs after, predicted vs observed, city vs highway), `coord_fixed()` should be an automatic reflex!
+
+### Exercise 11
+
+Commit `analysis.qmd` with the message below, and push.
+
+```default
+Apply linear coordinate zooming, flipping, and 1:1 fixed aspect ratio
+```
+
+In the bash Terminal, run `git log --oneline -3`. CP/CR.
+
+```{r}
+#| label: linear-coordinate-systems-zooming-flipping-and-fixed-ratios-11
+#| echo: false
+learnr2::question(
+  "Commit analysis.qmd with the message below, and push. Apply linear coordinate zooming, flipping, and 1:1 fixed aspect ratio In the bash Terminal, run git log --oneline -3. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+coordinate-systems $ git log --oneline -3
+7e18d42 Apply linear coordinate zooming, flipping, and 1:1 fixed aspect ratio
+3a09b61 Initial setup with analysis.qmd and .gitignore
+```
+
+###
+
+Now let's step into **non-linear** coordinate systems (`coord_transform()`—which replaced `coord_trans()` in **ggplot2** 4.0—plus `coord_polar()`, `coord_quickmap()`, and `coord_map()`), where straight lines bend and **ggplot2** relies on segment munching!
+
+## Non-linear coordinates: munching, coord_transform(), polar, and projections
+
+How does **ggplot2** curve a straight rectangle edge or regression line in non-linear coordinates? It converts geoms to corner/endpoint locations, dices lines into dozens of tiny straight pieces (**munching**), and transforms each vertex!
+
+### Exercise 1
+
+Start a new chunk at the bottom of `analysis.qmd` that fits the log-log power-law model `mod_log <- lm(log10(price) ~ log10(carat), data = diamonds)` and prints the estimated exponent `coef(mod_log)[[2]]` alongside back-transformed predicted prices `10^predict(mod_log, newdata = tibble(carat = c(0.5, 1, 2, 3)))`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: non-linear-coordinates-munching-coord-transform-polar-and-projections-1
+#| echo: false
+learnr2::question(
+  "Start a new chunk at the bottom of analysis.qmd that fits mod_log <- lm(log10(price) ~ log10(carat), data = diamonds) and prints a 4-row tibble with carat = c(0.5, 1, 2, 3), exponent = coef(mod_log)[[2]], and pred_price = round(10^predict(mod_log, newdata = tibble(carat = carat))). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: non-linear-coordinates-munching-coord-transform-polar-and-projections-1-answer
+#| echo: true
+mod_log <- lm(log10(price) ~ log10(carat), data = diamonds)
+
+tibble(carat = c(0.5, 1, 2, 3)) |>
+  mutate(
+    exponent = round(coef(mod_log)[[2]], 3),
+    pred_price = round(10^predict(mod_log, newdata = pick(carat)))
+  )
+```
+
+###
+
+Diamond price scales super-linearly as $\text{carat}^{1.676}$: `\$1,461` at `0.5` carats, `\$4,669` at `1.0` carat, `\$14,917` at `2.0` carats, and `\$29,429` at `3.0` carats—well above `diamonds`'s `\$18,823` dataset cap!
+
+### Exercise 2
+
+Simulate **ggplot2**'s internal **munching** algorithm directly: divide a radial segment (`radius` from `0` to `1` and `angle` from `0` to `1.5 * pi`) into `25` evenly spaced vertices, project onto `(px = radius * sin(angle), py = radius * cos(angle))`, and draw `geom_path()` + crimson vertex `geom_point()` with `coord_fixed()`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: non-linear-coordinates-munching-coord-transform-polar-and-projections-2
+#| echo: false
+learnr2::question(
+  "Construct a 25-point sequence with radius = seq(0, 1, length.out = 25) and angle = seq(0, 1.5 * pi, length.out = 25), project px = radius * sin(angle) and py = radius * cos(angle), and plot geom_path() plus red vertex dots with coord_fixed() to visualize segment munching. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: non-linear-coordinates-munching-coord-transform-polar-and-projections-2-answer
+#| echo: true
+#| fig-alt: "Archimedean spiral in 1:1 Cartesian space formed by munching a straight 2-endpoint (radius, angle) segment into 25 short straight chords with red vertices."
+tibble(
+  radius = seq(0, 1, length.out = 25),
+  angle = seq(0, 1.5 * pi, length.out = 25),
+  px = radius * sin(angle),
+  py = radius * cos(angle)
+) |>
+  ggplot(aes(x = px, y = py)) +
+  geom_path(linewidth = 0.8, color = "#1e293b") +
+  geom_point(color = "#dc2626", size = 2) +
+  coord_fixed() +
+  theme_minimal()
+```
+
+###
+
+Had **ggplot2** transformed only the two endpoints `(0, 0)` and `(-1, 0)` without munching intermediate vertices first, that `270`-degree spiral would have collapsed into a flat horizontal segment!
+
+### Exercise 3
+
+Test `coord_polar(theta = "x")` on seasonal data: summarize median monthly home sales (`med_sales = median(sales, na.rm = TRUE)`) across months `1`–`12` (`month.abb[month]`) on `txhousing` and draw a polar wind-rose bar chart (`geom_col(width = 0.92)`) showing summer sales (`Jun` `208`, `Aug` `206`) nearly doubling January (`115`). Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: non-linear-coordinates-munching-coord-transform-polar-and-projections-3
+#| echo: false
+learnr2::question(
+  "Summarize med_sales = median(sales, na.rm = TRUE) across ordered month.abb[month] on txhousing and plot a seasonal rose chart using geom_col() and coord_polar(theta = \"x\"). Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: non-linear-coordinates-munching-coord-transform-polar-and-projections-3-answer
+#| echo: true
+#| fig-alt: "Twelve-wedge polar rose chart of Texas median monthly home sales circling smoothly from winter troughs (Jan 115, Feb 139) out to broad summer peaks (Jun 208, Jul 200, Aug 206) and back into autumn."
+txhousing |>
+  summarize(med_sales = median(sales, na.rm = TRUE), .by = month) |>
+  arrange(month) |>
+  mutate(m_lbl = factor(month.abb[month], levels = month.abb)) |>
+  ggplot(aes(x = m_lbl, y = med_sales, fill = med_sales)) +
+  geom_col(width = 0.92, color = "white") +
+  scale_fill_viridis_c(option = "plasma", end = 0.9) +
+  coord_polar(theta = "x") +
+  theme_minimal() +
+  labs(x = NULL, y = "Median Monthly Sales", fill = "Sales")
+```
+
+###
+
+Circular calendar variables (`Dec` wrapping seamlessly into `Jan`) are one of the few genuine homes for `coord_polar()`, though keep in mind that wedge area grows *quadratically* with radius ($r^2$)!
+
+### Exercise 4
+
+In your own words, explain how **ggplot2**'s munching process bends lines and polygons in non-linear coordinates, and explain why combining `scale_x_log10()` + `scale_y_log10()` with `coord_transform(x = transform_exp(10), y = transform_exp(10))` fits a model on log space while displaying original units.
+
+```{r}
+#| label: non-linear-coordinates-munching-coord-transform-polar-and-projections-4
+#| echo: false
+learnr2::question(
+  "In your own words, explain how ggplot2's munching process bends lines and polygons in non-linear coordinates, and explain why combining scale_x_log10() + scale_y_log10() with coord_transform(x = transform_exp(10), y = transform_exp(10)) fits a model on log space while displaying original units.",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+Non-linear coordinates re-parameterize rectangles and lines into corner vertices, subdivide every edge into many tiny straight segments ("munching"), and map each vertex into the target coordinate space so curves render smoothly. Because scale transformations happen *before* statistical modeling while `coord_transform()` happens *after* modeling, applying `log10` scales fits a linear model in log-log space and applying base-`10` exponential coordinate transforms bends that fitted line back onto natural linear axes.
+
+###
+
+Let's test map projections (`coord_quickmap()` and `coord_map()`) and then build our back-transformed `diamonds` power-law graphic!
+
+### Exercise 5
+
+Compare `coord_quickmap()` on `map_data("nz")` (`New Zealand`, spanning `-47.4°S` to `-34.4°S` latitude) so `1` km of longitude matches `1` km of latitude at mid-latitude instead of stretching the South and North Islands horizontally. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: non-linear-coordinates-munching-coord-transform-polar-and-projections-5
+#| echo: false
+learnr2::question(
+  "Draw map_data(\"nz\") with geom_polygon(aes(x = long, y = lat, group = group)) and coord_quickmap() so New Zealand renders with an accurate mid-latitude aspect ratio. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: non-linear-coordinates-munching-coord-transform-polar-and-projections-5-answer
+#| echo: true
+#| fig-alt: "Polygon map of New Zealand's North and South Islands using coord_quickmap() to correct mid-latitude longitude compression around 41 degrees South."
+ggplot(map_data("nz"), aes(x = long, y = lat, group = group)) +
+  geom_polygon(fill = "#e2e8f0", color = "#1e293b", linewidth = 0.35) +
+  coord_quickmap() +
+  theme_minimal() +
+  labs(x = NULL, y = NULL)
+```
+
+###
+
+`coord_quickmap()` is a fast linear aspect-ratio adjustment (`cos(mid_lat)`), ideal for regional maps spanning a few degrees!
+
+### Exercise 6
+
+For hemispherical or global views where meridians converge, use **mapproj**'s formal spherical projections via `coord_map()`: plot `map_data("world")` (`geom_path()`) using an orthographic globe projection centered over New Zealand (`coord_map("ortho", orientation = c(-38, 174, 0))`). Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: non-linear-coordinates-munching-coord-transform-polar-and-projections-6
+#| echo: false
+learnr2::question(
+  "Draw map_data(\"world\") coastlines with geom_path(aes(x = long, y = lat, group = group)) and coord_map(\"ortho\", orientation = c(-38, 174, 0)) to project an orthographic globe centered on New Zealand and Australia. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: non-linear-coordinates-munching-coord-transform-polar-and-projections-6-answer
+#| echo: true
+#| fig-alt: "Orthographic spherical globe centered over New Zealand (-38S, 174E) via coord_map('ortho'), showing curved latitude/longitude graticules across Australia, Antarctica, and Southeast Asia."
+ggplot(map_data("world"), aes(x = long, y = lat, group = group)) +
+  geom_path(linewidth = 0.25, color = "#334155") +
+  scale_x_continuous(breaks = seq(-180, 180, by = 30), labels = NULL) +
+  scale_y_continuous(breaks = seq(-90, 90, by = 30), labels = NULL) +
+  coord_map("ortho", orientation = c(-38, 174, 0)) +
+  theme_minimal() +
+  labs(x = NULL, y = NULL)
+```
+
+###
+
+Notice those curved spherical graticules: `coord_map("ortho")` munches both coastline paths *and* panel gridlines onto a 3D globe! (For modern GIS shapefiles, pair `geom_sf()` with `coord_sf()`, as you did in Chapter 6.)
+
+### Exercise 7
+
+Now test Chapter 15's classic scale-plus-coordinate back-transformation workflow on `diamonds` (`carat <= 2.5`): fit `geom_smooth(method = "lm")` on raw linear scales (`carat` vs `price` with `stat_bin2d()`) first to see how badly an untransformed straight line misfits curved diamond pricing (predicting *negative* prices below `0.3` carats!). Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: non-linear-coordinates-munching-coord-transform-polar-and-projections-7
+#| echo: false
+learnr2::question(
+  "Plot price against carat (carat <= 2.5) on diamonds with stat_bin2d(bins = 45) and an untransformed geom_smooth(method = \"lm\", se = FALSE, color = \"#dc2626\") to observe the poor linear fit at both small and large carats. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: non-linear-coordinates-munching-coord-transform-polar-and-projections-7-answer
+#| echo: true
+#| fig-alt: "2D binned density plot of diamond price against carat (<= 2.5 ct) on untransformed linear axes overlaid with a straight red OLS line that plunges below $0 near 0.2 carats and under-follows curvature."
+diamonds |>
+  filter(carat <= 2.5) |>
+  ggplot(aes(x = carat, y = price)) +
+  stat_bin2d(bins = 45) +
+  geom_smooth(method = "lm", formula = y ~ x, se = FALSE, color = "#dc2626", linewidth = 1.1) +
+  scale_fill_viridis_c(transform = "log10") +
+  theme_minimal()
+```
+
+###
+
+A straight dollar-per-carat line plunges below `\$0` at `0.2` carats! Fitting in `log10` space fixes the model, while back-transforming via `coord_transform()` restores linear dollar-and-carat grid spacing.
+
+### Exercise 8
+
+Build the rough log-modeled, `coord_transform()` back-transformed `diamonds` (`carat <= 2.5`) graphic by combining `scale_x_log10()` + `scale_y_log10()` with `coord_transform(x = transform_exp(10), y = transform_exp(10), expand = FALSE)`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: non-linear-coordinates-munching-coord-transform-polar-and-projections-8
+#| echo: false
+learnr2::question(
+  "Add scale_x_log10(), scale_y_log10(), and coord_transform(x = transform_exp(10), y = transform_exp(10), expand = FALSE) to that diamonds stat_bin2d() + geom_smooth(method = \"lm\") plot so the log-log regression curve bends naturally across original carat and dollar spacing. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: non-linear-coordinates-munching-coord-transform-polar-and-projections-8-answer
+#| echo: true
+#| fig-alt: "Back-transformed 2D binned density plot of diamond price against carat (<= 2.5 ct) where a log10-log10 OLS fit bends smoothly upward as price ~ carat^1.68 on natural linear spacing, highlighting the sharp $18,823 price ceiling above 1.8 carats."
+diamonds |>
+  filter(carat <= 2.5) |>
+  ggplot(aes(x = carat, y = price)) +
+  stat_bin2d(bins = 45) +
+  geom_smooth(method = "lm", formula = y ~ x, se = FALSE, color = "#dc2626", linewidth = 1.1) +
+  scale_x_log10(breaks = seq(0.5, 2.5, by = 0.5)) +
+  scale_y_log10(breaks = c(1000, 5000, 10000, 15000)) +
+  scale_fill_viridis_c(transform = "log10") +
+  coord_transform(x = transform_exp(10), y = transform_exp(10), expand = FALSE)
+```
+
+###
+
+Look what back-transforming reveals at the top right: `stat_bin2d()` rectangles expand naturally with carat and price, the red log-log curve tracks the dense spine from `0.2` to `1.8` carats cleanly above `\$0`, and you immediately spot the hard `\$18,823` dataset truncation ceiling cutting off expensive `2.0+` carat diamonds!
+
+### Exercise 9
+
+Polish that log-fit, `coord_transform()` back-transformed `diamonds` graphic for publication: format y breaks (`\$1k`, `\$5k`, `\$10k`, `\$15k`, `\$18.8k`) with `label_dollar()`, add a dashed horizontal line marking the `\$18,823` dataset price cap, style the log-count `mako` colorbar horizontally at the top, set `coord_transform(x = transform_exp(10), y = transform_exp(10), xlim = c(0.2, 2.5), ylim = c(300, 20000), expand = FALSE)`, apply `theme_minimal()`, and add a Title-Case title, takeaway subtitle citing the `carat^1.68` power law and `\$18,823` truncation ceiling, readable axis/legend labels, and a source caption. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: non-linear-coordinates-munching-coord-transform-polar-and-projections-9
+#| echo: false
+learnr2::question(
+  "Polish the back-transformed diamonds power-law plot for publication: format dollar y-ticks, mark the $18,823 dataset ceiling with a dashed line, style a top log-scaled mako colorbar, set coord_transform(x = transform_exp(10), y = transform_exp(10), xlim = c(0.2, 2.5), ylim = c(300, 20000), expand = FALSE), and add a Title-Case title, takeaway subtitle citing carat^1.68 and the $18,823 cap, axis/legend labels, and source caption. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: non-linear-coordinates-munching-coord-transform-polar-and-projections-9-answer
+#| echo: true
+#| fig-alt: "Finished log-fit, back-transformed 2D density plot of 53,814 diamonds (<= 2.5 ct) on linear carat and dollar spacing. A crimson power-law curve (price ~ carat^1.68) follows the dense ridge from $326 up toward $15,000 at 2.0 carats, where a dashed line at $18,823 exposes upper-price censoring."
+diamonds |>
+  filter(carat <= 2.5) |>
+  ggplot(aes(x = carat, y = price)) +
+  stat_bin2d(bins = 45) +
+  geom_hline(yintercept = 18823, linetype = "dashed", color = "grey30", linewidth = 0.6) +
+  annotate(
+    "text",
+    x = 0.85,
+    y = 17600,
+    label = "Dataset Ceiling ($18,823)",
+    size = 3.1,
+    fontface = "bold",
+    color = "grey25"
+  ) +
+  geom_smooth(
+    method = "lm",
+    formula = y ~ x,
+    se = FALSE,
+    color = "#dc2626",
+    linewidth = 1.25
+  ) +
+  scale_x_log10(breaks = seq(0.5, 2.5, by = 0.5)) +
+  scale_y_log10(
+    breaks = c(1000, 5000, 10000, 15000, 18823),
+    labels = label_dollar()
+  ) +
+  scale_fill_viridis_c(
+    option = "mako",
+    direction = -1,
+    transform = "log10",
+    breaks = c(1, 10, 100, 1000),
+    guide = guide_colourbar(
+      title = "Diamonds per Bin (log scale)",
+      direction = "horizontal",
+      title.position = "top",
+      barwidth = unit(6.5, "cm"),
+      barheight = unit(0.32, "cm")
+    )
+  ) +
+  coord_transform(
+    x = transform_exp(10),
+    y = transform_exp(10),
+    xlim = c(0.2, 2.5),
+    ylim = c(300, 20000),
+    expand = FALSE
+  ) +
+  theme_minimal() +
+  theme(legend.position = "top") +
+  labs(
+    title = "Diamond Power-Law Pricing Modeled in Log Space, Displayed in Dollars",
+    subtitle = "Price rises as carat^1.68 ($4.7k at 1 ct to $14.9k at 2 ct) until hitting the dataset's $18,823 ceiling",
+    x = "Carat Weight (Linear Spacing via coord_transform)",
+    y = "Price in USD (Linear Spacing via coord_transform)",
+    caption = "Source: ggplot2::diamonds (stones <= 2.5 carats; OLS fit on log10 scales back-transformed with 10^x)"
+  )
+```
+
+###
+
+Fitting on `scale_*_log10()` and inverting with `coord_transform(transform_exp(10))` delivers the best of both worlds: valid multiplicative regression geometry *and* effortless linear dollar reading!
+
+### Exercise 10
+
+Look at your finished back-transformed `diamonds` graphic in `analysis.html`. Describe what this graphic shows.
+
+```{r}
+#| label: non-linear-coordinates-munching-coord-transform-polar-and-projections-10
+#| echo: false
+learnr2::question(
+  "Look at your finished back-transformed diamonds graphic in analysis.html. Describe what this graphic shows.",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+This graphic plots `2D` log-binned diamond counts from `0.2` to `2.5` carats and `\$326` to `\$18,823` on natural linear spacing, overlaid with a red `log10`-`log10` power-law regression curve back-transformed via `coord_transform()`. Expected price curves steeply upward as $\text{carat}^{1.68}$—from roughly `\$1,500` at `0.5` carats to `\$4,700` at `1` carat and `\$14,900` at `2` carats—while the flat horizontal cutoff at `\$18,823` reveals why `2`-plus-carat diamonds in this sample skew toward lower clarity and color grades.
+
+###
+
+Notice how linear spacing exposed that `\$18,823` truncation ceiling far more viscerally than compressed `log10` axes ever did!
+
+## Summary
+
+This tutorial covered [Chapter 15: Coordinate systems](https://ggplot2-book.org/coord.html) from [*ggplot2: Elegant Graphics for Data Analysis*](https://ggplot2-book.org/) by Hadley Wickham, Danielle Navarro, and Thomas Lin Pedersen. You learned how linear coordinates (`coord_cartesian()`, `coord_flip()`, and `coord_fixed()`) zoom viewports without censoring statistical summaries, rotate conditional regressions cleanly, and preserve `1:1` parity angles, and how non-linear coordinates (`coord_transform()`, `coord_polar()`, `coord_quickmap()`, and `coord_map()`) munch segments to project curves, roses, globes, and back-transformed power laws.
+
+For full reference documentation on every coordinate system and transformer object, visit the [**ggplot2** coordinate systems reference](https://ggplot2.tidyverse.org/reference/index.html#coordinate-systems) and the [**scales** transformation reference](https://scales.r-lib.org/reference/index.html#transformations).
+
+### Exercise 1
+
+Render one last time. Commit and push.
+
+Open your repo on GitHub, click `analysis.qmd`, and paste the URL of that page below.
+
+```{r}
+#| label: summary-1
+#| echo: false
+learnr2::question(
+  "Render one last time. Commit and push. Open your repo on GitHub, click analysis.qmd, and paste the URL of that page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+Your answer should look like `https://github.com/your-github-username/coordinate-systems/blob/main/analysis.qmd`.
+
+###
+
+Your finished Quarto page pairs a `1:1` `coord_fixed()` highway-versus-city parity plot with a `log10`-modeled, `coord_transform()` back-transformed diamond pricing graphic.
+
+### Exercise 2
+
+Publish your analysis to GitHub Pages. In a bash Terminal, run:
+
+```bash
+quarto publish gh-pages analysis.qmd
+```
+
+Paste the URL of your published page.
+
+```{r}
+#| label: summary-2
+#| echo: false
+learnr2::question(
+  "Publish your analysis to GitHub Pages. In a bash Terminal, run: quarto publish gh-pages analysis.qmd Paste the URL of your published page.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+Your answer should look like `https://your-github-username.github.io/coordinate-systems/`.
+
+###
+
+The next tutorial, "Faceting," explores small multiples with `facet_wrap()` and `facet_grid()`, free scales and proportional panel space, full-dataset grey shadow layers, and continuous discretization.
+
+## Your Answers
+
+```{r}
+#| label: your-answers-1
+#| echo: false
+learnr2::question(
+  "How many minutes, approximately, did it take you to complete this
+  tutorial? For example, an hour and a half would be 90 minutes.",
+  type = "reflection_editable",
+  validate = "integer"
+)
+```
+
+```{r}
+#| label: your-answers-2
+#| echo: false
+learnr2::download_answers_button(filename_prefix = "coordinate-systems")
+```

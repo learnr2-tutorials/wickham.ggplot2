@@ -1,0 +1,956 @@
+---
+title: "Colour Scales and Legends"
+subtitle: "HCL perceptual color theory, viridis and scico continuous scales, missing-value styling, colorblind-safe discrete palettes, and binned colorbars."
+format: live-html
+engine: knitr
+toc: true
+toc-depth: 2
+learnr2:
+  ordering: 11
+---
+
+{{< include _extensions/r-wasm/live/_knitr.qmd >}}
+
+```{r}
+#| label: setup
+#| include: false
+knitr::opts_chunk$set(out.width = "90%")
+library(tidyverse)
+library(colorspace)
+library(scico)
+library(RColorBrewer)
+library(munsell)
+library(ggthemes)
+library(scales)
+```
+
+## Student Information
+
+```{r}
+#| label: student-information-1
+#| echo: false
+learnr2::student_info()
+```
+
+## Introduction
+
+This tutorial covers [Chapter 11: Colour scales and legends](https://ggplot2-book.org/scales-colour.html) from [*ggplot2: Elegant Graphics for Data Analysis*](https://ggplot2-book.org/) by Hadley Wickham, Danielle Navarro, and Thomas Lin Pedersen. You will learn how perceptual Hue-Chroma-Luminance (HCL) spaces prevent misleading rainbow artifacts, how continuous scales in **[viridisLite](https://sjmgarnier.github.io/viridisLite/)**, **[scico](https://github.com/thomasp85/scico)**, and **[colorspace](https://colorspace.r-forge.r-project.org/)** encode magnitudes and missing values, and how discrete **[RColorBrewer](https://cran.r-project.org/package=RColorBrewer)** and **[ggthemes](https://jrnold.github.io/ggthemes/)** scales, binned color steps, and legend layouts communicate cleanly to colorblind readers. Open this tutorial in Chrome or Edge so its voice questions work.
+
+### Exercise 1
+
+You should be doing this tutorial in a repo named `colour-scales-and-legends`. If you are not, create one and then connect to it.
+
+Create a new file, `analysis.qmd`, with the title `"Colour Scales and Legends"` and your name as the author. In a bash Terminal, render it:
+
+```bash
+quarto render analysis.qmd
+```
+
+Open `analysis.html` with Live Server (right-click it in the Explorer → **Open with Live Server**) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to "Render" when we want you to take these steps.
+
+Create a `.gitignore` with `analysis_files` followed by a blank line. Commit and push. Use AI however you like.
+
+If `show_file()` fails, it is probably because you have not yet loaded `library(learnr2)` in the R Terminal.
+
+In the R Terminal, run `show_file(".gitignore")`. CP/CR.
+
+```{r}
+#| label: introduction-1
+#| echo: false
+learnr2::question(
+  "You should be doing this tutorial in a repo named colour-scales-and-legends. If you are not, create one and then connect to it. Create a new file, analysis.qmd, with the title \"Colour Scales and Legends\" and your name as the author. In a bash Terminal, render it: quarto render analysis.qmd Open analysis.html with Live Server (right-click it in the Explorer -> Open with Live Server) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to \"Render\" when we want you to take these steps. Create a .gitignore with analysis_files followed by a blank line. Commit and push. Use AI however you like. If show_file() fails, it is probably because you have not yet loaded library(learnr2) in the R Terminal. In the R Terminal, run show_file(\".gitignore\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+analysis_files
+```
+
+###
+
+Computer monitors mix Red, Green, and Blue (RGB) light intensities, yet equal numeric steps in RGB do *not* look equally spaced to human vision—bright yellow (`#FFFF00`) looks dramatically lighter than pure blue (`#0000FF`). Perceptual HCL spaces separate **hue** (color angle), **chroma** (colorfulness), and **luminance** (lightness) so visual steps match data steps.
+
+### Exercise 2
+
+Add a chunk to `analysis.qmd` that loads **[tidyverse](https://www.tidyverse.org/)**, **colorspace**, **scico**, **RColorBrewer**, **[munsell](https://cran.r-project.org/package=munsell)**, **ggthemes**, and **[scales](https://scales.r-lib.org/)**, with `#| message: false` so startup messages stay out of the rendered page. Add `execute: echo: false` to the YAML header. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: introduction-2
+#| echo: false
+learnr2::question(
+  "Add a chunk to analysis.qmd that loads tidyverse, colorspace, scico, RColorBrewer, munsell, ggthemes, and scales, with #| message: false so startup messages stay out of the rendered page. Add execute: echo: false to the YAML header. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+#| message: false
+library(tidyverse)
+library(colorspace)
+library(scico)
+library(RColorBrewer)
+library(munsell)
+library(ggthemes)
+library(scales)
+```
+
+###
+
+Together these packages span the modern R color toolkit: **colorspace** and **munsell** navigate perceptual HCL and Munsell coordinates, **scico** provides Fabio Crameri's scientific colorblind-safe ramps, **RColorBrewer** supplies Cynthia Brewer's cartographic palettes, and **[paletteer](https://emilhvitfeldt.github.io/paletteer/)** (in the broader ecosystem) indexes thousands of palettes under a single interface.
+
+## Perceptual HCL spaces, continuous scales, and missing values
+
+A continuous color scale has two jobs: represent numeric magnitudes monotonically without phantom boundaries, and distinguish missing (`NA`) observations cleanly from valid low or mid-range values. This section inspects R's perceptual `luv_colours` table, compares continuous ramps on `faithfuld`, and styles `22` missing `sleep_rem` values on `msleep`.
+
+### Exercise 1
+
+Start a new chunk in `analysis.qmd` that computes perceptual `chroma = sqrt(u^2 + v^2)` on `luv_colours` (`657` named R colors stored in CIE Luv coordinates `L`, `u`, `v`, scaled by `100`) and summarizes `n_colors = n()`, `min_L = min(L) / 100`, `max_L = max(L) / 100`, `max_chroma = max(chroma) / 100`, and `top_vivid_color = col[which.max(chroma)]`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: perceptual-hcl-spaces-continuous-scales-and-missing-values-1
+#| echo: false
+learnr2::question(
+  "Start a new chunk in analysis.qmd that computes perceptual chroma = sqrt(u^2 + v^2) on luv_colours and summarizes n_colors = n(), min_L = min(L) / 100, max_L = max(L) / 100, max_chroma = max(chroma) / 100, and top_vivid_color = col[which.max(chroma)]. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: perceptual-hcl-spaces-continuous-scales-and-missing-values-1-answer
+#| echo: true
+luv_colours |>
+  mutate(chroma = sqrt(u^2 + v^2)) |>
+  summarize(
+    n_colors = n(),
+    min_L = min(L) / 100,
+    max_L = max(L) / 100,
+    max_chroma = max(chroma) / 100,
+    top_vivid_color = col[which.max(chroma)]
+  )
+```
+
+###
+
+Across R's `657` named colors, luminance (`L / 100`) runs from `0` (`black`) to `93.4` (near-white pastels), while maximum chroma reaches `187.5` at pure `"red"`—explaining why uncalibrated red-yellow-blue rainbows create uneven visual hotspots!
+
+### Exercise 2
+
+Verify directly using **colorspace** how wildly luminance jumps across `7` rainbow colors (`rainbow(7)`) compared with `7` viridis colors (`viridisLite::viridis(7)`). Replace the code in that chunk to convert both `7`-color vectors into polar HCL coordinates (`as(hex2RGB(...), "polarLUV")@coords`) and print a `7`-row tibble showing `step = 1:7`, `rainbow_L`, and `viridis_L`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: perceptual-hcl-spaces-continuous-scales-and-missing-values-2
+#| echo: false
+learnr2::question(
+  "Compare luminance monotonicity across 7 rainbow(7) colors versus 7 viridisLite::viridis(7) colors. Replace the code in that chunk to extract the L luminance coordinate from colorspace::hex2RGB() converted to polarLUV for both palettes and print a 7-row tibble with step = 1:7, rainbow_L, and viridis_L. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: perceptual-hcl-spaces-continuous-scales-and-missing-values-2-answer
+#| echo: true
+rb_hcl <- as(hex2RGB(rainbow(7)), "polarLUV")@coords
+vi_hcl <- as(hex2RGB(viridisLite::viridis(7)), "polarLUV")@coords
+
+tibble(
+  step = 1:7,
+  rainbow_L = round(rb_hcl[, "L"], 1),
+  viridis_L = round(vi_hcl[, "L"], 1)
+)
+```
+
+###
+
+Look at those numbers: `viridis` luminance climbs in nearly identical `~12`–`13`-unit steps from `15.3` (`step 1`) to `92.8` (`step 7`), whereas `rainbow(7)` zig-zags wildly from `53.2` up to `95.0` (yellow), crashes to `32.3` (blue), and bounces to `60.3` (magenta)—inventing fake ridges and hiding real gradients!
+
+### Exercise 3
+
+Look at that `7`-row luminance comparison table in `analysis.html`. Describe what this table shows.
+
+```{r}
+#| label: perceptual-hcl-spaces-continuous-scales-and-missing-values-3
+#| echo: false
+learnr2::question(
+  "Look at that 7-row luminance comparison table in analysis.html. Describe what this table shows.",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+This seven-row table compares perceptual luminance (`L`) across steps `1` through `7` of R's classic rainbow palette and the `viridis` palette. While `viridis` increases smoothly and monotonically from `15.3` to `92.8`, `rainbow` spikes to `95.0` at step `2` and plunges to `32.3` at step `5`, distorting perceived magnitude.
+
+###
+
+Monotonic luminance also ensures that a figure printed in black-and-white—or viewed by the `~8%` of men and `~0.5%` of women with red-green color-vision deficiency—retains its full ordering.
+
+### Exercise 4
+
+Apply **scico**'s scientific `"bilbao"` or `"lajolla"` continuous fill scale and a customized horizontal colorbar (`barwidth = unit(7, "cm")`, `barheight = unit(0.35, "cm")`) at the top of `faithfuld`'s 2D eruption density raster. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: perceptual-hcl-spaces-continuous-scales-and-missing-values-4
+#| echo: false
+learnr2::question(
+  "Apply scico's scientific \"bilbao\" continuous fill scale and a wide horizontal top colorbar to a raster plot of faithfuld (waiting on y against eruptions on x, filled by density). Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: perceptual-hcl-spaces-continuous-scales-and-missing-values-4-answer
+#| echo: true
+#| fig-alt: "Raster heatmap of Old Faithful waiting time against eruption duration using scico's perceptual bilbao palette from white-grey to deep rust-red, topped by a wide horizontal colorbar clearly resolving both bimodal peaks."
+ggplot(faithfuld, aes(x = eruptions, y = waiting, fill = density)) +
+  geom_raster() +
+  scale_fill_scico(
+    palette = "bilbao",
+    guide = guide_colourbar(
+      direction = "horizontal",
+      title.position = "top",
+      barwidth = unit(7, "cm"),
+      barheight = unit(0.35, "cm")
+    )
+  ) +
+  theme(legend.position = "top")
+```
+
+###
+
+Every **scico** palette (`"bilbao"`, `"vik"`, `"roma"`, `"batlow"`) is perceptually uniform and colorblind-safe, and `guide_colourbar()` controls bar dimensions, tick visibility, and label placement.
+
+### Exercise 5
+
+Contrast a two-color gradient (`scale_fill_gradient(low = "white", high = "#08519c")`) against a three-color gradient (`scale_fill_gradient2(low = "#2166ac", mid = "white", high = "#b2182b", midpoint = 0.018)`) on `faithfuld` by drawing the three-color midpoint-centered raster around `midpoint = 0.018` so cells above `0.018` density glow red and cells below `0.018` sit in cool blue. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: perceptual-hcl-spaces-continuous-scales-and-missing-values-5
+#| echo: false
+learnr2::question(
+  "Draw a raster heatmap of faithfuld (waiting vs eruptions filled by density) using a three-color diverging gradient centered at midpoint = 0.018 (blue below, white at 0.018, red above). Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: perceptual-hcl-spaces-continuous-scales-and-missing-values-5-answer
+#| echo: true
+#| fig-alt: "Raster heatmap of Old Faithful waiting time against eruption duration with a three-color blue-white-red gradient centered at density 0.018, isolating the two high-density eruption cores in deep red against a blue low-density background."
+ggplot(faithfuld, aes(x = eruptions, y = waiting, fill = density)) +
+  geom_raster() +
+  scale_fill_gradient2(low = "#2166ac", mid = "white", high = "#b2182b", midpoint = 0.018)
+```
+
+###
+
+**ggplot2**'s built-in continuous gradient trio mirrors three analytical needs: two-color sequential (`gradient`), three-color midpoint diverging (`gradient2`), and arbitrary multi-stop (`gradientn`).
+
+### Exercise 6
+
+Test setting explicit scale `limits` and `breaks` on `faithfuld` (`limits = c(0, 0.04)`, `breaks = c(0, 0.02, 0.04)`) with `viridis` fill so the colorbar starts cleanly at `0` and ends at `0.04`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: perceptual-hcl-spaces-continuous-scales-and-missing-values-6
+#| echo: false
+learnr2::question(
+  "Draw a raster heatmap of faithfuld using the viridis continuous fill scale with explicit limits from 0 to 0.04 and breaks at 0, 0.02, and 0.04. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: perceptual-hcl-spaces-continuous-scales-and-missing-values-6-answer
+#| echo: true
+#| fig-alt: "Raster heatmap of Old Faithful waiting time against eruption duration on a viridis fill scale spanning 0 to 0.04 with labeled colorbar ticks at 0.00, 0.02, and 0.04."
+ggplot(faithfuld, aes(x = eruptions, y = waiting, fill = density)) +
+  geom_raster() +
+  scale_fill_viridis_c(limits = c(0, 0.04), breaks = c(0, 0.02, 0.04))
+```
+
+###
+
+Fixing color `limits` and `breaks` across related plots ensures that identical shades represent the exact same numerical density on every page.
+
+### Exercise 7
+
+Now inspect missing values in continuous color mappings using `msleep`, where `22` of the `83` mammal species are missing `sleep_rem` (`0.1` to `6.6` hours among the `61` measured species). First summarize `total_species = n()`, `measured_rem = sum(!is.na(sleep_rem))`, `missing_rem = sum(is.na(sleep_rem))`, `min_rem`, and `max_rem`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: perceptual-hcl-spaces-continuous-scales-and-missing-values-7
+#| echo: false
+learnr2::question(
+  "Summarize msleep with total_species = n(), measured_rem = sum(!is.na(sleep_rem)), missing_rem = sum(is.na(sleep_rem)), min_rem = min(sleep_rem, na.rm = TRUE), and max_rem = max(sleep_rem, na.rm = TRUE). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: perceptual-hcl-spaces-continuous-scales-and-missing-values-7-answer
+#| echo: true
+msleep |>
+  summarize(
+    total_species = n(),
+    measured_rem = sum(!is.na(sleep_rem)),
+    missing_rem = sum(is.na(sleep_rem)),
+    min_rem = min(sleep_rem, na.rm = TRUE),
+    max_rem = max(sleep_rem, na.rm = TRUE)
+  )
+```
+
+###
+
+Unlike missing `x` or `y` coordinates—which drop points from the panel—the `22` species with `sleep_rem = NA` *still* have valid `bodywt` and `sleep_total`, so **ggplot2** draws them in its `na.value` fallback color (`"grey50"` by default)!
+
+### Exercise 8
+
+Build a rough scatterplot of `sleep_total` against log10-scaled `bodywt` across all `83` species in `msleep`, mapping `color = sleep_rem` on a continuous viridis scale with `na.value = "grey78"` so the `22` unmeasured species remain visible as unobtrusive background context rather than competing with dark purple low-REM mammals. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: perceptual-hcl-spaces-continuous-scales-and-missing-values-8
+#| echo: false
+learnr2::question(
+  "Build a rough scatterplot of sleep_total against log10-scaled bodywt across all 83 species in msleep, mapping color = sleep_rem on a continuous viridis scale with na.value = \"grey78\". Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: perceptual-hcl-spaces-continuous-scales-and-missing-values-8-answer
+#| echo: true
+#| fig-alt: "Scatterplot of total daily sleep against log10 body weight for 83 mammals colored by REM sleep hours on a viridis scale (0.1 to 6.6 hours), with 22 species missing REM sleep shown in light grey."
+ggplot(msleep, aes(x = bodywt, y = sleep_total, color = sleep_rem)) +
+  geom_point(size = 2.4) +
+  scale_x_log10() +
+  scale_color_viridis_c(na.value = "grey78")
+```
+
+###
+
+Notice how default `"grey50"` can blend into mid-luminance gradients, whereas deliberate `na.value = "grey78"` keeps all `83` observations on screen without confusing `NA` for a measured number!
+
+### Exercise 9
+
+Polish that `msleep` REM-sleep graphic for publication: plot outlined circles (`shape = 21`) mapping `fill = sleep_rem` on the `"plasma"` viridis scale with `na.value = "grey88"` and breaks at `c(1, 3, 5)` hours, format the log10 x-axis with comma labels, place a horizontal colorbar at the top, apply `theme_minimal()`, and add a Title-Case title, takeaway subtitle citing REM peaking at `6.6` hours (`22` missing species in grey), readable axis and legend labels with units, and a source caption. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: perceptual-hcl-spaces-continuous-scales-and-missing-values-9
+#| echo: false
+learnr2::question(
+  "Polish that msleep REM-sleep graphic for publication: plot outlined circles (shape = 21) mapping fill = sleep_rem on the plasma viridis scale with na.value = \"grey88\" and breaks at 1, 3, and 5 hours, format the log10 x-axis with comma labels, place a horizontal colorbar at the top, apply theme_minimal(), and add a Title-Case title, takeaway subtitle citing REM peaking at 6.6 hours (22 missing species in grey), readable axis and legend labels with units, and a source caption. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: perceptual-hcl-spaces-continuous-scales-and-missing-values-9-answer
+#| echo: true
+#| fig-alt: "Finished scatterplot of total daily sleep (hours) against body mass (kg, log10 scale) across 83 mammals using outlined circles filled by REM sleep (0.1 to 6.6 hours on plasma scale, 22 missing species in light grey). High-REM yellow points (4 to 6.6 hours) cluster among small long-sleeping mammals."
+ggplot(msleep, aes(x = bodywt, y = sleep_total, fill = sleep_rem)) +
+  geom_point(shape = 21, size = 2.9, color = "grey25", stroke = 0.4) +
+  scale_x_log10(labels = label_comma(drop0trailing = TRUE)) +
+  scale_fill_viridis_c(
+    option = "plasma",
+    na.value = "grey88",
+    breaks = c(1, 3, 5),
+    guide = guide_colourbar(
+      direction = "horizontal",
+      title.position = "top",
+      barwidth = unit(6, "cm"),
+      barheight = unit(0.35, "cm")
+    )
+  ) +
+  theme_minimal() +
+  theme(legend.position = "top") +
+  labs(
+    title = "Mammalian Total Daily Sleep and REM Sleep by Body Mass",
+    subtitle = "REM sleep peaks at 6.6 hours among small long-sleeping mammals (22 unmeasured species in grey)",
+    x = "Body Mass (kg, log10 scale)",
+    y = "Total Daily Sleep (hours)",
+    fill = "REM Sleep (hours/day)",
+    caption = "Source: Savage and West (2007) via ggplot2::msleep (83 species: 61 with REM data, 22 NA)"
+  )
+```
+
+###
+
+Pairing `shape = 21` (thin dark border around `fill`) with a bright-endpoint perceptual ramp solves a classic `theme_minimal()` problem: bright yellow high-value circles and pale `grey88` `NA` circles remain razor-sharp against a white panel!
+
+### Exercise 10
+
+Look at your finished `msleep` REM-sleep graphic in `analysis.html`. Describe what this graphic shows.
+
+```{r}
+#| label: perceptual-hcl-spaces-continuous-scales-and-missing-values-10
+#| echo: false
+learnr2::question(
+  "Look at your finished msleep REM-sleep graphic in analysis.html. Describe what this graphic shows.",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+This scatterplot plots total daily sleep in hours against body mass in kilograms on a logarithmic horizontal axis for `83` mammal species, filling each outlined circle by daily REM sleep from dark purple (`0.1` hours) to bright yellow (`6.6` hours) while coloring `22` species missing REM data in light grey. Total and REM sleep both rise among smaller mammals, with `4` to `6.6` hours of REM concentrated near the top-left of the chart.
+
+###
+
+Notice how keeping the `22` `NA` species in light grey preserves the complete `83`-species total-sleep relationship instead of silently dropping `27%` of the sample!
+
+### Exercise 11
+
+Commit `analysis.qmd` with the message below, and push.
+
+```default
+Style continuous HCL and missing-value scales on msleep
+```
+
+In the bash Terminal, run `git log --oneline -3`. CP/CR.
+
+```{r}
+#| label: perceptual-hcl-spaces-continuous-scales-and-missing-values-11
+#| echo: false
+learnr2::question(
+  "Commit analysis.qmd with the message below, and push. Style continuous HCL and missing-value scales on msleep In the bash Terminal, run git log --oneline -3. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+colour-scales-and-legends $ git log --oneline -3
+8c42b10 Style continuous HCL and missing-value scales on msleep
+2a19d04 Initial setup with analysis.qmd and .gitignore
+```
+
+###
+
+With continuous perceptual ramps and missing-value styling committed, we now turn to discrete colorblind-safe palettes, diverging scales, binned color steps, and legend layout.
+
+## Discrete palettes, binned color steps, and legend layout
+
+Categorical variables call for qualitative palettes with distinct hues of balanced luminance, signed changes around zero call for diverging palettes, and discretized continuous variables use stepped colorbars (`guide_coloursteps()`). This section applies those tools to `mpg` and `txhousing`.
+
+### Exercise 1
+
+Start a new chunk at the bottom of `analysis.qmd` that lists **RColorBrewer**'s qualitative and diverging palettes (`RColorBrewer::brewer.pal.info |> rownames_to_column("palette") |> filter(category != "seq") |> select(palette, category, maxcolors, colorblind)`), filtering to `colorblind == TRUE`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: discrete-palettes-binned-color-steps-and-legend-layout-1
+#| echo: false
+learnr2::question(
+  "Start a new chunk at the bottom of analysis.qmd that inspects RColorBrewer::brewer.pal.info, filtering to non-sequential palettes (category != \"seq\") with colorblind == TRUE, and prints palette, category, maxcolors, and colorblind. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: discrete-palettes-binned-color-steps-and-legend-layout-1-answer
+#| echo: true
+RColorBrewer::brewer.pal.info |>
+  rownames_to_column("palette") |>
+  filter(category != "seq", colorblind) |>
+  select(palette, category, maxcolors, colorblind)
+```
+
+###
+
+Notice a crucial limitation in **RColorBrewer**: `6` diverging palettes (`BrBG`, `PiYG`, `PRGn`, `PuOr`, `RdBu`, `RdYlBu`) are colorblind-safe up to `11` levels, yet only *three* qualitative palettes (`Dark2`, `Paired`, `Set2`) are colorblind-safe—and `Dark2` and `Set2` max out at `8` categories!
+
+### Exercise 2
+
+Apply Okabe and Ito's `8`-color universal colorblind-safe qualitative palette (`ggthemes::scale_color_colorblind()`) to all `7` vehicle classes of `mpg` (`hwy` vs `displ`), customizing `guide_legend(nrow = 1, override.aes = list(size = 3.2))` in a single horizontal row at the top. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: discrete-palettes-binned-color-steps-and-legend-layout-2
+#| echo: false
+learnr2::question(
+  "Apply Okabe-Ito's colorblind-safe discrete palette (ggthemes) to a scatterplot of hwy against displ colored by class on mpg, placing a single-row legend with enlarged key dots at the top. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: discrete-palettes-binned-color-steps-and-legend-layout-2-answer
+#| echo: true
+#| fig-alt: "Scatterplot of highway mpg against engine displacement colored across all seven vehicle classes using the Okabe-Ito colorblind-safe palette with a single-row top legend."
+ggplot(mpg, aes(x = displ, y = hwy, color = str_to_title(class))) +
+  geom_point(size = 2.1, alpha = 0.85) +
+  scale_color_colorblind(
+    guide = guide_legend(nrow = 1, override.aes = list(size = 3.2, alpha = 1))
+  ) +
+  theme_minimal() +
+  theme(legend.position = "top") +
+  labs(color = NULL)
+```
+
+###
+
+Designed by Masataka Okabe and Kei Ito (`palette.colors(palette = "Okabe-Ito")` in base R as well as `ggthemes::scale_color_colorblind()`), those hues remain distinguishable across deuteranopia, protanopia, and tritanopia—which you can also audit directly with **[colorBlindness](https://cran.r-project.org/package=colorBlindness)** or `colorspace::swatchplot(..., cvd = TRUE)`.
+
+### Exercise 3
+
+Test **munsell**'s perceptual Hue-Value/Chroma notation (`"5PB 5/10"` = Purple-Blue, lightness `5`, chroma `10`) for picking harmonious manual fills. Replace the code in that second chunk to print a `3`-row tibble pairing `drivetrain = c("Front-Wheel", "Rear-Wheel", "Four-Wheel")`, `munsell_code = c("5PB 5/10", "5YR 6/10", "5BG 5/8")`, and `hex = mnsl(munsell_code)`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: discrete-palettes-binned-color-steps-and-legend-layout-3
+#| echo: false
+learnr2::question(
+  "Replace the code in that second chunk to print a 3-row tibble pairing drivetrain = c(\"Front-Wheel\", \"Rear-Wheel\", \"Four-Wheel\"), munsell_code = c(\"5PB 5/10\", \"5YR 6/10\", \"5BG 5/8\"), and hex = mnsl(munsell_code). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: discrete-palettes-binned-color-steps-and-legend-layout-3-answer
+#| echo: true
+tibble(
+  drivetrain = c("Front-Wheel", "Rear-Wheel", "Four-Wheel"),
+  munsell_code = c("5PB 5/10", "5YR 6/10", "5BG 5/8")
+) |>
+  mutate(hex = mnsl(munsell_code))
+```
+
+###
+
+Picking colors with matched Munsell Value (`5`–`6`) and Chroma (`8`–`10`) ensures no single category screams louder visually than its peers!
+
+### Exercise 4
+
+In your own words, explain when a visualization calls for a sequential, a diverging, or a qualitative color palette, and why binned color steps (`guide_coloursteps()`) often beat smooth colorbars.
+
+```{r}
+#| label: discrete-palettes-binned-color-steps-and-legend-layout-4
+#| echo: false
+learnr2::question(
+  "In your own words, explain when a visualization calls for a sequential, a diverging, or a qualitative color palette, and why binned color steps often beat smooth colorbars.",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+Sequential palettes encode ordered low-to-high quantities, diverging palettes highlight positive and negative departures around a meaningful neutral midpoint such as zero, and qualitative palettes separate unordered categories without implying rank. Binned color steps group continuous values into a handful of discrete shade bands with labeled boundaries, making it much easier for readers to match a mark's exact shade back to a numeric bracket on the legend.
+
+###
+
+Let's see a midpoint-centered diverging binned scale in action on `txhousing`!
+
+### Exercise 5
+
+Before building our diverging Texas heatmap, test two specialized continuous scales from Chapter 11: date-mapped color (`scale_color_date()`) and controlled transparency (`scale_alpha_continuous(range = c(0.25, 1))`) plus inside-panel legend placement (`legend.position = "inside"`, `legend.position.inside = c(0.82, 0.25)` in **ggplot2** $\ge 3.5.0$). Replace the code in that second chunk to plot `uempmed` against `unemploy / pop` on `economics`, mapping `date` to color with `scale_color_date()` and placing the legend inside the lower-right panel corner. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: discrete-palettes-binned-color-steps-and-legend-layout-5
+#| echo: false
+learnr2::question(
+  "Replace the code in that second chunk to plot uempmed against unemploy / pop on economics, mapping date to a continuous date color scale and placing the legend inside the lower-right corner of the panel. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: discrete-palettes-binned-color-steps-and-legend-layout-5-answer
+#| echo: true
+#| fig-alt: "Scatterplot of median unemployment duration against unemployed population share across 574 months colored by calendar date with formatted decade legend ticks tucked inside the open lower-right corner."
+ggplot(economics, aes(x = unemploy / pop, y = uempmed, color = date)) +
+  geom_point(size = 1.6) +
+  scale_x_continuous(labels = label_percent()) +
+  scale_color_date(low = "#1e293b", high = "#38bdf8") +
+  theme_minimal() +
+  theme(
+    legend.position = "inside",
+    legend.position.inside = c(0.84, 0.28),
+    legend.background = element_rect(fill = "white", color = "grey80")
+  )
+```
+
+###
+
+Notice two modern **ggplot2** details: `scale_color_date()` formats colorbar ticks as readable calendar years rather than raw integer days since `1970-01-01`, and `legend.position = "inside"` paired with `legend.position.inside` replaces the deprecated two-number `legend.position = c(x, y)` syntax!
+
+### Exercise 6
+
+Test mapping continuous `alpha` (`scale_alpha_continuous(range = c(0.15, 0.95))`) alongside discrete colorblind-safe hues on `mpg` (`hwy` vs `displ`, colored by `drv` and faded by `year` or `cty`) so higher-city-mileage vehicles stand out most vividly. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: discrete-palettes-binned-color-steps-and-legend-layout-6
+#| echo: false
+learnr2::question(
+  "Replace the code in that second chunk to plot hwy against displ on mpg colored by drv using the Okabe-Ito colorblind-safe scale and mapping cty to alpha with range 0.15 to 0.95. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: discrete-palettes-binned-color-steps-and-legend-layout-6-answer
+#| echo: true
+#| fig-alt: "Scatterplot of highway mpg against engine displacement colored by drivetrain with point opacity scaled from 0.15 to 0.95 by city mpg, highlighting high-efficiency vehicles near the top left."
+ggplot(mpg, aes(x = displ, y = hwy, color = drv, alpha = cty)) +
+  geom_point(size = 2.4) +
+  scale_color_colorblind() +
+  scale_alpha_continuous(range = c(0.15, 0.95)) +
+  theme_minimal()
+```
+
+###
+
+Mapping `alpha` de-emphasizes low-priority observations smoothly without hiding them completely, as long as the lower `range` bound stays above `~0.15` so faint points remain visible.
+
+### Exercise 7
+
+Now compute how each of `10` major Texas housing markets (`Austin`, `Dallas`, `Houston`, `San Antonio`, `Fort Worth`, `El Paso`, `Midland`, `Corpus Christi`, `McAllen`, `Arlington`) deviated each year (`2000`–`2014`) from its own `2007` pre-crisis annual median price (`pct_vs_2007 = 100 * (yr_median / med_2007 - 1)`). Print the two lowest and two highest city-year rows. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: discrete-palettes-binned-color-steps-and-legend-layout-7
+#| echo: false
+learnr2::question(
+  "For the 10 Texas markets Austin, Dallas, Houston, San Antonio, Fort Worth, El Paso, Midland, Corpus Christi, McAllen, and Arlington across 2000-2014, compute annual median sale price yr_median and percent difference relative to each city's 2007 annual median (pct_vs_2007 = 100 * (yr_median / med_2007 - 1)), then print the two lowest and two highest city-year rows. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: discrete-palettes-binned-color-steps-and-legend-layout-7-answer
+#| echo: true
+cities10 <- c(
+  "Austin", "Dallas", "Houston", "San Antonio", "Fort Worth",
+  "El Paso", "Midland", "Corpus Christi", "McAllen", "Arlington"
+)
+
+txhousing |>
+  filter(city %in% cities10, year <= 2014) |>
+  summarize(yr_median = median(median, na.rm = TRUE), .by = c(city, year)) |>
+  mutate(pct_vs_2007 = 100 * (yr_median / yr_median[year == 2007] - 1), .by = city) |>
+  arrange(pct_vs_2007) |>
+  slice(c(1:2, (n() - 1):n()))
+```
+
+###
+
+Look at that dramatic Permian Basin swing: `Midland` sat `-52.4%` below its `2007` median back in `2000` (`\$76,300` vs `\$160,250`) and then surged `+54.4%` *above* its `2007` level by `2014` (`\$247,350`) during the shale-oil boom!
+
+### Exercise 8
+
+Build a rough year-by-city tile map (`2000`–`2014`) of `pct_vs_2007` across those `10` Texas markets ordered by `2014` gain, using a zero-centered binned diverging scale with breaks at `-40`, `-20`, `-5`, `5`, `20`, and `40`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: discrete-palettes-binned-color-steps-and-legend-layout-8
+#| echo: false
+learnr2::question(
+  "Build a rough year-by-city tile map (2000-2014) of pct_vs_2007 across those 10 Texas markets ordered by 2014 pct_vs_2007, using a binned diverging color scale centered at 0 with breaks at -40, -20, -5, 5, 20, and 40. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: discrete-palettes-binned-color-steps-and-legend-layout-8-answer
+#| echo: true
+#| fig-alt: "Tile heatmap of annual median home price percent difference vs 2007 across 10 Texas markets from 2000 to 2014 using a stepped blue-white-red diverging scale. Pre-2006 cells appear blue (below 2007), 2007-2011 cells hover near neutral white (-5% to +5%), and 2012-2014 cells turn red led by Midland (+54.4%) and Austin (+31.6%)."
+cities10 <- c(
+  "Austin", "Dallas", "Houston", "San Antonio", "Fort Worth",
+  "El Paso", "Midland", "Corpus Christi", "McAllen", "Arlington"
+)
+
+txhousing |>
+  filter(city %in% cities10, year <= 2014) |>
+  summarize(yr_median = median(median, na.rm = TRUE), .by = c(city, year)) |>
+  mutate(pct_vs_2007 = 100 * (yr_median / yr_median[year == 2007] - 1), .by = city) |>
+  mutate(city = fct_reorder(city, pct_vs_2007 * (year == 2014), .fun = sum)) |>
+  ggplot(aes(x = year, y = city, fill = pct_vs_2007)) +
+  geom_tile(color = "white", linewidth = 0.35) +
+  scale_fill_binned_diverging(
+    palette = "Blue-Red 3",
+    mid = 0,
+    breaks = c(-40, -20, -5, 5, 20, 40)
+  )
+```
+
+###
+
+Look how informative that neutral `-5%` to `+5%` central step is: across `2008`–`2011`, nearly every Texas city stays pale neutral (`-5%` to `+5%` of `2007` prices) rather than turning deep blue, while post-`2012` gains jump cleanly into `+20%` and `+40%+` red brackets!
+
+### Exercise 9
+
+Polish that stepped-diverging Texas price-index heatmap for publication: order cities by `2014` gain (`Midland` `+54.4%` at top down to `El Paso` `+4.8%` at bottom), place a wide horizontal stepped colorbar at the top with signed percentage labels, label x-axis years every `2` years, apply `theme_minimal()` without background gridlines, and add a Title-Case title, takeaway subtitle citing `Midland` (`+54.4%`) and `Austin` (`+31.6%`) vs `El Paso` (`+4.8%`) by `2014`, readable axis and legend titles, and a source caption. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: discrete-palettes-binned-color-steps-and-legend-layout-9
+#| echo: false
+learnr2::question(
+  "Polish that stepped-diverging Texas price-index heatmap for publication: order cities by 2014 gain, place a wide horizontal stepped colorbar at the top with signed percentage labels, label x-axis years every 2 years, apply theme_minimal() without gridlines, and add a Title-Case title, takeaway subtitle citing Midland (+54.4%) and Austin (+31.6%) vs El Paso (+4.8%) by 2014, readable axis and legend labels, and a source caption. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: discrete-palettes-binned-color-steps-and-legend-layout-9-answer
+#| echo: true
+#| fig-alt: "Finished stepped-diverging tile heatmap of annual median home price relative to 2007 across 10 Texas markets from 2000 to 2014. Prices held within +/-5% of 2007 through 2011 before surging by 2014 in Midland (+54.4%), Austin (+31.6%), Dallas (+30.2%), and Houston (+29.7%), while El Paso (+4.8%) and McAllen (+6.9%) stayed near flat."
+cities10 <- c(
+  "Austin", "Dallas", "Houston", "San Antonio", "Fort Worth",
+  "El Paso", "Midland", "Corpus Christi", "McAllen", "Arlington"
+)
+
+txhousing |>
+  filter(city %in% cities10, year <= 2014) |>
+  summarize(yr_median = median(median, na.rm = TRUE), .by = c(city, year)) |>
+  mutate(pct_vs_2007 = 100 * (yr_median / yr_median[year == 2007] - 1), .by = city) |>
+  mutate(city = fct_reorder(city, pct_vs_2007 * (year == 2014), .fun = sum)) |>
+  ggplot(aes(x = year, y = city, fill = pct_vs_2007)) +
+  geom_tile(color = "white", linewidth = 0.4) +
+  scale_x_continuous(breaks = seq(2000, 2014, by = 2), expand = c(0, 0)) +
+  scale_fill_binned_diverging(
+    palette = "Blue-Red 3",
+    mid = 0,
+    breaks = c(-40, -20, -5, 5, 20, 40),
+    labels = label_percent(scale = 1, style_positive = "plus"),
+    guide = guide_coloursteps(
+      direction = "horizontal",
+      title.position = "top",
+      barwidth = unit(8, "cm"),
+      barheight = unit(0.35, "cm")
+    )
+  ) +
+  theme_minimal() +
+  theme(
+    legend.position = "top",
+    panel.grid = element_blank()
+  ) +
+  labs(
+    title = "Texas Metro Annual Median Home Price Relative to 2007 Baseline (2000-2014)",
+    subtitle = "Prices held near 2007 levels through 2011 before surging +54.4% in Midland and +31.6% in Austin by 2014",
+    x = "Year",
+    y = NULL,
+    fill = "Price Change vs. 2007 Median",
+    caption = "Source: Texas A&M Real Estate Center via ggplot2::txhousing (annual median of monthly medians)"
+  )
+```
+
+###
+
+A zero-centered binned diverging scale (`Blue-Red 3` via **colorspace**) lets any reader match each city-year tile straight into one of seven signed percentage brackets!
+
+### Exercise 10
+
+Look at your finished stepped-diverging Texas price heatmap in `analysis.html`. Describe what this graphic shows.
+
+```{r}
+#| label: discrete-palettes-binned-color-steps-and-legend-layout-10
+#| echo: false
+learnr2::question(
+  "Look at your finished stepped-diverging Texas price heatmap in analysis.html. Describe what this graphic shows.",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+This tile heatmap shows annual median home prices from `2000` through `2014` relative to each city's `2007` baseline across ten Texas markets, using a stepped blue-to-red diverging colorbar centered at `0%`. Pre-`2006` years sit in blue below `2007` prices, `2008` through `2011` stay pale neutral within roughly `±5%` of `2007`, and `2012` through `2014` turn dark red in booming markets led by `Midland` (`+54.4%`) and `Austin` (`+31.6%`), while `El Paso` (`+4.8%`) and `McAllen` (`+6.9%`) barely move.
+
+###
+
+Notice how `5` to `7` discrete color steps hit the perceptual sweet spot: rich enough to separate regimes, yet coarse enough that every shade on the map can be looked up unambiguously on the top bar.
+
+## Summary
+
+This tutorial covered [Chapter 11: Colour scales and legends](https://ggplot2-book.org/scales-colour.html) from [*ggplot2: Elegant Graphics for Data Analysis*](https://ggplot2-book.org/) by Hadley Wickham, Danielle Navarro, and Thomas Lin Pedersen. You learned how perceptual Hue-Chroma-Luminance (HCL) spaces prevent misleading rainbow artifacts, how continuous scales in **viridisLite**, **scico**, and **colorspace** encode magnitudes and missing values, and how discrete **RColorBrewer** and **ggthemes** scales, binned color steps, and legend layouts communicate cleanly to colorblind readers.
+
+For an interactive guide to HCL color theory and color-vision deficiency simulation in R, read Achim Zeileis et al.'s [*colorspace: A Toolbox for Manipulating and Assessing Colors and Palettes*](https://colorspace.r-forge.r-project.org/articles/colorspace.html) (*Journal of Statistical Software*, 2020) and Fabio Crameri, Grace Shephard, and Philip Heron's [*The misuse of colour in science communication*](https://doi.org/10.1038/s41467-020-19160-7) (*Nature Communications*, 2020).
+
+### Exercise 1
+
+Render one last time. Commit and push.
+
+Open your repo on GitHub, click `analysis.qmd`, and paste the URL of that page below.
+
+```{r}
+#| label: summary-1
+#| echo: false
+learnr2::question(
+  "Render one last time. Commit and push. Open your repo on GitHub, click analysis.qmd, and paste the URL of that page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+Your answer should look like `https://github.com/your-github-username/colour-scales-and-legends/blob/main/analysis.qmd`.
+
+###
+
+Your finished Quarto page pairs a continuous plasma-scaled `msleep` REM graphic (`22` missing species styled cleanly in grey) with a zero-centered binned diverging heatmap of `10` Texas housing markets.
+
+### Exercise 2
+
+Publish your analysis to GitHub Pages. In a bash Terminal, run:
+
+```bash
+quarto publish gh-pages analysis.qmd
+```
+
+Paste the URL of your published page.
+
+```{r}
+#| label: summary-2
+#| echo: false
+learnr2::question(
+  "Publish your analysis to GitHub Pages. In a bash Terminal, run: quarto publish gh-pages analysis.qmd Paste the URL of your published page.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+Your answer should look like `https://your-github-username.github.io/colour-scales-and-legends/`.
+
+###
+
+The next tutorial, "Other Aesthetics," covers size, radius, shape, linewidth, linetype, manual, and identity scales.
+
+## Your Answers
+
+```{r}
+#| label: your-answers-1
+#| echo: false
+learnr2::question(
+  "How many minutes, approximately, did it take you to complete this
+  tutorial? For example, an hour and a half would be 90 minutes.",
+  type = "reflection_editable",
+  validate = "integer"
+)
+```
+
+```{r}
+#| label: your-answers-2
+#| echo: false
+learnr2::download_answers_button(filename_prefix = "colour-scales-and-legends")
+```

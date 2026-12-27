@@ -1,0 +1,1247 @@
+---
+title: "Extending ggplot2"
+subtitle: "Complete themes with %+replace%, custom Stat subclasses (StatChull and StatDensityCommon), hollow and composite Geom subclasses (GeomBarbell), and custom scales and positions."
+format: live-html
+engine: knitr
+toc: true
+toc-depth: 2
+learnr2:
+  ordering: 20
+---
+
+{{< include _extensions/r-wasm/live/_knitr.qmd >}}
+
+```{r}
+#| label: setup
+#| include: false
+knitr::opts_chunk$set(out.width = "90%")
+library(tidyverse)
+library(grid)
+library(palmerpenguins)
+library(scales)
+library(ggthemes)
+```
+
+## Student Information
+
+```{r}
+#| label: student-information-1
+#| echo: false
+learnr2::student_info()
+```
+
+## Introduction
+
+This tutorial covers [Chapter 20: Extending ggplot2](https://ggplot2-book.org/extensions.html) from [*ggplot2: Elegant Graphics for Data Analysis*](https://ggplot2-book.org/) by Hadley Wickham, Danielle Navarro, and Thomas Lin Pedersen. You will learn how to author well-behaved complete themes with `%+replace%` and `complete = TRUE`, register custom theme elements, subclass `Stat` via `compute_group()` (`StatChull`) and `setup_params()` (`StatDensityCommon`), subclass `Geom` via `default_aes`, `setup_data()`, and multi-grob `grid::gList()` composition (`GeomBarbell`), and wrap custom palette scales and `Position` classes. Open this tutorial in Chrome or Edge so its voice questions work.
+
+### Exercise 1
+
+You should be doing this tutorial in a repo named `extending-ggplot2`. If you are not, create one and then connect to it.
+
+Create a new file, `analysis.qmd`, with the title `"Extending ggplot2"` and your name as the author. In a bash Terminal, render it:
+
+```bash
+quarto render analysis.qmd
+```
+
+Open `analysis.html` with Live Server (right-click it in the Explorer → **Open with Live Server**) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to "Render" when we want you to take these steps.
+
+Create a `.gitignore` with `analysis_files` followed by a blank line. Commit and push. Use AI however you like.
+
+If `show_file()` fails, it is probably because you have not yet loaded `library(learnr2)` in the R Terminal.
+
+In the R Terminal, run `show_file(".gitignore")`. CP/CR.
+
+```{r}
+#| label: introduction-1
+#| echo: false
+learnr2::question(
+  "You should be doing this tutorial in a repo named extending-ggplot2. If you are not, create one and then connect to it. Create a new file, analysis.qmd, with the title \"Extending ggplot2\" and your name as the author. In a bash Terminal, render it: quarto render analysis.qmd Open analysis.html with Live Server (right-click it in the Explorer -> Open with Live Server) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to \"Render\" when we want you to take these steps. Create a .gitignore with analysis_files followed by a blank line. Commit and push. Use AI however you like. If show_file() fails, it is probably because you have not yet loaded library(learnr2) in the R Terminal. In the R Terminal, run show_file(\".gitignore\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+analysis_files
+```
+
+###
+
+You do *not* need to publish a CRAN package to benefit from **ggplot2**'s extension architecture: writing a `15`-line `Stat` or `Geom` inside an analysis script often solves domain plotting problems cleaner than dozens of manual data-wrangling workarounds.
+
+### Exercise 2
+
+Add a chunk to `analysis.qmd` that loads **[tidyverse](https://www.tidyverse.org/)**, `grid`, **[palmerpenguins](https://allisonhorst.github.io/palmerpenguins/)**, **[scales](https://scales.r-lib.org/)**, and **[ggthemes](https://jrnold.github.io/ggthemes/)**, with `#| message: false` so startup messages stay out of the rendered page. Add `execute: echo: false` to the YAML header. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: introduction-2
+#| echo: false
+learnr2::question(
+  "Add a chunk to analysis.qmd that loads tidyverse, grid, palmerpenguins, scales, and ggthemes, with #| message: false so startup messages stay out of the rendered page. Add execute: echo: false to the YAML header. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+#| message: false
+library(tidyverse)
+library(grid)
+library(palmerpenguins)
+library(scales)
+library(ggthemes)
+```
+
+###
+
+Most **ggplot2** extensions turned out to be new `Stat` classes paired with existing geoms—because transforming a data frame in R is straightforward and requires zero low-level **grid** code!
+
+## Complete %+replace% themes and custom Stat extensions
+
+Why do `ggplot2::theme_minimal()` and extension themes use `%+replace%` alongside `complete = TRUE` instead of `+`, and how do `compute_group()` and `setup_params()` divide work inside a custom `Stat`? Let's test both on `penguins` and `mpg`.
+
+### Exercise 1
+
+Start a new chunk in `analysis.qmd` that summarizes `drop_na(penguins)` by `species`: print `n = n()`, `hull_vertices = length(chull(bill_length_mm, flipper_length_mm))` (the number of outer perimeter points defining each species' 2D convex hull), and `bw_flipper = round(bw.nrd0(flipper_length_mm), 2)` (Silverman's rule-of-thumb kernel bandwidth). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: complete-replace-themes-and-custom-stat-extensions-1
+#| echo: false
+learnr2::question(
+  "Start a new chunk in analysis.qmd that summarizes drop_na(penguins) by species, printing n, hull_vertices = length(chull(bill_length_mm, flipper_length_mm)), and bw_flipper = round(bw.nrd0(flipper_length_mm), 2). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: complete-replace-themes-and-custom-stat-extensions-1-answer
+#| echo: true
+penguins |>
+  drop_na() |>
+  summarize(
+    n = n(),
+    hull_vertices = length(chull(bill_length_mm, flipper_length_mm)),
+    bw_flipper = round(bw.nrd0(flipper_length_mm), 2),
+    .by = species
+  )
+```
+
+###
+
+`grDevices::chull()` reduces `146` `Adelie`, `119` `Gentoo`, and `68` `Chinstrap` birds down to `8`–`11` outer boundary vertices each, while per-species `bw.nrd0()` bandwidths differ across groups (`1.9` to `2.3` mm)—motivating both `StatChull` and `StatDensityCommon`!
+
+### Exercise 2
+
+Write a complete theme constructor `theme_slate_card <- function(base_size = 11, paper = "#f8fafc", ...)` using `theme_classic(base_size = base_size, ...) %+replace% theme(plot.background = element_rect(fill = paper, color = NA), axis.line.x = element_line(color = "#1d4ed8", linewidth = 0.7), axis.line.y = element_line(color = "#0f766e", linewidth = 0.7), complete = TRUE)`. Verify why `complete = TRUE` matters by plotting `mpg` (`displ` vs `hwy`) with `+ theme_slate_card() + theme(axis.line = element_blank())`—confirming that both colored axis lines disappear cleanly as fallback defaults! Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: complete-replace-themes-and-custom-stat-extensions-2
+#| echo: false
+learnr2::question(
+  "Define theme_slate_card(base_size = 11, paper = \"#f8fafc\", ...) using %+replace% and complete = TRUE with colored x/y axis lines, then test ggplot(mpg, aes(x = displ, y = hwy)) + geom_point() + theme_slate_card() + theme(axis.line = element_blank()) to verify parent-element override works. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: complete-replace-themes-and-custom-stat-extensions-2-answer
+#| echo: true
+#| fig-alt: "Scatterplot of highway mpg vs displacement styled with theme_slate_card(complete = TRUE) plus theme(axis.line = element_blank()), proving complete = TRUE treats specific axis.line.x/y settings as overridable fallbacks."
+theme_slate_card <- function(base_size = 11, paper = "#f8fafc", ...) {
+  theme_classic(base_size = base_size, ...) %+replace%
+    theme(
+      plot.background = element_rect(fill = paper, color = NA),
+      axis.line.x = element_line(color = "#1d4ed8", linewidth = 0.7),
+      axis.line.y = element_line(color = "#0f766e", linewidth = 0.7),
+      complete = TRUE
+    )
+}
+
+ggplot(mpg, aes(x = displ, y = hwy)) +
+  geom_point(alpha = 0.7) +
+  theme_slate_card() +
+  theme(axis.line = element_blank())
+```
+
+###
+
+Had you omitted `complete = TRUE`, `theme(axis.line = element_blank())` would *fail* to erase `axis.line.x` and `axis.line.y` because non-complete themes apply specific-beats-general user rules instead of fallback rules!
+
+### Exercise 3
+
+Extension packages can even add brand-new nodes to **ggplot2**'s theme tree via `register_theme_elements()` (always prefixed with the package name to prevent namespace collisions!). Register `mypkg.watermark = element_text(color = "grey55", hjust = 0.98, vjust = 0.04)` inheriting from `"text"` via `el_def()`, verify it exists in `get_element_tree()[["mypkg.watermark"]]`, and immediately call `reset_theme_settings()` to clean up! Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: complete-replace-themes-and-custom-stat-extensions-3
+#| echo: false
+learnr2::question(
+  "Call register_theme_elements() to register mypkg.watermark with el_def(class = \"element_text\", inherit = \"text\"), print get_element_tree()[[\"mypkg.watermark\"]], and call reset_theme_settings() immediately afterward. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: complete-replace-themes-and-custom-stat-extensions-3-answer
+#| echo: true
+register_theme_elements(
+  mypkg.watermark = element_text(color = "grey55", hjust = 0.98, vjust = 0.04),
+  element_tree = list(
+    mypkg.watermark = el_def(class = "element_text", inherit = "text")
+  )
+)
+
+print(get_element_tree()[["mypkg.watermark"]])
+reset_theme_settings()
+```
+
+###
+
+In a real extension package, place `register_theme_elements()` inside `.onLoad()` so your prefixed element works even when callers invoke a function with `::` without attaching the package!
+
+### Exercise 4
+
+In your own words, explain why custom theme constructors need `%+replace%` and `complete = TRUE`, describe how `compute_layer()`, `compute_panel()`, and `compute_group()` delegate work in a `Stat`, and explain why `setup_params()` is needed for cross-group parameters.
+
+```{r}
+#| label: complete-replace-themes-and-custom-stat-extensions-4
+#| echo: false
+learnr2::question(
+  "In your own words, explain why custom theme constructors need %+replace% and complete = TRUE, describe how compute_layer(), compute_panel(), and compute_group() delegate work in a Stat, and explain why setup_params() is needed for cross-group parameters.",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+`%+replace%` replaces an element wholesale instead of merging sub-fields, while `complete = TRUE` marks every setting as a fallback default so users can still override parent elements like `axis.line` cleanly. Inside a `Stat`, `compute_layer()` splits rows by `PANEL` to call `compute_panel()`, which splits rows by `group` to call `compute_group()`—meaning `compute_group()` sees only *one* group at a time, so any shared parameter spanning all groups (like a common density bandwidth) must be calculated up front inside `setup_params()`.
+
+###
+
+Let's implement `StatChull`, `StatDensityCommon`, and `GeomPolygonHollow` step by step!
+
+### Exercise 5
+
+Create `StatChull` (`ggproto("StatChull", Stat, required_aes = c("x", "y"), compute_group = function(data, scales) data[chull(data$x, data$y), , drop = FALSE])`) and its layer constructor `stat_chull()` (`geom = "polygon"`), and test `stat_chull(fill = NA, linewidth = 0.8)` over `geom_point()` on `mpg` (`displ` vs `hwy` colored by `drv`). Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: complete-replace-themes-and-custom-stat-extensions-5
+#| echo: false
+learnr2::question(
+  "Define StatChull and stat_chull(mapping = NULL, data = NULL, geom = \"polygon\", ...) wrapping layer(stat = StatChull, ...), and test stat_chull(fill = NA, linewidth = 0.8) + geom_point() on mpg (displ vs hwy colored by drv). Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: complete-replace-themes-and-custom-stat-extensions-5-answer
+#| echo: true
+#| fig-alt: "Scatterplot of highway mpg against engine displacement colored across 4, f, and r drivetrains enclosed inside tight hollow convex-hull polygons computed per drivetrain by StatChull."
+StatChull <- ggproto("StatChull", Stat,
+  required_aes = c("x", "y"),
+  compute_group = function(data, scales) {
+    data[chull(data$x, data$y), , drop = FALSE]
+  }
+)
+
+stat_chull <- function(mapping = NULL, data = NULL, geom = "polygon",
+                       position = "identity", na.rm = FALSE,
+                       show.legend = NA, inherit.aes = TRUE, ...) {
+  layer(
+    stat = StatChull,
+    data = data,
+    mapping = mapping,
+    geom = geom,
+    position = position,
+    show.legend = show.legend,
+    inherit.aes = inherit.aes,
+    params = list(na.rm = na.rm, ...)
+  )
+}
+
+ggplot(mpg, aes(x = displ, y = hwy, color = drv)) +
+  stat_chull(fill = NA, linewidth = 0.8) +
+  geom_point(size = 2) +
+  scale_color_colorblind() +
+  theme_minimal()
+```
+
+###
+
+Notice `drop = FALSE` inside `data[chull(data$x, data$y), , drop = FALSE]`—always include `drop = FALSE` when subsetting data frames in extension code so a `1`-row degenerate group stays a `data.frame` instead of collapsing into a vector!
+
+### Exercise 6
+
+Now build `StatDensityCommon` using `setup_params(data, params)` to average `bw.nrd0` across all `data$group` subsets whenever `is.null(params$bandwidth)`, passing `bandwidth` into `compute_group(data, scales, bandwidth = 1)`. Test `stat_density_common(linewidth = 0.9)` on `drop_na(penguins)` (`flipper_length_mm` colored by `species`). Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: complete-replace-themes-and-custom-stat-extensions-6
+#| echo: false
+learnr2::question(
+  "Define StatDensityCommon with setup_params(data, params) computing the mean per-group bw.nrd0 bandwidth when bandwidth is NULL and compute_group(data, scales, bandwidth = 1) returning density(data$x, bw = bandwidth) coordinates, wrap it in stat_density_common(), and plot flipper_length_mm colored by species on drop_na(penguins). Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: complete-replace-themes-and-custom-stat-extensions-6-answer
+#| echo: true
+#| fig-alt: "Three kernel density curves of penguin flipper length across Adelie, Chinstrap, and Gentoo estimated using a single shared cross-group bandwidth (2.09 mm) chosen automatically inside StatDensityCommon$setup_params()."
+StatDensityCommon <- ggproto("StatDensityCommon", Stat,
+  required_aes = "x",
+  setup_params = function(data, params) {
+    if (is.null(params$bandwidth)) {
+      groups <- split(data$x, data$group)
+      params$bandwidth <- mean(vapply(groups, bw.nrd0, numeric(1)))
+    }
+    params
+  },
+  compute_group = function(data, scales, bandwidth = 1) {
+    d <- density(data$x, bw = bandwidth)
+    data.frame(x = d$x, y = d$y)
+  }
+)
+
+stat_density_common <- function(mapping = NULL, data = NULL, geom = "line",
+                                position = "identity", na.rm = FALSE,
+                                show.legend = NA, inherit.aes = TRUE,
+                                bandwidth = NULL, ...) {
+  layer(
+    stat = StatDensityCommon,
+    data = data,
+    mapping = mapping,
+    geom = geom,
+    position = position,
+    show.legend = show.legend,
+    inherit.aes = inherit.aes,
+    params = list(bandwidth = bandwidth, na.rm = na.rm, ...)
+  )
+}
+
+penguins |>
+  drop_na() |>
+  ggplot(aes(x = flipper_length_mm, color = species)) +
+  stat_density_common(linewidth = 0.95) +
+  scale_color_colorblind() +
+  theme_minimal()
+```
+
+###
+
+Look how clean that stateless `params` handoff is: `setup_params()` returns a modified `params` list containing `bandwidth`, and **ggplot2** automatically matches `params$bandwidth` onto the `bandwidth` argument of `compute_group()`!
+
+### Exercise 7
+
+Having to type `fill = NA` every time we call `stat_chull()` is annoying because `GeomPolygon` defaults to solid grey fill with no border! Subclass `GeomPolygon` into `GeomPolygonHollow` (`default_aes = modifyList(GeomPolygon$default_aes, aes(colour = "grey20", fill = NA, linewidth = 0.7))`) and pair it with `StatChull` inside a user-friendly `geom_chull()` constructor! Test `geom_chull() + geom_point()` with zero extra arguments on `mpg` (`displ` vs `hwy`). Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: complete-replace-themes-and-custom-stat-extensions-7
+#| echo: false
+learnr2::question(
+  "Define GeomPolygonHollow subclassing GeomPolygon with hollow default_aes (colour = \"grey20\", fill = NA, linewidth = 0.7), write geom_chull() pairing GeomPolygonHollow and StatChull, and test ggplot(mpg, aes(x = displ, y = hwy)) + geom_chull() + geom_point(). Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: complete-replace-themes-and-custom-stat-extensions-7-answer
+#| echo: true
+#| fig-alt: "Scatterplot of highway mpg vs displacement enclosed inside a crisp hollow outer convex hull drawn out-of-the-box by geom_chull() without needing manual fill = NA overrides."
+StatChull <- ggproto("StatChull", Stat,
+  required_aes = c("x", "y"),
+  compute_group = function(data, scales) {
+    data[chull(data$x, data$y), , drop = FALSE]
+  }
+)
+
+GeomPolygonHollow <- ggproto("GeomPolygonHollow", GeomPolygon,
+  default_aes = modifyList(
+    GeomPolygon$default_aes,
+    aes(colour = "grey20", fill = NA, linewidth = 0.7)
+  )
+)
+
+geom_chull <- function(mapping = NULL, data = NULL, stat = StatChull,
+                       position = "identity", na.rm = FALSE,
+                       show.legend = NA, inherit.aes = TRUE, ...) {
+  layer(
+    geom = GeomPolygonHollow,
+    stat = stat,
+    data = data,
+    mapping = mapping,
+    position = position,
+    show.legend = show.legend,
+    inherit.aes = inherit.aes,
+    params = list(na.rm = na.rm, ...)
+  )
+}
+
+ggplot(mpg, aes(x = displ, y = hwy)) +
+  geom_chull() +
+  geom_point(alpha = 0.65) +
+  theme_minimal()
+```
+
+###
+
+Using `modifyList(GeomPolygon$default_aes, ...)` preserves every upstream default aesthetic (`linetype`, `alpha`, `subgroup`) automatically across future **ggplot2** releases!
+
+### Exercise 8
+
+Build a rough `geom_chull()` morphometric territory plot on `drop_na(penguins)` (`bill_length_mm` vs `flipper_length_mm`, `color = species`, `fill = species`) with translucent hull shading (`alpha = 0.16`) and individual bird observations. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: complete-replace-themes-and-custom-stat-extensions-8
+#| echo: false
+learnr2::question(
+  "Apply geom_chull(alpha = 0.16) + geom_point() to drop_na(penguins) (bill_length_mm vs flipper_length_mm colored and filled by species). Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: complete-replace-themes-and-custom-stat-extensions-8-answer
+#| echo: true
+#| fig-alt: "Scatterplot of penguin flipper length vs bill length across Adelie, Chinstrap, and Gentoo enclosed within translucent shaded convex-hull polygons computed by geom_chull()."
+StatChull <- ggproto("StatChull", Stat,
+  required_aes = c("x", "y"),
+  compute_group = function(data, scales) {
+    data[chull(data$x, data$y), , drop = FALSE]
+  }
+)
+
+GeomPolygonHollow <- ggproto("GeomPolygonHollow", GeomPolygon,
+  default_aes = modifyList(
+    GeomPolygon$default_aes,
+    aes(colour = "grey20", fill = NA, linewidth = 0.75)
+  )
+)
+
+geom_chull <- function(mapping = NULL, data = NULL, stat = StatChull,
+                       position = "identity", na.rm = FALSE,
+                       show.legend = NA, inherit.aes = TRUE, ...) {
+  layer(
+    geom = GeomPolygonHollow, stat = stat, data = data, mapping = mapping,
+    position = position, show.legend = show.legend, inherit.aes = inherit.aes,
+    params = list(na.rm = na.rm, ...)
+  )
+}
+
+penguins |>
+  drop_na() |>
+  ggplot(aes(x = bill_length_mm, y = flipper_length_mm, color = species, fill = species)) +
+  geom_chull(alpha = 0.16) +
+  geom_point(size = 2)
+```
+
+###
+
+Unlike `stat_ellipse()` (which assumes Gaussian ellipticity and leaves `~5%`–`10%` of birds outside), `geom_chull()` traces the exact empirical convex envelope around `100%` of each species!
+
+### Exercise 9
+
+Combine your custom complete theme (`theme_editorial()`, built with `%+replace%` and `complete = TRUE`) and `geom_chull()` to polish that `drop_na(penguins)` convex-hull graphic (`faceted` by `sex` or pooled with `shape = species`)—let's facet across `sex` (`Female` vs `Male`) to prove that `StatChull` works out-of-the-box with faceting too! Style with `scale_color_colorblind()`, `scale_fill_colorblind()`, top legend, Title-Case title, takeaway subtitle, readable axis labels, and source caption. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: complete-replace-themes-and-custom-stat-extensions-9
+#| echo: false
+learnr2::question(
+  "Polish the geom_chull() penguins plot faceted by sex (Female vs Male) using a custom %+replace% complete theme theme_editorial(), Okabe-Ito color/fill scales, top legend, and a Title-Case title, takeaway subtitle, axis labels, and source caption. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: complete-replace-themes-and-custom-stat-extensions-9-answer
+#| echo: true
+#| fig-alt: "Finished two-panel scatterplot of penguin flipper length vs bill length faceted into Female and Male, styled with custom theme_editorial() and enclosed in zero-overlap convex hulls via geom_chull() across Adelie, Chinstrap, and Gentoo."
+theme_editorial <- function(base_size = 11, paper = "#f8fafc", ...) {
+  theme_minimal(base_size = base_size, ...) %+replace%
+    theme(
+      plot.title.position = "plot",
+      plot.caption.position = "plot",
+      plot.background = element_rect(fill = paper, color = NA),
+      plot.margin = margin(12, 14, 10, 12),
+      plot.title = element_text(face = "bold", size = base_size * 1.2, color = "#0f172a", margin = margin(b = 3)),
+      plot.subtitle = element_text(size = base_size * 0.9, color = "#475569", margin = margin(b = 10)),
+      plot.caption = element_text(size = base_size * 0.78, color = "#64748b", hjust = 0, margin = margin(t = 8)),
+      panel.background = element_rect(fill = "white", color = NA),
+      panel.border = element_rect(fill = NA, color = "#cbd5e1", linewidth = 0.6),
+      panel.grid.minor = element_blank(),
+      strip.background = element_rect(fill = "#0f172a", color = NA),
+      strip.text = element_text(color = "white", face = "bold", size = base_size * 0.9, margin = margin(4, 6, 4, 6)),
+      legend.position = "top",
+      complete = TRUE
+    )
+}
+
+StatChull <- ggproto("StatChull", Stat,
+  required_aes = c("x", "y"),
+  compute_group = function(data, scales) {
+    data[chull(data$x, data$y), , drop = FALSE]
+  }
+)
+
+GeomPolygonHollow <- ggproto("GeomPolygonHollow", GeomPolygon,
+  default_aes = modifyList(
+    GeomPolygon$default_aes,
+    aes(colour = "grey20", fill = NA, linewidth = 0.8)
+  )
+)
+
+geom_chull <- function(mapping = NULL, data = NULL, stat = StatChull,
+                       position = "identity", na.rm = FALSE,
+                       show.legend = NA, inherit.aes = TRUE, ...) {
+  layer(
+    geom = GeomPolygonHollow, stat = stat, data = data, mapping = mapping,
+    position = position, show.legend = show.legend, inherit.aes = inherit.aes,
+    params = list(na.rm = na.rm, ...)
+  )
+}
+
+penguins |>
+  drop_na() |>
+  mutate(sex = str_to_title(as.character(sex))) |>
+  ggplot(aes(x = bill_length_mm, y = flipper_length_mm, color = species, fill = species)) +
+  geom_chull(alpha = 0.18) +
+  geom_point(size = 2, alpha = 0.85) +
+  scale_color_colorblind(name = "Species") +
+  scale_fill_colorblind(name = "Species") +
+  facet_wrap(~ sex) +
+  theme_editorial() +
+  labs(
+    title = "Within Each Sex, Empirical Convex Hulls Separate All Three Penguin Species",
+    subtitle = "Custom geom_chull() and theme_editorial() reveal zero hull overlap between Adelie, Chinstrap, and Gentoo inside Female or Male panels",
+    x = "Bill Length (mm)",
+    y = "Flipper Length (mm)",
+    caption = "Source: Gorman, Williams, and Fraser (2014) via palmerpenguins::penguins (n = 333; hulls via custom StatChull)"
+  )
+```
+
+###
+
+Look at that payoff: in the pooled chart, large male `Adelie` bills slightly grazed small female `Chinstrap` bills—once faceted by `sex`, all six convex hulls become **100% disjoint**!
+
+### Exercise 10
+
+Look at your finished `geom_chull()` + `theme_editorial()` graphic in `analysis.html`. Describe what this graphic shows.
+
+```{r}
+#| label: complete-replace-themes-and-custom-stat-extensions-10
+#| echo: false
+learnr2::question(
+  "Look at your finished geom_chull() + theme_editorial() graphic in analysis.html. Describe what this graphic shows.",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+This two-panel figure plots flipper length against bill length separately for `Female` and `Male` penguins, wrapping each species (`Adelie`, `Chinstrap`, `Gentoo`) inside its exact outer convex-hull polygon via `geom_chull()` and styling panels with `theme_editorial()`. Controlling for sexual dimorphism (males shift upward and rightward in every species) eliminates all cross-species overlap, leaving three completely separate morphometric polygons inside both panels.
+
+###
+
+Next let's build re-parameterized geoms (`setup_data()`), multi-geom composites (`GeomBarbell`), custom scales, and custom `Position` classes!
+
+### Exercise 11
+
+Commit `analysis.qmd` with the message below, and push.
+
+```default
+Implement complete %+replace% theme and StatChull extensions
+```
+
+In the bash Terminal, run `git log --oneline -3`. CP/CR.
+
+```{r}
+#| label: complete-replace-themes-and-custom-stat-extensions-11
+#| echo: false
+learnr2::question(
+  "Commit analysis.qmd with the message below, and push. Implement complete %+replace% theme and StatChull extensions In the bash Terminal, run git log --oneline -3. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+extending-ggplot2 $ git log --oneline -3
+7b31a54 Implement complete %+replace% theme and StatChull extensions
+2c09d18 Initial setup with analysis.qmd and .gitignore
+```
+
+###
+
+When is a `Stat` not enough and a custom `Geom` required? Whenever you want polar/alternative input aesthetics (`setup_data()`), composite marks combining multiple primitives (`GeomSegment` + `GeomPoint`), or custom **grid** grobs!
+
+## Re-parameterized geoms, composite GeomBarbell, and custom scales and positions
+
+Just as stats cascade `compute_layer()` $\to$ `compute_panel()` $\to$ `compute_group()`, geoms cascade `draw_layer()` $\to$ `draw_panel()` $\to$ `draw_group()`—and `draw_panel()` can combine multiple existing geoms inside `grid::gList()`!
+
+### Exercise 1
+
+Start a new chunk at the bottom of `analysis.qmd` that summarizes `mpg` mean highway mileage in `1999` and `2008` across all `15` `manufacturer`s (`y1999`, `y2008`, `diff = round(y2008 - y1999, 1)`), printing the top `3` gainers and bottom `3` decliners. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: re-parameterized-geoms-composite-geombarbell-and-custom-scales-and-positions-1
+#| echo: false
+learnr2::question(
+  "Start a new chunk at the bottom of analysis.qmd computing 1999 vs 2008 mean hwy across all 15 manufacturers in mpg (y1999, y2008, diff = round(y2008 - y1999, 1)), printing the 3 largest gainers and 3 largest decliners. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: re-parameterized-geoms-composite-geombarbell-and-custom-scales-and-positions-1-answer
+#| echo: true
+mpg |>
+  summarize(hwy = mean(hwy), .by = c(manufacturer, year)) |>
+  pivot_wider(names_from = year, values_from = hwy, names_prefix = "y") |>
+  mutate(
+    across(c(y1999, y2008), \(x) round(x, 1)),
+    diff = round(y2008 - y1999, 1)
+  ) |>
+  arrange(desc(diff)) |>
+  slice(c(1:3, (n() - 2):n()))
+```
+
+###
+
+`Land Rover` (`15.0` $\to$ `18.0` mpg, `+3.0`), `Honda` (`31.6` $\to$ `33.8` mpg, `+2.2`), and `Nissan` (`+2.1` mpg) posted the biggest decade gains, while `Volkswagen` (`29.7` $\to$ `28.5`, `-1.2` as `1999` diesels gave way to bigger `2008` engines) and `Jeep` (`-1.2` mpg) slipped!
+
+### Exercise 2
+
+First test re-parameterizing an existing geom via `setup_data()`: subclass `GeomSegment` into `GeomSpike` (`required_aes = c("x", "y", "angle", "radius")`, `setup_data = function(data, params) transform(data, xend = x + cos(angle) * radius, yend = y + sin(angle) * radius)`) + `geom_spike()`, and draw `12` outward spokes around a circle (`coord_fixed()`). Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: re-parameterized-geoms-composite-geombarbell-and-custom-scales-and-positions-2
+#| echo: false
+learnr2::question(
+  "Define GeomSpike subclassing GeomSegment with required_aes = c(\"x\", \"y\", \"angle\", \"radius\") and setup_data() computing xend and yend from angle and radius, wrap it in geom_spike(), and draw 12 spokes with coord_fixed(). Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: re-parameterized-geoms-composite-geombarbell-and-custom-scales-and-positions-2-answer
+#| echo: true
+#| fig-alt: "Twelve-spoke vector fan along x = 1..12 rotating through 360 degrees with growing radius from 0.4 to 1.8, rendered via GeomSpike$setup_data() delegating to GeomSegment."
+GeomSpike <- ggproto("GeomSpike", GeomSegment,
+  required_aes = c("x", "y", "angle", "radius"),
+  setup_data = function(data, params) {
+    transform(
+      data,
+      xend = x + cos(angle) * radius,
+      yend = y + sin(angle) * radius
+    )
+  }
+)
+
+geom_spike <- function(mapping = NULL, data = NULL, stat = "identity",
+                       position = "identity", ..., na.rm = FALSE,
+                       show.legend = NA, inherit.aes = TRUE) {
+  layer(
+    data = data, mapping = mapping, geom = GeomSpike, stat = stat,
+    position = position, show.legend = show.legend, inherit.aes = inherit.aes,
+    params = list(na.rm = na.rm, ...)
+  )
+}
+
+tibble(
+  x = 1:12,
+  y = 0,
+  angle = seq(0, 2 * pi, length.out = 12),
+  radius = seq(0.4, 1.8, length.out = 12)
+) |>
+  ggplot(aes(x = x, y = y, angle = angle, radius = radius)) +
+  geom_spike(color = "#1d4ed8", linewidth = 0.9) +
+  coord_fixed() +
+  theme_minimal()
+```
+
+###
+
+`GeomSpike` needed zero `draw_panel()` code—once `setup_data()` computed `xend` and `yend`, inherited `GeomSegment` handled arrows, linetypes, coordinate transforms, and legends automatically!
+
+### Exercise 3
+
+Next build a custom `Position` subclass (`PositionJitterNormal` + `position_jitternormal(sd_x = 0.12, sd_y = 0.12)`) using `ggplot2::transform_position()` so discrete grid ties scatter in natural circular Gaussian clouds instead of sharp-edged uniform rectangles! Test `position_jitternormal()` with `set.seed(1)` on `mpg` (`factor(cyl)` vs `drv`). Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: re-parameterized-geoms-composite-geombarbell-and-custom-scales-and-positions-3
+#| echo: false
+learnr2::question(
+  "Define PositionJitterNormal subclassing Position (setup_params reading self$sd_x and self$sd_y, compute_layer calling transform_position() with rnorm offsets) and position_jitternormal(sd_x = 0.12, sd_y = 0.12), then plot drv against factor(cyl) on mpg with set.seed(1). Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: re-parameterized-geoms-composite-geombarbell-and-custom-scales-and-positions-3-answer
+#| echo: true
+#| fig-alt: "Gaussian-jittered dot matrix of drivetrain (4, f, r) against cylinder count (4, 5, 6, 8) on mpg using custom PositionJitterNormal, forming soft circular clusters at each populated grid intersection."
+PositionJitterNormal <- ggproto("PositionJitterNormal", Position,
+  required_aes = c("x", "y"),
+  setup_params = function(self, data) {
+    list(sd_x = self$sd_x, sd_y = self$sd_y)
+  },
+  compute_layer = function(data, params, layout) {
+    add_norm <- function(sd_val) function(v) v + rnorm(length(v), sd = sd_val)
+    transform_position(data, trans_x = add_norm(params$sd_x), trans_y = add_norm(params$sd_y))
+  }
+)
+
+position_jitternormal <- function(sd_x = 0.12, sd_y = 0.12) {
+  ggproto(NULL, PositionJitterNormal, sd_x = sd_x, sd_y = sd_y)
+}
+
+set.seed(1)
+ggplot(mpg, aes(x = factor(cyl), y = drv, color = drv)) +
+  geom_point(position = position_jitternormal(0.11, 0.11), alpha = 0.75, size = 2.1) +
+  scale_color_colorblind(guide = "none") +
+  theme_minimal()
+```
+
+###
+
+Notice why `transform_position()` beats manually adding noise to `data$x`: `transform_position()` automatically shifts `xmin`, `xmax`, and `xend` alongside `x` so segments and error bars move together coherently!
+
+### Exercise 4
+
+Test wrapping a custom corporate or scientific color palette into a `scale_color_*()` constructor via `discrete_scale(aesthetics = aesthetics, palette = ...)`: define `ocean_pal <- function(n) grDevices::hcl.colors(n, palette = "TealGrn")` and `scale_fill_ocean <- function(..., aesthetics = "fill") discrete_scale(aesthetics = aesthetics, palette = ocean_pal, ...)`, testing it on `mpg` (`class` vs `hwy` violins). Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: re-parameterized-geoms-composite-geombarbell-and-custom-scales-and-positions-4
+#| echo: false
+learnr2::question(
+  "Define ocean_pal(n) returning grDevices::hcl.colors(n, palette = \"TealGrn\") and scale_fill_ocean(..., aesthetics = \"fill\") calling discrete_scale(aesthetics = aesthetics, palette = ocean_pal, ...), and test it on geom_violin() of hwy across class on mpg. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: re-parameterized-geoms-composite-geombarbell-and-custom-scales-and-positions-4-answer
+#| echo: true
+#| fig-alt: "Violin plot of highway mpg across seven vehicle classes shaded across a 7-step TealGrn HCL ramp via a custom scale_fill_ocean() discrete_scale() wrapper."
+ocean_pal <- function(n) {
+  grDevices::hcl.colors(n, palette = "TealGrn")
+}
+
+scale_fill_ocean <- function(..., aesthetics = "fill") {
+  discrete_scale(aesthetics = aesthetics, palette = ocean_pal, ...)
+}
+
+ggplot(mpg, aes(x = hwy, y = class, fill = class)) +
+  geom_violin(show.legend = FALSE, alpha = 0.85) +
+  scale_fill_ocean() +
+  theme_minimal()
+```
+
+###
+
+Exposing `aesthetics = "fill"` as an argument lets callers pass `scale_fill_ocean(aesthetics = c("colour", "fill"))` to style borders and fills simultaneously!
+
+### Exercise 5
+
+In your own words, list the three situations that require a custom `Geom` rather than a `Stat`, contrast `setup_data()` re-parameterization against `draw_panel()` multi-geom composition with `grid::gList()`, and explain what `discrete_scale()` requires for a custom palette wrapper.
+
+```{r}
+#| label: re-parameterized-geoms-composite-geombarbell-and-custom-scales-and-positions-5
+#| echo: false
+learnr2::question(
+  "In your own words, list the three situations that require a custom Geom rather than a Stat, contrast setup_data() re-parameterization against draw_panel() multi-geom composition with grid::gList(), and explain what discrete_scale() requires for a custom palette wrapper.",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+You need a custom `Geom` when output cannot be expressed in an existing geom's columns, when one layer must combine marks from multiple geoms, or when drawing requires brand-new **grid** grobs. `setup_data()` rewrites input columns (`angle`, `radius` $\to$ `xend`, `yend`) so an inherited parent geom can draw them, whereas `draw_panel()` invokes multiple `Geom*$draw_panel()` methods and bundles their returned grobs inside `grid::gList()`—and `discrete_scale()` needs only the target `aesthetics` name and a `palette = function(n)` returning `n` colors.
+
+###
+
+Now let's build Chapter 20's signature composite geom: `GeomBarbell`!
+
+### Exercise 6
+
+Define `GeomBarbell` (`required_aes = c("x", "y", "xend", "yend")`, `default_aes` combining line and point defaults, and `draw_panel()` returning `grid::gList(GeomSegment$draw_panel(data, panel_params, coord, ...), GeomPoint$draw_panel(pt1, panel_params, coord, ...), GeomPoint$draw_panel(pt2, panel_params, coord, ...))`) + `geom_barbell()`, and test it on a `6`-row synthetic diagonal tibble. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: re-parameterized-geoms-composite-geombarbell-and-custom-scales-and-positions-6
+#| echo: false
+learnr2::question(
+  "Define GeomBarbell combining GeomSegment$draw_panel() with two GeomPoint$draw_panel() calls inside grid::gList(), wrap it in geom_barbell(), and test it on a 6-row data frame. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: re-parameterized-geoms-composite-geombarbell-and-custom-scales-and-positions-6-answer
+#| echo: true
+#| fig-alt: "Six connected barbell segments with solid dots at both endpoints rendered via a single geom_barbell() composite layer."
+GeomBarbell <- ggproto("GeomBarbell", Geom,
+  required_aes = c("x", "y", "xend", "yend"),
+  default_aes = aes(
+    colour = "black", linewidth = 0.7, size = 2.6,
+    linetype = 1, shape = 19, fill = NA, alpha = NA, stroke = 0.8
+  ),
+  draw_panel = function(data, panel_params, coord, ...) {
+    pt1 <- transform(data)
+    pt2 <- transform(data, x = xend, y = yend)
+    grid::gList(
+      GeomSegment$draw_panel(data, panel_params, coord, ...),
+      GeomPoint$draw_panel(pt1, panel_params, coord, ...),
+      GeomPoint$draw_panel(pt2, panel_params, coord, ...)
+    )
+  }
+)
+
+geom_barbell <- function(mapping = NULL, data = NULL, stat = "identity",
+                         position = "identity", ..., na.rm = FALSE,
+                         show.legend = NA, inherit.aes = TRUE) {
+  layer(
+    data = data, mapping = mapping, stat = stat, geom = GeomBarbell,
+    position = position, show.legend = show.legend, inherit.aes = inherit.aes,
+    params = list(na.rm = na.rm, ...)
+  )
+}
+
+tibble(x = 1:6, xend = 3:8, y = 1:6, yend = 1:6) |>
+  ggplot(aes(x = x, y = y, xend = xend, yend = yend)) +
+  geom_barbell(color = "#1e3a8a") +
+  theme_minimal()
+```
+
+###
+
+Because `GeomSegment` and `GeomPoint` are stateless `ggproto` objects, `GeomBarbell$draw_panel()` can call both directly without inheriting from either one!
+
+### Exercise 7
+
+Make `GeomBarbell` *directional* for before-versus-after comparisons (`1999` $\to$ `2008`)! Modify `pt1` inside `GeomBarbell$draw_panel()` (`pt1 <- transform(data, shape = 21, fill = "white")`) and enlarge `pt2` (`pt2 <- transform(data, x = xend, y = yend, shape = 19, size = size * 1.2)`) so every barbell automatically starts with a hollow white-centered ring (`1999`) and ends with a bold solid dot (`2008`)! Test on the top `5` `mpg` manufacturers. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: re-parameterized-geoms-composite-geombarbell-and-custom-scales-and-positions-7
+#| echo: false
+learnr2::question(
+  "Update GeomBarbell$draw_panel() so pt1 draws a hollow white-centered ring (shape = 21, fill = \"white\") and pt2 draws an enlarged solid dot (shape = 19, size = size * 1.2), and test geom_barbell() on 5 mpg manufacturers' 1999-to-2008 mean hwy. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: re-parameterized-geoms-composite-geombarbell-and-custom-scales-and-positions-7-answer
+#| echo: true
+#| fig-alt: "Directional barbell plot of 1999 (hollow ring) to 2008 (solid dot) mean highway mpg across Audi, Chevrolet, Dodge, Ford, and Honda."
+GeomBarbell <- ggproto("GeomBarbell", Geom,
+  required_aes = c("x", "y", "xend", "yend"),
+  default_aes = aes(
+    colour = "black", linewidth = 0.85, size = 2.8,
+    linetype = 1, shape = 19, fill = NA, alpha = NA, stroke = 0.9
+  ),
+  draw_panel = function(data, panel_params, coord, ...) {
+    pt1 <- transform(data, shape = 21, fill = "white")
+    pt2 <- transform(data, x = xend, y = yend, shape = 19, size = size * 1.2)
+    grid::gList(
+      GeomSegment$draw_panel(data, panel_params, coord, ...),
+      GeomPoint$draw_panel(pt1, panel_params, coord, ...),
+      GeomPoint$draw_panel(pt2, panel_params, coord, ...)
+    )
+  }
+)
+
+geom_barbell <- function(mapping = NULL, data = NULL, stat = "identity",
+                         position = "identity", ..., na.rm = FALSE,
+                         show.legend = NA, inherit.aes = TRUE) {
+  layer(
+    data = data, mapping = mapping, stat = stat, geom = GeomBarbell,
+    position = position, show.legend = show.legend, inherit.aes = inherit.aes,
+    params = list(na.rm = na.rm, ...)
+  )
+}
+
+mpg |>
+  summarize(hwy = mean(hwy), .by = c(manufacturer, year)) |>
+  pivot_wider(names_from = year, values_from = hwy, names_prefix = "y") |>
+  slice(1:5) |>
+  ggplot(aes(x = y1999, xend = y2008, y = manufacturer, yend = manufacturer)) +
+  geom_barbell(color = "#0f766e") +
+  theme_minimal()
+```
+
+###
+
+Drawing `pt1` *after* `GeomSegment` with `fill = "white"` masks the segment tip cleanly inside the hollow `1999` ring—an instant visual upgrade!
+
+### Exercise 8
+
+Build a rough `15`-manufacturer `geom_barbell()` chart comparing `1999` (`y1999`) to `2008` (`y2008`) mean highway mileage across all `15` makes in `mpg`, ordered by `y2008` and colored by whether mileage rose or fell (`y2008 >= y1999`). Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: re-parameterized-geoms-composite-geombarbell-and-custom-scales-and-positions-8
+#| echo: false
+learnr2::question(
+  "Build a rough 15-manufacturer directional geom_barbell() chart of y1999 to y2008 mean hwy on mpg, ordered by y2008 and colored by y2008 >= y1999. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: re-parameterized-geoms-composite-geombarbell-and-custom-scales-and-positions-8-answer
+#| echo: true
+#| fig-alt: "Fifteen-manufacturer directional barbell plot ordered from Honda (33.8 mpg) down to Lincoln (17.0 mpg), coloring decade mileage gainers versus decliners."
+GeomBarbell <- ggproto("GeomBarbell", Geom,
+  required_aes = c("x", "y", "xend", "yend"),
+  default_aes = aes(
+    colour = "black", linewidth = 0.85, size = 2.8,
+    linetype = 1, shape = 19, fill = NA, alpha = NA, stroke = 0.9
+  ),
+  draw_panel = function(data, panel_params, coord, ...) {
+    pt1 <- transform(data, shape = 21, fill = "white")
+    pt2 <- transform(data, x = xend, y = yend, shape = 19, size = size * 1.2)
+    grid::gList(
+      GeomSegment$draw_panel(data, panel_params, coord, ...),
+      GeomPoint$draw_panel(pt1, panel_params, coord, ...),
+      GeomPoint$draw_panel(pt2, panel_params, coord, ...)
+    )
+  }
+)
+
+geom_barbell <- function(mapping = NULL, data = NULL, stat = "identity",
+                         position = "identity", ..., na.rm = FALSE,
+                         show.legend = NA, inherit.aes = TRUE) {
+  layer(
+    data = data, mapping = mapping, stat = stat, geom = GeomBarbell,
+    position = position, show.legend = show.legend, inherit.aes = inherit.aes,
+    params = list(na.rm = na.rm, ...)
+  )
+}
+
+mpg |>
+  summarize(hwy = mean(hwy), .by = c(manufacturer, year)) |>
+  pivot_wider(names_from = year, values_from = hwy, names_prefix = "y") |>
+  mutate(manufacturer = fct_reorder(str_to_title(manufacturer), y2008)) |>
+  ggplot(aes(x = y1999, xend = y2008, y = manufacturer, yend = manufacturer, color = y2008 >= y1999)) +
+  geom_barbell()
+```
+
+###
+
+One `geom_barbell()` call replaced three separate `geom_segment()` + `geom_point()` + `geom_point()` layers!
+
+### Exercise 9
+
+Polish that `15`-manufacturer `geom_barbell()` + `theme_editorial()` `mpg` decade shift chart for publication: style `"Gained MPG (1999 -> 2008)"` in teal-blue (`#0284c7`) and `"Lost MPG (1999 -> 2008)"` in vermilion (`#d97706`), add subtle horizontal dotted row guides (`panel.grid.major.y = element_line(linetype = "dotted", color = "grey82")`), explain `"Hollow ring = 1999 | Solid dot = 2008"` in the subtitle or legend, and add a Title-Case title, takeaway subtitle citing `Land Rover` (`+3.0` mpg) and `Honda` (`+2.2` mpg) vs `Jeep` and `Volkswagen` (`-1.2` mpg), readable axis labels, and source caption. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: re-parameterized-geoms-composite-geombarbell-and-custom-scales-and-positions-9
+#| echo: false
+learnr2::question(
+  "Polish the 15-manufacturer directional geom_barbell() mpg plot with custom theme_editorial(), colorblind-safe teal/vermilion direction colors, dotted horizontal row guides, top legend, and a Title-Case title, takeaway subtitle explaining hollow 1999 rings vs solid 2008 dots and citing Land Rover (+3.0) and Honda (+2.2) vs Jeep/Volkswagen (-1.2), axis labels, and source caption. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: re-parameterized-geoms-composite-geombarbell-and-custom-scales-and-positions-9-answer
+#| echo: true
+#| fig-alt: "Finished 15-manufacturer directional barbell chart comparing 1999 (hollow ring) and 2008 (solid circle) mean highway mpg ordered from Honda (33.8 mpg) to Lincoln (17.0 mpg). Ten makes gained mileage led by Land Rover (+3.0 mpg) and Honda (+2.2 mpg), while five makes declined led by Jeep and Volkswagen (-1.2 mpg)."
+theme_editorial <- function(base_size = 11, paper = "#f8fafc", ...) {
+  theme_minimal(base_size = base_size, ...) %+replace%
+    theme(
+      plot.title.position = "plot",
+      plot.caption.position = "plot",
+      plot.background = element_rect(fill = paper, color = NA),
+      plot.margin = margin(12, 14, 10, 12),
+      plot.title = element_text(face = "bold", size = base_size * 1.2, color = "#0f172a", margin = margin(b = 3)),
+      plot.subtitle = element_text(size = base_size * 0.88, color = "#475569", margin = margin(b = 10)),
+      plot.caption = element_text(size = base_size * 0.78, color = "#64748b", hjust = 0, margin = margin(t = 8)),
+      panel.background = element_rect(fill = "white", color = NA),
+      panel.border = element_rect(fill = NA, color = "#cbd5e1", linewidth = 0.6),
+      panel.grid.minor = element_blank(),
+      panel.grid.major.y = element_line(color = "grey85", linetype = "dotted", linewidth = 0.45),
+      legend.position = "top",
+      complete = TRUE
+    )
+}
+
+GeomBarbell <- ggproto("GeomBarbell", Geom,
+  required_aes = c("x", "y", "xend", "yend"),
+  default_aes = aes(
+    colour = "black", linewidth = 1.0, size = 2.8,
+    linetype = 1, shape = 19, fill = NA, alpha = NA, stroke = 0.95
+  ),
+  draw_panel = function(data, panel_params, coord, ...) {
+    pt1 <- transform(data, shape = 21, fill = "white")
+    pt2 <- transform(data, x = xend, y = yend, shape = 19, size = size * 1.22)
+    grid::gList(
+      GeomSegment$draw_panel(data, panel_params, coord, ...),
+      GeomPoint$draw_panel(pt1, panel_params, coord, ...),
+      GeomPoint$draw_panel(pt2, panel_params, coord, ...)
+    )
+  }
+)
+
+geom_barbell <- function(mapping = NULL, data = NULL, stat = "identity",
+                         position = "identity", ..., na.rm = FALSE,
+                         show.legend = NA, inherit.aes = TRUE) {
+  layer(
+    data = data, mapping = mapping, stat = stat, geom = GeomBarbell,
+    position = position, show.legend = show.legend, inherit.aes = inherit.aes,
+    params = list(na.rm = na.rm, ...)
+  )
+}
+
+mpg |>
+  summarize(hwy = mean(hwy), .by = c(manufacturer, year)) |>
+  pivot_wider(names_from = year, values_from = hwy, names_prefix = "y") |>
+  mutate(
+    manufacturer = fct_reorder(str_to_title(manufacturer), y2008),
+    direction = if_else(y2008 >= y1999, "Increased (1999 to 2008)", "Decreased (1999 to 2008)")
+  ) |>
+  ggplot(aes(x = y1999, xend = y2008, y = manufacturer, yend = manufacturer, color = direction)) +
+  geom_barbell() +
+  scale_color_manual(
+    name = "Decade Trajectory (Ring = 1999, Solid Dot = 2008)",
+    values = c("Increased (1999 to 2008)" = "#0284c7", "Decreased (1999 to 2008)" = "#d97706")
+  ) +
+  theme_editorial() +
+  labs(
+    title = "Decade Shifts in Highway Mileage Across 15 Automakers (1999 vs. 2008)",
+    subtitle = "Ten makes improved led by Land Rover (+3.0 mpg) and Honda (+2.2 mpg), while Jeep and Volkswagen fell (-1.2 mpg)",
+    x = "Mean Highway Fuel Economy (MPG)",
+    y = NULL,
+    caption = "Source: US EPA fuel economy data via ggplot2::mpg (rendered via custom composite GeomBarbell)"
+  )
+```
+
+###
+
+Look how cohesive that finished graphic is: both `geom_barbell()` and `theme_editorial()` are genuine first-class **ggplot2** extensions built in fewer than `45` lines of R!
+
+### Exercise 10
+
+Look at your finished `15`-manufacturer `GeomBarbell` graphic in `analysis.html`. Describe what this graphic shows.
+
+```{r}
+#| label: re-parameterized-geoms-composite-geombarbell-and-custom-scales-and-positions-10
+#| echo: false
+learnr2::question(
+  "Look at your finished 15-manufacturer GeomBarbell graphic in analysis.html. Describe what this graphic shows.",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+This horizontal barbell chart compares `1999` (hollow ring) and `2008` (solid circle) mean highway fuel economy across `15` automakers ordered from `Honda` (`33.8` mpg) and `Volkswagen` (`28.5` mpg) at the top down to `Dodge` (`17.6` mpg), `Jeep` (`17.3` mpg), and `Lincoln` (`17.0` mpg) at the bottom. Ten manufacturers shifted rightward in blue—led by `Land Rover` (`+3.0` mpg), `Honda` (`+2.2` mpg), and `Nissan` (`+2.1` mpg)—while five shifted leftward in amber, including `Jeep` and `Volkswagen` (`-1.2` mpg each).
+
+###
+
+What if no existing geom draws the shape you need *and* part of its geometry must stay a fixed physical size (`0.35 cm`) even when the user resizes the plot window? That's the grand finale of the book: Chapter 21's custom **grid** spring case study!
+
+## Summary
+
+This tutorial covered [Chapter 20: Extending ggplot2](https://ggplot2-book.org/extensions.html) from [*ggplot2: Elegant Graphics for Data Analysis*](https://ggplot2-book.org/) by Hadley Wickham, Danielle Navarro, and Thomas Lin Pedersen. You learned how to build predictable complete themes (`%+replace%`, `complete = TRUE`) and register custom theme elements, how to write custom `Stat` classes (`StatChull`, `StatDensityCommon`) using `compute_group()` and `setup_params()`, how to subclass `Geom` via `default_aes`, `setup_data()`, and `grid::gList()` multi-geom composition (`GeomBarbell`), and how to wrap custom `discrete_scale()` palettes and `Position` classes.
+
+To browse over `130` community-contributed **ggplot2** extension packages and the official extension vignette, visit the [**ggplot2** extensions gallery](https://exts.ggplot2.tidyverse.org/) and [`vignette("extending-ggplot2")`](https://ggplot2.tidyverse.org/articles/extending-ggplot2.html).
+
+### Exercise 1
+
+Render one last time. Commit and push.
+
+Open your repo on GitHub, click `analysis.qmd`, and paste the URL of that page below.
+
+```{r}
+#| label: summary-1
+#| echo: false
+learnr2::question(
+  "Render one last time. Commit and push. Open your repo on GitHub, click analysis.qmd, and paste the URL of that page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+Your answer should look like `https://github.com/your-github-username/extending-ggplot2/blob/main/analysis.qmd`.
+
+###
+
+Your finished Quarto page pairs a sex-faceted `geom_chull()` convex-hull analysis of Palmer penguins with a `15`-automaker `geom_barbell()` decade fuel-economy comparison, both styled with `theme_editorial()`.
+
+### Exercise 2
+
+Publish your analysis to GitHub Pages. In a bash Terminal, run:
+
+```bash
+quarto publish gh-pages analysis.qmd
+```
+
+Paste the URL of your published page.
+
+```{r}
+#| label: summary-2
+#| echo: false
+learnr2::question(
+  "Publish your analysis to GitHub Pages. In a bash Terminal, run: quarto publish gh-pages analysis.qmd Paste the URL of your published page.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+Your answer should look like `https://your-github-username.github.io/extending-ggplot2/`.
+
+###
+
+The final tutorial, "A Case Study," walks through all five stages of building `geom_spring()` from sinusoidal trigonometry and `StatSpring` down to resize-aware **grid** grobs (`makeContent`), custom scales, and `draw_key_spring()`.
+
+## Your Answers
+
+```{r}
+#| label: your-answers-1
+#| echo: false
+learnr2::question(
+  "How many minutes, approximately, did it take you to complete this
+  tutorial? For example, an hour and a half would be 90 minutes.",
+  type = "reflection_editable",
+  validate = "integer"
+)
+```
+
+```{r}
+#| label: your-answers-2
+#| echo: false
+learnr2::download_answers_button(filename_prefix = "extending-ggplot2")
+```
