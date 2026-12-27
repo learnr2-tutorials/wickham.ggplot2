@@ -48,6 +48,7 @@ Suggests:
     rlang,
     scales,
     scico,
+    seriation,
     sf,
     testthat,
     tidygraph,
