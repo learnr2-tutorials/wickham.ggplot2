@@ -104,11 +104,11 @@ Each numbered chapter’s tutorial (the unnumbered part-landing overview
   (never
   [`tidyr::gather_()`](https://tidyr.tidyverse.org/reference/deprecated-se.html)
   or `aes_()`).
-- **Voice questions:** Every tutorial includes one sentence in
-  `## Introduction` telling students to open the tutorial in Chrome or
-  Edge, and includes 3 to 4 voice questions
-  (`allow_audio = TRUE, allow_text = FALSE, max_seconds = 45, show_text = FALSE`)
-  after finished plots, summary tables, or recent knowledge drops.
+- **Voice questions:** every tutorial has three
+  (`allow_audio = TRUE, allow_text = FALSE, max_seconds = 45`), usually
+  one after each topic’s finished plot and one on a recent knowledge
+  drop. The Introduction tells students to open the tutorial in Chrome
+  or Edge.
 - **Help-page exercises:** Each of the first two tutorials
   (`introduction` and `first-steps`) has one help-page exercise
   ([`?ggplot2::msleep`](https://ggplot2.tidyverse.org/reference/msleep.html),
