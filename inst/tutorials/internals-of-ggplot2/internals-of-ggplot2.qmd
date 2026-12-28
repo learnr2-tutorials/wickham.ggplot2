@@ -33,7 +33,7 @@ learnr2::student_info()
 
 ## Introduction
 
-This tutorial covers [Chapter 19: Internals of ggplot2](https://ggplot2-book.org/internals.html) from [*ggplot2: Elegant Graphics for Data Analysis*](https://ggplot2-book.org/) by Hadley Wickham, Danielle Navarro, and Thomas Lin Pedersen. You will learn why constructing a `ggplot()` object is lazy until print time, how the rendering pipeline flows from `ggplot_build()` (scale transforms, `PANEL` and `group` tracking, stats, position adjustments, and scale retraining) through `ggplot_gtable()` (**[gtable](https://gtable.r-lib.org/)**) to **grid** graphical primitives, and how **ggplot2**'s stateless `ggproto` object-oriented system powers classes, instances, inheritance, and custom extensions. Open this tutorial in Chrome or Edge so its voice questions work.
+This tutorial covers [Chapter 19: Internals of ggplot2](https://ggplot2-book.org/internals.html) from [*ggplot2: Elegant Graphics for Data Analysis*](https://ggplot2-book.org/) by Hadley Wickham, Danielle Navarro, and Thomas Lin Pedersen. You will learn what happens when a plot is printed, from the data that `ggplot_build()` computes to the table of graphical pieces that **[gtable](https://gtable.r-lib.org/)** lays out, and how **ggplot2**'s `ggproto` object system works. Open this tutorial in Chrome or Edge, so that its voice questions work.
 
 ### Exercise 1
 
@@ -71,11 +71,11 @@ analysis_files
 
 ###
 
-**ggplot2** itself never puts ink on pixels: its job ends once `ggplot_gtable()` hands a `TableGrob` of positioned geometric primitives over to R's built-in **grid** package and the active graphics device!
+**ggplot2** never draws anything itself. Its work ends when it hands a table of positioned shapes to R's **grid** package, which draws them on the screen.
 
 ### Exercise 2
 
-Add a chunk to `analysis.qmd` that loads **[tidyverse](https://www.tidyverse.org/)**, `grid`, **gtable**, **[palmerpenguins](https://allisonhorst.github.io/palmerpenguins/)**, **[scales](https://scales.r-lib.org/)**, and **[ggthemes](https://jrnold.github.io/ggthemes/)**, with `#| message: false` so startup messages stay out of the rendered page. Add `execute: echo: false` to the YAML header. Render.
+Add a chunk to `analysis.qmd` that loads **[tidyverse](https://www.tidyverse.org/)**, **grid**, **gtable**, **[palmerpenguins](https://allisonhorst.github.io/palmerpenguins/)**, **[scales](https://scales.r-lib.org/)**, and **[ggthemes](https://jrnold.github.io/ggthemes/)**, with `#| message: false` so startup messages stay out of the rendered page. Add `execute: echo: false` to the YAML header. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -103,15 +103,15 @@ library(ggthemes)
 
 ###
 
-Stepping from **ggplot2** user to **ggplot2** extension author starts with demystifying two stages—`ggplot_build()` and `ggplot_gtable()`—and one object system, `ggproto`.
+Moving from user of **ggplot2** to author of extensions starts with two stages, `ggplot_build()` and `ggplot_gtable()`, and one object system, `ggproto`.
 
 ## Lazy plot specifications, ggplot_build() stages, and ggplot_gtable() layout
 
-Assigning `p <- ggplot(...) + geom_point() + geom_smooth()` computes *zero* regressions and assigns *zero* hex colors: `p` is an inert declarative recipe until `print()` sends it through `ggplot_build()` $\to$ `ggplot_gtable()` $\to$ `grid::grid.draw()`.
+A `ggplot` object is only a description of a plot. Nothing is computed until the plot is printed.
 
 ### Exercise 1
 
-Start a new chunk in `analysis.qmd` that defines `p <- ggplot(mpg, aes(x = displ, y = hwy, color = drv)) + geom_point() + geom_smooth(formula = y ~ x, method = "loess")` without printing `p`, and instead prints `class(p)`, `length(p$layers)`, and `length(p$scales$scales)`. Render.
+Start a new chunk that creates `p`, a plot of `hwy` against `displ` in `mpg`, colored by `drv`, with points and a loess smooth. Without printing `p`, show its class, how many layers it has, and how many scales. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -119,7 +119,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: lazy-plot-specifications-ggplot-build-stages-and-ggplot-gtable-layout-1
 #| echo: false
 learnr2::question(
-  "Start a new chunk in analysis.qmd that assigns p <- ggplot(mpg, aes(x = displ, y = hwy, color = drv)) + geom_point() + geom_smooth(formula = y ~ x, method = \"loess\") without printing p, and prints class(p), length(p$layers), and length(p$scales$scales). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Start a new chunk that creates p, a plot of hwy against displ in mpg, colored by drv, with points and a loess smooth. Without printing p, show its class, how many layers it has, and how many scales. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -143,11 +143,11 @@ tibble(
 
 ###
 
-Notice `n_explicit_scales == 0`: before `ggplot_build()` runs, `p` hasn't even attached default `x`, `y`, or `colour` scales yet—allowing you to tack on `+ scale_x_log10()` or `+ facet_wrap(~ year)` later without wasting a millisecond recomputing earlier steps!
+The plot has 0 scales so far. Default scales for x, y, and color are added only when the plot is built, so you can still add a scale or a facet to `p` at no cost.
 
 ### Exercise 2
 
-Write your own `4`-step rendering pipeline (`b <- ggplot_build(p)`, `gt <- ggplot_gtable(b)`, `grid.newpage()`, `grid.draw(gt)`) to render `p` manually without calling `print(p)`! Render.
+Draw `p` without printing it, by running the four steps of printing yourself: build the plot, turn the result into a gtable, start a new page, and draw the gtable. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -155,7 +155,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: lazy-plot-specifications-ggplot-build-stages-and-ggplot-gtable-layout-2
 #| echo: false
 learnr2::question(
-  "Render p <- ggplot(mpg, aes(x = displ, y = hwy, color = drv)) + geom_point() + geom_smooth(formula = y ~ x, method = \"loess\") manually by passing it through ggplot_build(), ggplot_gtable(), grid.newpage(), and grid.draw(). Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Draw p without printing it, by running the four steps of printing yourself: build the plot, turn the result into a gtable, start a new page, and draw the gtable. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -181,11 +181,11 @@ grid.draw(gt)
 
 ###
 
-Those four lines (`ggplot_build` $\to$ `ggplot_gtable` $\to$ `grid.newpage` $\to$ `grid.draw`, followed by `invisible(x)`) are the exact skeleton of `ggplot2:::plot.ggplot`!
+Those four steps are the core of what `print()` does with every `ggplot` object. Printing builds the plot, turns the result into a gtable, opens a fresh page, and draws the gtable on it.
 
 ### Exercise 3
 
-Inspect what `b <- ggplot_build(p)` just constructed inside `b$data`: print the first `4` rows of `b$data[[1]]` (`geom_point` layer: `x`, `y`, `colour`, `PANEL`, `group`, `shape`, `size`) alongside `nrow(b$data[[2]])` and the first `4` rows of `b$data[[2]][, c("x", "y", "ymin", "ymax", "se", "PANEL", "group", "colour")]` (`geom_smooth` layer). Render.
+Replace the code in that chunk so that it builds `p` and shows the first 4 rows of the data computed for each of its two layers, plus the number of rows in the smooth layer's data. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -193,7 +193,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: lazy-plot-specifications-ggplot-build-stages-and-ggplot-gtable-layout-3
 #| echo: false
 learnr2::question(
-  "Run b <- ggplot_build(p) and print head(b$data[[1]][, c(\"x\", \"y\", \"colour\", \"PANEL\", \"group\", \"shape\", \"size\")], 4), nrow(b$data[[2]]), and head(b$data[[2]][, c(\"x\", \"y\", \"ymin\", \"ymax\", \"se\", \"PANEL\", \"group\", \"colour\")], 4). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code in that chunk so that it builds p and shows the first 4 rows of the data computed for each of its two layers, plus the number of rows in the smooth layer's data. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -216,17 +216,17 @@ print(head(b$data[[2]][, c("x", "y", "ymin", "ymax", "se", "PANEL", "group", "co
 
 ###
 
-Look inside `b$data[[2]]`: `stat_smooth()` replaced `234` raw vehicles with **`240` synthetic grid rows** (`80` evenly spaced `x` coordinates $\times$ `3` `group` IDs), populated `ymin`, `ymax`, and `se`, mapped `"4"`, `"f"`, `"r"` to hex strings (`#F8766D`, `#00BA38`, `#619CFF`), and filled in geom defaults!
+The smooth layer has 240 rows, and none of them is a car from `mpg`. The stat replaced the raw data with 80 evenly spaced x values per drivetrain, each with a fitted value and an interval.
 
 ### Exercise 4
 
-In your own words, trace the four steps executed when a `ggplot` object is printed, explain why `PANEL` and `group` must be preserved throughout `ggplot_build()`, and explain why position scales get reset and retrained *after* stats and position adjustments run.
+In your own words, what four steps happen when a plot is printed?
 
 ```{r}
 #| label: lazy-plot-specifications-ggplot-build-stages-and-ggplot-gtable-layout-4
 #| echo: false
 learnr2::question(
-  "In your own words, trace the four steps executed when a ggplot object is printed, explain why PANEL and group must be preserved throughout ggplot_build(), and explain why position scales get reset and retrained after stats and position adjustments run.",
+  "In your own words, what four steps happen when a plot is printed?",
   type = "reflection",
   allow_audio = TRUE,
   allow_text = FALSE,
@@ -237,15 +237,15 @@ learnr2::question(
 
 ###
 
-Printing a `ggplot` calls `ggplot_build()` to transform and scale layer data, passes the built structure to `ggplot_gtable()` to assemble panels, guides, and titles into a `TableGrob`, draws that `gtable` onto the graphics device via **grid**, and invisibly returns the original plot object. `PANEL` links every row to its facet cell while `group` partitions rows for statistical summaries and connected paths—and position scales must be reset and retrained *after* stats and position adjustments because operations like histogram binning (`count`) or bar stacking (`position_stack()`) create or dramatically expand axis ranges that didn't exist in the raw input!
+The plot is built into data, the built plot is turned into a gtable of graphical pieces, a fresh page is opened, and the gtable is drawn on it.
 
 ###
 
-Let's verify two more `ggplot_build()` and `ggplot_gtable()` truths directly in code!
+Position scales are trained a second time, after the stats and position adjustments run. A histogram's counts or a stacked bar's heights are not in the raw data, so the axis range must be learned from the computed values.
 
 ### Exercise 5
 
-Verify that scale transformations happen *inside* `ggplot_build()` before stats run, and see how discrete categories become integer coordinates (`1, 2, 3`) so dodging and jittering can do arithmetic on them! Build `b_disc <- ggplot_build(ggplot(mpg, aes(x = drv, y = log10(hwy))) + geom_point())` vs `ggplot(mpg, aes(x = drv, y = hwy)) + geom_point() + scale_y_log10()` and print the first `5` rows of `x` and `y` from `ggplot_build(ggplot(mpg, aes(x = drv, y = hwy)) + geom_point() + scale_y_log10())$data[[1]]`. Render.
+Replace the code in that chunk so that it builds a plot of `hwy` against `drv` in `mpg`, with `hwy` on a log scale, and shows the first 5 rows of the computed point data. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -253,7 +253,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: lazy-plot-specifications-ggplot-build-stages-and-ggplot-gtable-layout-5
 #| echo: false
 learnr2::question(
-  "Inspect head(ggplot_build(ggplot(mpg, aes(x = drv, y = hwy)) + geom_point() + scale_y_log10())$data[[1]][, c(\"x\", \"y\", \"PANEL\", \"group\")], 5) to see discrete drv mapped to integer x positions and hwy log10-transformed. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code in that chunk so that it builds a plot of hwy against drv in mpg, with hwy on a log scale, and shows the first 5 rows of the computed point data. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -275,11 +275,11 @@ print(head(b_trans$data[[1]][, c("x", "y", "PANEL", "group")], 5))
 
 ###
 
-Look at column `x`: discrete `"f"` became integer `2` (`"4" = 1`, `"f" = 2`, `"r" = 3`), which is why `position_jitter(width = 0.2)` can add uniform noise `[-0.2, +0.2]` seamlessly on categorical axes!
+Each drivetrain became a whole number, so `"f"` is 2, and `y` holds the log of `hwy`. Scales change the data before any stat runs, and numeric positions let jitter and dodge do arithmetic on a discrete axis.
 
 ### Exercise 6
 
-Now inspect `gt <- ggplotGrob(p + ggtitle("Gtable Anatomy"))`: use `gtable::gtable_show_layout(gt)` to visualize the `TableGrob` viewport grid of margins, title rows, axis gutters, central `null`-unit panel, and right guide box! Render.
+Replace the code in that chunk so that it turns a scatterplot of `hwy` against `displ`, colored by `drv` and with a title, into a gtable, and draws a diagram of the gtable's layout. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -287,7 +287,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: lazy-plot-specifications-ggplot-build-stages-and-ggplot-gtable-layout-6
 #| echo: false
 learnr2::question(
-  "Run gt <- ggplotGrob(ggplot(mpg, aes(x = displ, y = hwy, color = drv)) + geom_point() + ggtitle(\"Gtable Anatomy\")) and call gtable::gtable_show_layout(gt) to visualize ggplot2's internal TableGrob row-and-column viewport grid. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Replace the code in that chunk so that it turns a scatterplot of hwy against displ, colored by drv and with a title, into a gtable, and draws a diagram of the gtable's layout. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -311,11 +311,11 @@ gtable_show_layout(gt)
 
 ###
 
-Look at `(1null, 1null)` in the center surrounded by `pt` and `cm` tracks: fixed-unit axes, titles, and legends claim their exact text widths first, and the `"null"` panel expands elastically to fill the remaining window!
+The panel sits in the center with a size of 1null, and the titles, axes, and legend around it have fixed sizes. The fixed parts take their space first, and the null panel stretches to fill what is left.
 
 ### Exercise 7
 
-Because `gt` grobs are addressed by *name* (`gt$layout$name`) rather than fragile row/column numbers, you can surgically extract any component—such as `"guide-box"`—with `gtable::gtable_filter()`! Extract and draw *only* the legend grob from a styled `mpg` plot (`scale_color_colorblind(name = "Drivetrain")`) using `gtable_filter(gt, "guide-box")` + `grid.newpage(); grid.draw(...)`. Render.
+Replace the code in that chunk so that it builds the `mpg` scatterplot with colorblind-safe colors and readable legend labels, then pulls only the legend out of its gtable and draws it alone. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -323,7 +323,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: lazy-plot-specifications-ggplot-build-stages-and-ggplot-gtable-layout-7
 #| echo: false
 learnr2::question(
-  "Build gt <- ggplotGrob() from an mpg plot colored by drv with scale_color_colorblind(name = \"Drivetrain\"), extract legend_only <- gtable_filter(gt, \"guide-box\"), and render just the legend grob with grid.newpage() and grid.draw(legend_only). Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Replace the code in that chunk so that it builds the mpg scatterplot with colorblind-safe colors and readable legend labels, then pulls only the legend out of its gtable and draws it alone. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -354,11 +354,11 @@ grid.draw(legend_only)
 
 ###
 
-That exact `gtable_filter(gt, "guide-box")` surgery is how multi-plot layout packages extract and reposition shared legends under the hood!
+Each piece of a gtable has a name, such as `"guide-box"` for the legend, so code can find it without counting rows and columns. Packages that arrange several plots use these names to move a shared legend.
 
 ### Exercise 8
 
-Now harvest `ggplot_build()`'s computed `stat_smooth` data frame (`b$data[[2]]`) from `ggplot(mpg, aes(x = displ, y = hwy, color = drv)) + geom_point() + geom_smooth(formula = y ~ x, method = "loess")` to visualize the hidden `80`-node evaluation mesh (`240` nodes across `3` drivetrains) and vertical `ymin`–`ymax` confidence spokes directly! Build a rough plot of those `240` extracted evaluation nodes and error spokes. Render.
+Replace the code in that chunk with a rough plot of the smooth layer's computed data from the `mpg` plot: a point at each fitted value and a vertical line for each interval, colored by drivetrain. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -366,7 +366,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: lazy-plot-specifications-ggplot-build-stages-and-ggplot-gtable-layout-8
 #| echo: false
 learnr2::question(
-  "Extract smooth_df <- ggplot_build(ggplot(mpg, aes(x = displ, y = hwy, color = drv)) + geom_smooth(formula = y ~ x, method = \"loess\"))$data[[1]], recode group (1, 2, 3) to drv labels, and plot the 240 discrete evaluation nodes with geom_linerange(aes(ymin = ymin, ymax = ymax)) and geom_point(). Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Replace the code in that chunk with a rough plot of the smooth layer's computed data from the mpg plot: a point at each fitted value and a vertical line for each interval, colored by drivetrain. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -393,11 +393,11 @@ ggplot(smooth_df, aes(x = x, y = y, color = drv)) +
 
 ###
 
-What looks like a continuous smooth ribbon in `geom_smooth()` is actually `80` evenly spaced `(x, ymin, ymax)` vertices per group inside `ggplot_build()`!
+What looks like a smooth ribbon from `geom_smooth()` is really 80 evenly spaced points per drivetrain. Each point carries its own lower and upper bound, and the ribbon connects them.
 
 ### Exercise 9
 
-Polish that `ggplot_build()` anatomy graphic for publication: plot faint raw `mpg` vehicles (`alpha = 0.28`) in the background, overlay every `2`nd node of the extracted `80`-point `ggplot_build()` `stat_smooth` mesh as crisp vertical `95%` confidence spokes + `y` evaluation dots so individual grid stations stand out clearly, apply `scale_color_colorblind()`, `theme_minimal()` with top legend and flush `plot.title.position = "plot"`, and add a Title-Case title, takeaway subtitle citing `80` evaluation nodes per group and flaring tail uncertainty (`±6.9` mpg on `5.3L` front-wheel cars), readable axis labels, and a source caption. Render.
+Improve the plot. Put the raw `mpg` cars faintly behind every second smooth point, use colorblind-safe colors with the legend on top, and add a title, axis labels, a subtitle that states the main finding, and a caption. Give it a minimal theme. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -405,7 +405,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: lazy-plot-specifications-ggplot-build-stages-and-ggplot-gtable-layout-9
 #| echo: false
 learnr2::question(
-  "Polish the ggplot_build() stat_smooth anatomy graphic for publication: layer faint raw mpg observations underneath thinned evaluation spokes and nodes from ggplot_build()$data, apply Okabe-Ito colors, theme_minimal() with top legend and flush title, and add a Title-Case title, takeaway subtitle citing the 80-node per-group mesh and flaring tail SEs, axis labels, and source caption. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Improve the plot. Put the raw mpg cars faintly behind every second smooth point, use colorblind-safe colors with the legend on top, and add a title, axis labels, a subtitle that states the main finding, and a caption. Give it a minimal theme. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -462,17 +462,17 @@ mpg |>
 
 ###
 
-Once you realize `ggplot_build()` returns plain data frames of `(x, y, ymin, ymax, colour, PANEL, group)`, *nothing* inside **ggplot2** is a black box anymore!
+`ggplot_build()` returns ordinary data frames, with one row for each thing to draw. Anything a layer computes can be pulled out and plotted like any other data.
 
 ### Exercise 10
 
-Look at your finished `ggplot_build()` mesh anatomy plot in `analysis.html`. Describe what this graphic shows.
+Describe what this graphic shows.
 
 ```{r}
 #| label: lazy-plot-specifications-ggplot-build-stages-and-ggplot-gtable-layout-10
 #| echo: false
 learnr2::question(
-  "Look at your finished ggplot_build() mesh anatomy plot in analysis.html. Describe what this graphic shows.",
+  "Describe what this graphic shows.",
   type = "reflection",
   allow_audio = TRUE,
   allow_text = FALSE,
@@ -483,11 +483,11 @@ learnr2::question(
 
 ###
 
-This diagnostic graphic exposes the internal `80`-point evaluation grid and vertical `95%` confidence intervals computed by `StatSmooth` inside `ggplot_build()` across `4-Wheel`, `Front-Wheel`, and `Rear-Wheel` vehicles. Where raw observations are dense (`1.8`–`3.3L` front-wheel cars and `4.0`–`5.7L` `4WD` trucks), the confidence spokes stay tight around `±1.5` mpg, whereas at isolated boundary points like the lone `5.3L` front-wheel `Pontiac Grand Prix` the interval flares past `±6` mpg.
+The plot shows the 80 points at which each drivetrain's smooth is computed, with a vertical interval at each, over the raw cars. The intervals stay narrow where cars are dense and flare where they are sparse.
 
 ###
 
-Next let's explore **ggproto**—the bespoke object-oriented engine behind every `Geom`, `Stat`, `Coord`, `Scale`, and `Facet`!
+An interval is wide where few cars sit near that engine size. The largest front-wheel engines have almost no cars, so the fit there rests on very little data.
 
 ### Exercise 11
 
@@ -519,15 +519,15 @@ internals-of-ggplot2 $ git log --oneline -3
 
 ###
 
-Why did **ggplot2** invent `ggproto` instead of using S3, S4, or R6? Because cross-package extension authors needed lightweight prototype inheritance without R6's cross-namespace overhead—provided every `Stat` and `Geom` stays **stateless**!
+**ggplot2** has its own object system, `ggproto`, instead of S3, S4, or R6. It lets other packages extend **ggplot2**'s classes, as long as each `Stat` and `Geom` stays stateless.
 
 ## Stateless object-oriented programming with ggproto
 
-In `ggproto`, `ggproto("ClassName", Parent, ...)` defines a new class, `ggproto(NULL, Parent, ...)` creates an instance, methods take `self` as their first argument, and subclasses override methods or call `ggproto_parent(Parent, self)`.
+In `ggproto`, a name as the first argument defines a class, and `NULL` makes an instance. Methods receive the object itself as `self`.
 
 ### Exercise 1
 
-Start a new chunk at the bottom of `analysis.qmd` that defines an original `WeatherSensor` `ggproto` class with fields `station_id = NA`, `elev_m = 0`, `temp_c = NA` and methods `temp_f = function(self) self$temp_c * 9 / 5 + 32` and `report = function(self) sprintf("%s (%dm): %.1f C / %.1f F", self$station_id, self$elev_m, self$temp_c, self$temp_f())`. Instantiate two instances (`ggproto(NULL, WeatherSensor, ...)`) for `"Mauna Loa"` (`3397`m, `7.2`C) and `"Key West"` (`4`m, `26.5`C) and print both `$report()` strings! Render.
+Start a new chunk that defines a `ggproto` class, `WeatherSensor`, whose report method gives a station's name, elevation, and temperature in Celsius and Fahrenheit. Print the reports of two instances: Mauna Loa (3397 m, 7.2 C) and Key West (4 m, 26.5 C). Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -535,7 +535,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: stateless-object-oriented-programming-with-ggproto-1
 #| echo: false
 learnr2::question(
-  "Start a new chunk at the bottom of analysis.qmd defining a WeatherSensor ggproto class (station_id, elev_m, temp_c, temp_f(self), report(self)), instantiate Mauna Loa (3397m, 7.2C) and Key West (4m, 26.5C) via ggproto(NULL, WeatherSensor, ...), and print their $report() outputs. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Start a new chunk that defines a ggproto class, WeatherSensor, whose report method gives a station's name, elevation, and temperature in Celsius and Fahrenheit. Print the reports of two instances: Mauna Loa (3397 m, 7.2 C) and Key West (4 m, 26.5 C). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -566,11 +566,11 @@ c(mauna_loa$report(), key_west$report())
 
 ###
 
-Passing `"WeatherSensor"` as argument `1` defined a named class template, whereas passing `NULL` as argument `1` created two lightweight instances inheriting `temp_f()` and `report()`!
+Giving `"WeatherSensor"` as the first argument defined a class. Giving `NULL` made each instance, and both instances inherit the class's methods.
 
 ### Exercise 2
 
-Now test `ggproto` subclassing and `ggproto_parent()`: create a subclass `MarineBuoy <- ggproto("MarineBuoy", WeatherSensor, wave_m = NA_real_, report = function(self) paste0(ggproto_parent(WeatherSensor, self)$report(), sprintf(" | Waves: %.1fm", self$wave_m)))`, instantiate a buoy (`"Monterey Bay"`, `0`m, `13.5`C, `wave_m = 2.4`), and print both `MarineBuoy$report` (showing `ggproto`'s automatic `self`-binding wrapper!) and the buoy's `$report()` string. Render.
+Replace the code in that chunk with `MarineBuoy`, a subclass of `WeatherSensor` whose report adds wave height to its parent's report. Make an instance for Monterey Bay (0 m, 13.5 C, 2.4 m waves), and print both the `report` method itself and the buoy's report. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -578,7 +578,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: stateless-object-oriented-programming-with-ggproto-2
 #| echo: false
 learnr2::question(
-  "Define MarineBuoy subclassing WeatherSensor with field wave_m and a report(self) method chaining ggproto_parent(WeatherSensor, self)$report(), instantiate Monterey Bay (0m, 13.5C, wave_m = 2.4), and print MarineBuoy$report and the instance's $report(). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code in that chunk with MarineBuoy, a subclass of WeatherSensor whose report adds wave height to its parent's report. Make an instance for Monterey Bay (0 m, 13.5 C, 2.4 m waves), and print both the report method itself and the buoy's report. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -616,11 +616,11 @@ buoy1$report()
 
 ###
 
-See `<ggproto method>` printing both `<Wrapper function>` and `<Inner function (f)>`: `ggproto()` automatically wraps every function you supply so `self` is injected seamlessly when callers write `buoy1$report()`!
+Printing the method shows a wrapper around your function. `ggproto()` wraps every method so that `self` is filled in when you call `buoy1$report()`.
 
 ### Exercise 3
 
-See firsthand why **ggplot2**'s #1 `ggproto` style rule is **never mutate `self` during rendering**: `ggproto` objects are R *environments* with reference semantics! Demonstrate that mutating `SharedProto$counter <- SharedProto$counter + 1` mutates `SharedProto` in place across calls, whereas returning new values via a `params` list leaves the prototype untouched. Render.
+Replace the code in that chunk with a `ggproto` object, `SharedProto`, whose method adds 1 to a counter stored on the object and returns it. Call the method three times and print the results. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -628,7 +628,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: stateless-object-oriented-programming-with-ggproto-3
 #| echo: false
 learnr2::question(
-  "Demonstrate ggproto reference semantics by defining SharedProto <- ggproto(\"SharedProto\", NULL, counter = 0, mutate_bad = function(self) { self$counter <- self$counter + 1L; self$counter }) and printing three successive calls to SharedProto$mutate_bad(). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code in that chunk with a ggproto object, SharedProto, whose method adds 1 to a counter stored on the object and returns it. Call the method three times and print the results. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -652,11 +652,11 @@ c(SharedProto$mutate_bad(), SharedProto$mutate_bad(), SharedProto$mutate_bad())
 
 ###
 
-If a `Stat` or `Geom` mutated `self` like that during rendering, printing one plot would corrupt *every other saved plot in your R session* that shares that `Stat` or `Geom` prototype! Instead, extensions compute dynamic settings inside `setup_params(data, params)` and return the modified `params` list.
+The counter climbed with each call because a `ggproto` object is an environment, which changes in place. A `Stat` or `Geom` that changed `self` while drawing would affect every plot that uses it, so extensions return changed settings in `params` instead.
 
 ### Exercise 4
 
-Inspect four core built-in `ggproto` classes in **ggplot2**—`GeomPoint`, `GeomSegment`, `StatSmooth`, and `StatBin`—printing a `4`-row tibble of each object's `class()[1]` and `paste(obj$required_aes, collapse = ", ")`. Render.
+Replace the code in that chunk with a table of four built-in classes, `GeomPoint`, `GeomSegment`, `StatSmooth`, and `StatBin`, showing each one's class, its parent, and the aesthetics it requires. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -664,7 +664,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: stateless-object-oriented-programming-with-ggproto-4
 #| echo: false
 learnr2::question(
-  "Build a 4-row tibble inspecting GeomPoint, GeomSegment, StatSmooth, and StatBin, printing ggproto_class = class(obj)[1] and required_aes = paste(obj$required_aes, collapse = \", \"). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code in that chunk with a table of four built-in classes, GeomPoint, GeomSegment, StatSmooth, and StatBin, showing each one's class, its parent, and the aesthetics it requires. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -688,36 +688,39 @@ map_dfr(objs, \(o) {
 
 ###
 
-Notice `StatBin`'s `required_aes = "x|y"`: modern **ggplot2** uses `"x|y"` syntax so `geom_histogram(aes(x = price))` and horizontal `geom_histogram(aes(y = price))` work identically without `coord_flip()`!
+`StatBin` requires `x|y`, which means either one will do. That is why a histogram can run across or up the page without flipping the coordinates.
 
 ### Exercise 5
 
-In your own words, explain how `ggproto` distinguishes class definitions from instances, how `self` and `ggproto_parent()` operate, and why keeping `ggproto` classes stateless lets `GeomErrorbar` call `GeomLinerange$setup_params()` directly.
+Replace the code in that chunk so that it shows the classes that `GeomErrorbar` inherits from. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
 ```{r}
 #| label: stateless-object-oriented-programming-with-ggproto-5
 #| echo: false
 learnr2::question(
-  "In your own words, explain how ggproto distinguishes class definitions from instances, how self and ggproto_parent() operate, and why keeping ggproto classes stateless lets GeomErrorbar call GeomLinerange$setup_params() directly.",
+  "Replace the code in that chunk so that it shows the classes that GeomErrorbar inherits from. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
-  allow_audio = TRUE,
-  allow_text = FALSE,
-  max_seconds = 45,
   show_text = FALSE
 )
 ```
 
 ###
 
-Passing a character name as the first argument to `ggproto()` defines a new class, whereas passing `NULL` creates an instance inheriting from the second argument. Methods receive the calling object via `self` and can invoke overridden parent methods via `ggproto_parent(Parent, self)`—and because **ggplot2**'s `Stat` and `Geom` prototypes are stateless functions over `data` and `params`, one class can safely borrow a helper method like `GeomLinerange$setup_params(data, params)` directly without formal inheritance!
+```{r}
+#| label: stateless-object-oriented-programming-with-ggproto-5-answer
+#| echo: true
+class(GeomErrorbar)
+```
 
 ###
 
-Let's test writing our first stateless `Stat` subclass in `ggproto` right now as a bridge into Chapter 20!
+`GeomErrorbar` inherits from `Geom`, not from `GeomLinerange`, yet its `setup_params()` method calls `GeomLinerange$setup_params()` directly. That borrowing is safe because neither object keeps any state.
 
 ### Exercise 6
 
-Define a stateless `ggproto` subclass `StatMedIQR <- ggproto("StatMedIQR", Stat, required_aes = c("x", "y"), compute_group = function(data, scales) data.frame(x = mean(data$x), y = median(data$y), ymin = quantile(data$y, 0.25), ymax = quantile(data$y, 0.75)))` and render it via `layer(stat = StatMedIQR, geom = "pointrange", position = "identity")` over jittered `mpg` points (`drv` vs `hwy`). Render.
+Replace the code in that chunk with a new `Stat`, `StatMedIQR`, that returns each group's median `hwy` and its 25th and 75th percentiles. Draw it as point ranges over jittered points of `hwy` by `drv` in `mpg`. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -725,7 +728,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: stateless-object-oriented-programming-with-ggproto-6
 #| echo: false
 learnr2::question(
-  "Define StatMedIQR subclassing Stat with compute_group(data, scales) returning mean(x), median(y), and 25th/75th percentile ymin/ymax, and overlay it on mpg (drv vs hwy) via layer(stat = StatMedIQR, geom = \"pointrange\", position = \"identity\", params = list(color = \"#dc2626\", size = 0.8)). Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Replace the code in that chunk with a new Stat, StatMedIQR, that returns each group's median hwy and its 25th and 75th percentiles. Draw it as point ranges over jittered points of hwy by drv in mpg. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -764,11 +767,11 @@ ggplot(mpg, aes(x = drv, y = hwy)) +
 
 ###
 
-Remember from Topic 1 why `mean(data$x)` worked even though `drv` is a character string: `ggplot_build()` had already converted `"4"`, `"f"`, `"r"` into `1`, `2`, `3` *before* calling `StatMedIQR$compute_group()`!
+`mean(data$x)` works even though `drv` is text. By the time a stat runs, the build step has already turned the drivetrains into the numbers 1, 2, and 3.
 
 ### Exercise 7
 
-Now define a second stateless `Stat` subclass—`StatCentroidSpokes`—whose `compute_group(data, scales)` attaches `xend = mean(data$x)` and `yend = mean(data$y)` to every row so `GeomSegment` draws radial starburst spokes connecting each observation to its group's `(mean(x), mean(y))` centroid! Test `StatCentroidSpokes` by printing `nrow()` and the first `4` rows of `ggplot_build()` output on `drop_na(penguins)` (`bill_length_mm` vs `flipper_length_mm`, `color = species`). Render.
+Replace the code in that chunk with a new `Stat`, `StatCentroidSpokes`, that gives every row its group's mean x and y. Use it on the complete rows of `penguins`, with `bill_length_mm`, `flipper_length_mm`, and color by `species`, and show the first 4 rows of the built data. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -776,7 +779,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: stateless-object-oriented-programming-with-ggproto-7
 #| echo: false
 learnr2::question(
-  "Define StatCentroidSpokes subclassing Stat with required_aes = c(\"x\", \"y\") and compute_group(data, scales) returning transform(data, xend = mean(x), yend = mean(y)), build a plot on drop_na(penguins) (bill_length_mm vs flipper_length_mm colored by species), and print head(ggplot_build(p_spokes)$data[[1]][, c(\"x\", \"y\", \"xend\", \"yend\", \"group\", \"colour\")], 4). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code in that chunk with a new Stat, StatCentroidSpokes, that gives every row its group's mean x and y. Use it on the complete rows of penguins, with bill_length_mm, flipper_length_mm, and color by species, and show the first 4 rows of the built data. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -804,11 +807,11 @@ print(head(ggplot_build(p_spokes)$data[[1]][, c("x", "y", "xend", "yend", "group
 
 ###
 
-Look how effortlessly `ggplot_build()` split `333` penguins by `PANEL` and `group` (`1 = Adelie`, `2 = Chinstrap`, `3 = Gentoo`), invoked `StatCentroidSpokes$compute_group()` three times, and reassembled all `333` spoke segments (`xend = 38.82`, `yend = 190.10` for `Adelie`)!
+The build step split the 333 penguins by species, ran `compute_group()` once for each, and stacked the results. Every Adelie row now ends at the same point, the mean for its species.
 
 ### Exercise 8
 
-Render that `StatCentroidSpokes` starburst cluster plot on `drop_na(penguins)` (`bill_length_mm` vs `flipper_length_mm` colored by `species`), combining `layer(stat = StatCentroidSpokes, geom = "segment", position = "identity", params = list(alpha = 0.35))` with `geom_point()`. Render.
+Replace the code in that chunk with a rough plot of the same `penguins` data: the points, plus a faint spoke from each bird to the center of its species, drawn by `StatCentroidSpokes`. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -816,7 +819,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: stateless-object-oriented-programming-with-ggproto-8
 #| echo: false
 learnr2::question(
-  "Draw a rough starburst cluster plot on drop_na(penguins) (bill_length_mm vs flipper_length_mm colored by species) combining StatCentroidSpokes segments (alpha = 0.35) and geom_point(). Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Replace the code in that chunk with a rough plot of the same penguins data: the points, plus a faint spoke from each bird to the center of its species, drawn by StatCentroidSpokes. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -851,11 +854,11 @@ penguins |>
 
 ###
 
-Five lines of stateless `ggproto` gave **ggplot2** an ordination-style spider diagram that works automatically with color scales, faceting, and themes!
+A few lines of `ggproto` produced a new kind of plot, a spider diagram. It works with color scales, facets, and themes like any built-in layer.
 
 ### Exercise 9
 
-Polish that `StatCentroidSpokes` `penguins` spider plot for publication: add a companion `StatCentroid` `ggproto` layer (or `stat = "summary"` centroid stars/circles with dark outlines `shape = 21`, `size = 4.5`, `stroke = 1`, `color = "white"`) atop the radial spokes and individual points, style with `scale_color_colorblind()` and `scale_fill_colorblind()`, apply `theme_minimal()` with top legend and flush `plot.title.position = "plot"`, and add a Title-Case title, takeaway subtitle citing the three species centroids (`Adelie` `38.8 / 190.1` mm, `Chinstrap` `48.8 / 195.8` mm, `Gentoo` `47.6 / 217.2` mm), readable axis labels, and source caption. Render.
+Improve the plot. Add a large outlined marker at each species center, use colorblind-safe colors with the legend on top, and add a title, axis labels, a subtitle that states the main finding, and a caption. Give it a minimal theme. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -863,7 +866,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: stateless-object-oriented-programming-with-ggproto-9
 #| echo: false
 learnr2::question(
-  "Polish the StatCentroidSpokes penguins spider plot for publication: draw translucent radial spokes, individual points, and bold white-rimmed species centroid circles, apply Okabe-Ito color/fill scales, theme_minimal() with top legend and flush title, and add a Title-Case title, takeaway subtitle citing the three species centroids, readable axis labels, and source caption. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Improve the plot. Add a large outlined marker at each species center, use colorblind-safe colors with the legend on top, and add a title, axis labels, a subtitle that states the main finding, and a caption. Give it a minimal theme. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -925,17 +928,17 @@ penguins |>
 
 ###
 
-You just built *two* stateless `ggproto` `Stat` subclasses (`StatCentroidSpokes` and `StatCentroid`) and watched `ggplot_build()` and `ggplot_gtable()` orchestrate scaling, legend merging, and **grid** rendering automatically!
+The centers come from a second small `Stat`, `StatCentroid`, which returns one row per group. **ggplot2** handled the scales, the merged legend, and the drawing for both custom stats.
 
 ### Exercise 10
 
-Look at your finished `ggproto` spider plot in `analysis.html`. Describe what this graphic shows.
+Describe what this graphic shows.
 
 ```{r}
 #| label: stateless-object-oriented-programming-with-ggproto-10
 #| echo: false
 learnr2::question(
-  "Look at your finished ggproto spider plot in analysis.html. Describe what this graphic shows.",
+  "Describe what this graphic shows.",
   type = "reflection",
   allow_audio = TRUE,
   allow_text = FALSE,
@@ -946,17 +949,17 @@ learnr2::question(
 
 ###
 
-This spider plot connects all `333` complete Palmer penguins by radial line segments to their species' bivariate `(bill_length_mm, flipper_length_mm)` centroid marked by dark-rimmed circles. Almost zero spokes cross into neighboring species territories: `Adelie` radiates around `(38.8, 190.1)` mm, `Chinstrap` centers `10` mm right at `(48.8, 195.8)` mm, and `Gentoo` centers more than `20` mm higher at `(47.6, 217.2)` mm.
+Each of 333 penguins is joined by a spoke to the center of its species. Adelie centers near 38.8 mm of bill and 190.1 mm of flipper, Chinstrap has longer bills, and Gentoo has the longest flippers, near 217.2 mm.
 
 ###
 
-With `ggplot_build()`, `ggplot_gtable()`, and `ggproto` in hand, Chapter 20 shows how to wrap extensions into polished user-facing `theme_*()`, `stat_*()`, `geom_*()`, `scale_*()`, and `position_*()` constructors!
+Users rarely call `layer()` themselves. An extension package wraps each new `Stat` in a `stat_*()` function, the subject of the book's next chapter.
 
 ## Summary
 
-This tutorial covered [Chapter 19: Internals of ggplot2](https://ggplot2-book.org/internals.html) from [*ggplot2: Elegant Graphics for Data Analysis*](https://ggplot2-book.org/) by Hadley Wickham, Danielle Navarro, and Thomas Lin Pedersen. You learned why `ggplot()` specifications evaluate lazily at print time, how `ggplot_build()` transforms scales, preserves `PANEL` and `group`, runs statistical summaries and position adjustments, and retrains scales before `ggplot_gtable()` assembles **gtable** viewports for **grid**, and how **ggplot2**'s `ggproto` system implements stateless prototype classes, instances, and inheritance.
+This tutorial covered [Chapter 19: Internals of ggplot2](https://ggplot2-book.org/internals.html) from [*ggplot2: Elegant Graphics for Data Analysis*](https://ggplot2-book.org/) by Hadley Wickham, Danielle Navarro, and Thomas Lin Pedersen. You learned what happens when a plot is printed, from the data that `ggplot_build()` computes to the table of graphical pieces that **gtable** lays out, and how **ggplot2**'s `ggproto` object system works.
 
-To explore **ggplot2**'s internal architecture and **gtable**/`grid` layout primitives further, consult the [**gtable** package vignettes](https://gtable.r-lib.org/) and Paul Murrell's [*R Graphics* (3rd ed.)](https://www.stat.auckland.ac.nz/~paul/RG3e/).
+For more, see the [**gtable** package vignettes](https://gtable.r-lib.org/) and Paul Murrell's [*R Graphics* (3rd ed.)](https://www.stat.auckland.ac.nz/~paul/RG3e/).
 
 ### Exercise 1
 
@@ -980,7 +983,7 @@ Your answer should look like `https://github.com/your-github-username/internals-
 
 ###
 
-Your finished Quarto page pairs an anatomical view of `ggplot_build()`'s `80`-node `stat_smooth` mesh on `mpg` with a custom `ggproto` `StatCentroidSpokes` spider plot of Palmer Archipelago penguins.
+Your page pairs the 80 points behind a `geom_smooth()` curve in `mpg` with a custom `ggproto` spider plot of the Palmer penguins.
 
 ### Exercise 2
 
@@ -1008,7 +1011,7 @@ Your answer should look like `https://your-github-username.github.io/internals-o
 
 ###
 
-The next tutorial, "Extending ggplot2," builds user-facing complete themes (`%+replace%`), custom stats (`StatChull`, `StatDensityCommon`), composite geoms (`GeomBarbell`), and custom scales and positions.
+Every `Geom`, `Stat`, `Coord`, `Scale`, and `Facet` in **ggplot2** is a `ggproto` object. Learning one object system opens every part of the package to extension.
 
 ## Your Answers
 

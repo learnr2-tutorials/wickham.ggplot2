@@ -30,7 +30,7 @@ learnr2::student_info()
 
 ## Introduction
 
-This tutorial covers [Chapter 9: Arranging plots](https://ggplot2-book.org/arranging-plots.html) from [*ggplot2: Elegant Graphics for Data Analysis*](https://ggplot2-book.org/) by Hadley Wickham, Danielle Navarro, and Thomas Lin Pedersen. You will learn how **[patchwork](https://patchwork.data-imaginist.com/)** assembles disparate **[ggplot2](https://ggplot2.tidyverse.org/)** graphics—with different geoms, axes, and datasets—into aligned multi-panel dashboards, custom text-grid layouts, and zoomed inset figures. Open this tutorial in Chrome or Edge so its voice questions work.
+This tutorial covers [Chapter 9: Arranging plots](https://ggplot2-book.org/arranging-plots.html) from [*ggplot2: Elegant Graphics for Data Analysis*](https://ggplot2-book.org/) by Hadley Wickham, Danielle Navarro, and Thomas Lin Pedersen. You will use **[patchwork](https://patchwork.data-imaginist.com/)** to combine separate **[ggplot2](https://ggplot2.tidyverse.org/)** plots into aligned grids, custom layouts, and figures with zoomed insets. Open this tutorial in Chrome or Edge, so that its voice questions work.
 
 ### Exercise 1
 
@@ -68,7 +68,7 @@ analysis_files
 
 ###
 
-Faceting splits one dataset into identical subplot layers that share geoms and scales. Assembling *different* chart types—such as a scatterplot beside a bar count and a group mean-interval plot—requires a multi-plot layout engine so you never waste hours aligning axes manually in a drawing program.
+Faceting splits one dataset into panels that share the same geoms and scales. Combining different kinds of charts, such as a scatterplot beside a bar chart, needs a layout tool instead.
 
 ### Exercise 2
 
@@ -97,15 +97,15 @@ library(scales)
 
 ###
 
-Created by Thomas Lin Pedersen, **patchwork** extends `+` alongside `|` (side-by-side) and `/` (stacked) to compose **ggplot2** objects directly in code. Related R layout packages include **[cowplot](https://wilkelab.org/cowplot/)**, **[gridExtra](https://cran.r-project.org/package=gridExtra)**, and **[ggpubr](https://rpkgs.datanovia.com/ggpubr/)**.
+**patchwork** combines **ggplot2** plots with operators such as `+`, `|` for side by side, and `/` for stacked. **[cowplot](https://wilkelab.org/cowplot/)**, **[gridExtra](https://cran.r-project.org/package=gridExtra)**, and **[ggpubr](https://rpkgs.datanovia.com/ggpubr/)** are other R packages for arranging plots.
 
 ## Side-by-side layouts, shared legends, and subplot tags
 
-How did drivetrain mix and highway mileage shift between `1999` and `2008` in `mpg`? No single chart shows continuous engine-displacement trade-offs, year-by-year sample counts, distribution shapes, and group mean intervals at once, so this section builds four distinct plots and unifies them with **patchwork**.
+No single chart shows how engine size, model counts, and mean mileage differ across drivetrains in `mpg`. This section builds several plots and combines them with **patchwork**.
 
 ### Exercise 1
 
-Start a new chunk in `analysis.qmd` that summarizes `mpg` by drivetrain (`drv`) with vehicle count `n`, `mean_hwy`, `se_hwy` (`sd(hwy) / sqrt(n())`), `n_1999`, and `n_2008`. Render.
+Start a new chunk that summarizes `mpg` by drivetrain, `drv`: the number of cars, the mean `hwy` and its standard error, and the number of cars from 1999 and from 2008. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -113,7 +113,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: side-by-side-layouts-shared-legends-and-subplot-tags-1
 #| echo: false
 learnr2::question(
-  "Start a new chunk in analysis.qmd that summarizes mpg by drivetrain (drv) with vehicle count n, mean_hwy, se_hwy (sd(hwy) / sqrt(n())), n_1999, and n_2008. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Start a new chunk that summarizes mpg by drivetrain, drv: the number of cars, the mean hwy and its standard error, and the number of cars from 1999 and from 2008. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -137,36 +137,43 @@ mpg |>
 
 ###
 
-Between `1999` and `2008`, efficient front-wheel-drive models (`28.2` mpg, `SE = 0.41`) actually *shrank* in the EPA sample from `57` to `49`, while heavier four-wheel-drive models (`19.2` mpg, `SE = 0.40`) grew from `49` to `54` and rear-wheel-drive models (`21.0` mpg, `SE = 0.73`) rose from `11` to `14`.
+Front-wheel-drive cars average 28.2 highway mpg, against 19.2 for four-wheel drive. Yet front-wheel models fell from 57 in 1999 to 49 in 2008, while four-wheel models rose from 49 to 54.
 
 ### Exercise 2
 
-Look at that drivetrain summary table in `analysis.html`. Describe what this table shows.
+Replace the code with a scatterplot of `hwy` against `displ`, saved as `p_demo`, and print it. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
 
 ```{r}
 #| label: side-by-side-layouts-shared-legends-and-subplot-tags-2
 #| echo: false
 learnr2::question(
-  "Look at that drivetrain summary table in analysis.html. Describe what this table shows.",
+  "Replace the code with a scatterplot of hwy against displ, saved as p_demo, and print it. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
-  allow_audio = TRUE,
+  allow_image = TRUE,
   allow_text = FALSE,
-  max_seconds = 45,
   show_text = FALSE
 )
 ```
 
 ###
 
-This three-row table summarizes total counts, mean highway mpg with standard errors, and `1999` versus `2008` counts across four-wheel, front-wheel, and rear-wheel drivetrains. Front-wheel cars lead at `28.2` mpg (`106` total, dropping from `57` to `49`), while four-wheel cars average `19.2` mpg (`103` total, rising from `49` to `54`).
+```{r}
+#| label: side-by-side-layouts-shared-legends-and-subplot-tags-2-answer
+#| echo: true
+#| fig-alt: "Scatterplot of highway miles per gallon against engine displacement for the 234 cars in mpg, falling as displacement rises."
+p_demo <- ggplot(mpg, aes(x = displ, y = hwy)) + geom_point()
+p_demo
+```
 
 ###
 
-Notice that an assembled **patchwork** remains a standard R object inheriting from `ggplot` until rendered, so you can inspect its class, index individual panels, or restyle all panels at once.
+A **ggplot2** plot is an R object. Saved under a name, it can be printed, changed, or combined with other plots later.
 
 ### Exercise 3
 
-Verify how **patchwork** represents combined plots as R objects. Replace the code in that chunk to create a simple point plot `p_demo` of `hwy` vs `displ` on `mpg`, combine three copies as `combined <- p_demo + p_demo + p_demo`, and print a one-row tibble showing `object_classes` (`paste(class(combined), collapse = ", ")`) and `n_patches` (`length(combined)`). Render.
+Replace the code to combine three copies of `p_demo` into one figure, and show the class of the result and how many plots it holds. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -174,7 +181,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: side-by-side-layouts-shared-legends-and-subplot-tags-3
 #| echo: false
 learnr2::question(
-  "Verify how patchwork represents combined plots as R objects. Replace the code in that chunk to create a simple point plot p_demo of hwy vs displ on mpg, combine three copies as combined <- p_demo + p_demo + p_demo, and print a one-row tibble showing object_classes (paste(class(combined), collapse = \", \")) and n_patches (length(combined)). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code to combine three copies of p_demo into one figure, and show the class of the result and how many plots it holds. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -196,11 +203,11 @@ tibble(
 
 ###
 
-Because `combined` has class `"patchwork, gg, ggplot"` and length `3`, you can modify its second panel via `combined[[2]] <- combined[[2]] + ...` or export the whole ensemble directly with `ggsave()`.
+The combined figure is a `patchwork` object that holds 3 plots. You can change one of them, or save the whole figure, just like a single plot.
 
 ### Exercise 4
 
-Replace the code in that chunk to build two plots on `mpg` (recoding `drv` to `"4WD"`, `"Front"`, `"Rear"`)—`p1`, a scatterplot of `hwy` against `displ` colored by drivetrain, and `p2`, a dodged bar chart of vehicle counts by `factor(year)` filled by drivetrain—and display `p1 + p2` side by side. Render.
+Replace the code to build two plots of `mpg`, with drivetrains named 4WD, Front, and Rear: `p1`, a scatterplot of `hwy` against `displ` colored by drivetrain, and `p2`, a bar chart of car counts by year, filled by drivetrain. Show them side by side. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -208,7 +215,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: side-by-side-layouts-shared-legends-and-subplot-tags-4
 #| echo: false
 learnr2::question(
-  "Replace the code in that chunk to build two plots on mpg (recoding drv to \"4WD\", \"Front\", \"Rear\") - p1, a scatterplot of hwy against displ colored by drivetrain, and p2, a dodged bar chart of vehicle counts by factor(year) filled by drivetrain - and display p1 + p2 side by side. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Replace the code to build two plots of mpg, with drivetrains named 4WD, Front, and Rear: p1, a scatterplot of hwy against displ colored by drivetrain, and p2, a bar chart of car counts by year, filled by drivetrain. Show them side by side. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -236,11 +243,11 @@ p1 + p2
 
 ###
 
-Adding two plots with `+` aligns their top and bottom panel boundaries automatically, even though `p1` has continuous liter ticks and `p2` has discrete year categories.
+Adding two plots with `+` lines up their panels, even though `p1` has a continuous x-axis and `p2` a discrete one.
 
 ### Exercise 5
 
-Add `p3` (faceted density curves of `hwy` stacked in rows by `drivetrain`, filled by `drivetrain` with `color = NA`) and `p4` (mean highway mileage with $\pm 1$ SE pointranges by `drivetrain`), and combine all four as `p1 + p2 + p3 + p4` to see **patchwork**'s default `2`-by-`2` grid alignment! Render.
+Add `p3`, density curves of `hwy` with one facet row per drivetrain, and `p4`, the mean `hwy` of each drivetrain with a standard error bar. Show all four plots together. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -248,7 +255,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: side-by-side-layouts-shared-legends-and-subplot-tags-5
 #| echo: false
 learnr2::question(
-  "Add p3 (faceted density curves of hwy stacked in rows by drivetrain, filled by drivetrain with color = NA) and p4 (mean highway mileage with +/- 1 SE pointranges by drivetrain), and combine all four as p1 + p2 + p3 + p4 to see patchwork's default 2-by-2 grid alignment! Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Add p3, density curves of hwy with one facet row per drivetrain, and p4, the mean hwy of each drivetrain with a standard error bar. Show all four plots together. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -283,11 +290,11 @@ p1 + p2 + p3 + p4
 
 ###
 
-Look at the left column (`p1` above faceted `p3`): **patchwork** aligns both left panel edges and both y-axis titles flush vertically even though `p3` carries right-hand facet strips and different tick widths!
+**patchwork** puts four plots in a 2 by 2 grid. It lines up the left edges of `p1` and `p3`, even though `p3` has facet strips and different tick labels.
 
 ### Exercise 6
 
-Take explicit control of the layout with `/` (stacking) and `|` (side-by-side), and collect duplicate legends into a dedicated `guide_area()` cell! Arrange `p1`, `p2`, `p4`, and `guide_area()` in a `2`-column layout with collected legends (setting `show.legend = FALSE` on `p2` so `p1` and `p4` merge cleanly into one `"Drivetrain"` color legend inside the fourth cell!). Render.
+Show `p1`, `p2`, and `p4` in two columns, with their legends collected into one legend in the fourth cell. Hide the legend of `p2`. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -295,7 +302,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: side-by-side-layouts-shared-legends-and-subplot-tags-6
 #| echo: false
 learnr2::question(
-  "Arrange p1, p2, p4, and guide_area() in a 2-column layout with collected legends (hiding the duplicate fill legend on p2 so p1 and p4 merge into one shared \"Drivetrain\" legend inside the fourth cell). Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Show p1, p2, and p4 in two columns, with their legends collected into one legend in the fourth cell. Hide the legend of p2. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -328,11 +335,11 @@ p1 + p2 + p4 + guide_area() + plot_layout(ncol = 2, guides = "collect")
 
 ###
 
-Dedicating an empty cell to `guide_area()` keeps the three data panels wide instead of squeezing the entire grid horizontally to make room for a margin legend.
+Putting the legend in its own cell keeps the three data panels wide. A legend in the margin would squeeze the whole grid.
 
 ### Exercise 7
 
-Test nested `/` and `|` operators (`p1 / (p2 | p4)`) with `& theme_minimal()` broadcast across all subplots and automatic `"A"`, `"B"`, `"C"` subplot tags. Render.
+Stack `p1` above `p2` and `p4`, which sit side by side. Tag the panels A, B, and C, and apply `theme_minimal()` to every panel. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -340,7 +347,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: side-by-side-layouts-shared-legends-and-subplot-tags-7
 #| echo: false
 learnr2::question(
-  "Test nested / and | operators (p1 / (p2 | p4)) with & theme_minimal() broadcast across all subplots, collected legends, and automatic \"A\", \"B\", \"C\" subplot tags. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Stack p1 above p2 and p4, which sit side by side. Tag the panels A, B, and C, and apply theme_minimal() to every panel. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -376,11 +383,11 @@ p4 <- ggplot(mpg_drv, aes(x = drivetrain, y = hwy, color = drivetrain)) +
 
 ###
 
-Notice how `&` styles every nested panel and the outer frame in one stroke, whereas `+ theme_minimal()` would have modified only `p4`!
+`&` applies a theme to every panel in the figure. Adding the theme with `+` would change only the last plot, `p4`.
 
 ### Exercise 8
 
-Polish that nested `A`–`C` drivetrain dashboard (`p1 / (p2 | p4)`) for publication: give all three panels human-readable axis labels (`Engine Displacement (L)`, `Highway MPG`, `Model Year`, `Number of Models`, `Drivetrain`, `Mean Highway MPG (±1 SE)`), set row `heights = c(1.2, 1)`, collect the single legend at the top (`& theme(legend.position = "top")`), apply `& theme_minimal()`, and add an ensemble Title-Case title, takeaway subtitle citing front-wheel (`28.2` mpg) shrinking from `57` to `49` models while `4WD` (`19.2` mpg) grew from `49` to `54`, and a source caption. Render.
+Finish the figure. Give every panel clear axis labels, make the top row taller, and put the shared legend at the top. Add a title, a subtitle stating the takeaway, a caption, and `theme_minimal()`. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -388,7 +395,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: side-by-side-layouts-shared-legends-and-subplot-tags-8
 #| echo: false
 learnr2::question(
-  "Polish that nested A-C drivetrain dashboard (p1 / (p2 | p4)) for publication: give all three panels human-readable axis labels, set row heights = c(1.2, 1), collect the single legend at the top, apply & theme_minimal(), and add an ensemble Title-Case title, takeaway subtitle citing front-wheel (28.2 mpg) shrinking from 57 to 49 models while 4WD (19.2 mpg) grew from 49 to 54, and a source caption. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Finish the figure. Give every panel clear axis labels, make the top row taller, and put the shared legend at the top. Add a title, a subtitle stating the takeaway, a caption, and theme_minimal(). Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -431,17 +438,17 @@ p4 <- ggplot(mpg_drv, aes(x = drivetrain, y = hwy, color = drivetrain)) +
 
 ###
 
-Placing the overall title, subtitle, and caption on the ensemble annotation wrapper makes Panels `A`, `B`, and `C` read as one cohesive figure rather than three separate charts pasted next to one another.
+A title, subtitle, and caption for the whole figure make the three panels read as one graphic rather than three separate charts.
 
 ### Exercise 9
 
-Look at your finished three-panel `mpg` dashboard in `analysis.html`. Describe what this graphic shows.
+Describe what this graphic shows.
 
 ```{r}
 #| label: side-by-side-layouts-shared-legends-and-subplot-tags-9
 #| echo: false
 learnr2::question(
-  "Look at your finished three-panel mpg dashboard in analysis.html. Describe what this graphic shows.",
+  "Describe what this graphic shows.",
   type = "reflection",
   allow_audio = TRUE,
   allow_text = FALSE,
@@ -452,11 +459,11 @@ learnr2::question(
 
 ###
 
-This three-panel dashboard combines a displacement-by-highway scatterplot (`A`), a `1999` versus `2008` model count bar chart (`B`), and drivetrain mean-and-standard-error intervals (`C`) under one shared drivetrain legend. Front-wheel-drive cars have smaller engines and the highest efficiency at `28.2` mpg, yet shrank from `57` to `49` models between `1999` and `2008` while `19.2`-mpg four-wheel-drive models grew from `49` to `54`.
+The figure has three panels: highway mileage against engine size, the number of models by year, and mean highway mileage by drivetrain. Front-wheel cars get the best mileage, at 28.2 mpg, but fell from 57 to 49 models, while four-wheel models at 19.2 mpg grew from 49 to 54.
 
 ###
 
-You can even nest tag hierarchies (`tag_levels = c("I", "a")`) when combining sub-assemblies inside larger scientific figures.
+Tags can also be nested, such as I, II for the main parts and a, b inside them, for figures built from smaller figures.
 
 ### Exercise 10
 
@@ -488,15 +495,15 @@ arranging-plots $ git log --oneline -3
 
 ###
 
-Now let's explore custom text-grid layouts and floating inset zoom panels on `txhousing`.
+An inset puts a small plot inside a larger one, often to zoom in on a short stretch of a long series.
 
 ## Custom grid designs and inset zoom panels
 
-In spring `2010`, the expiring US federal First-Time Homebuyer Tax Credit pulled thousands of Texas home purchases forward into May before sales plunged in July—a policy shock easy to miss inside a `16`-year curve unless we pair the long-run series with a zoomed inset or asymmetric layout!
+In 2010, Texas home sales jumped in May and fell sharply by July, around the end of a federal tax credit for home buyers. This section pairs the 16-year series in `txhousing` with custom layouts and a zoomed inset that make that drop visible.
 
 ### Exercise 1
 
-Start a new chunk at the bottom of `analysis.qmd` that aggregates `txhousing` by `year`, `month`, and `date` across all reporting Texas markets (`total_sales = sum(sales, na.rm = TRUE)`) and summarizes the minimum and maximum monthly statewide sales across the entire `2000`–`2015` span (`min_date`, `min_sales`, `max_date`, `max_sales`). Render.
+Start a new chunk that adds up `sales` across all Texas markets for each month of `txhousing`, and shows the months with the lowest and highest total. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -504,7 +511,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: custom-grid-designs-and-inset-zoom-panels-1
 #| echo: false
 learnr2::question(
-  "Start a new chunk at the bottom of analysis.qmd that aggregates txhousing by year, month, and date across all reporting Texas markets (total_sales = sum(sales, na.rm = TRUE)) and summarizes the minimum and maximum monthly statewide sales across the entire 2000-2015 span (min_date, min_sales, max_date, max_sales). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Start a new chunk that adds up sales across all Texas markets for each month of txhousing, and shows the months with the lowest and highest total. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -527,11 +534,11 @@ txhousing |>
 
 ###
 
-Monthly closings across Texas more than tripled over `16` years, climbing from `11,411` in January `2000` (`2000-1`) to `37,651` in July `2015` (`2015-7`).
+Monthly sales across Texas more than tripled, from 11,411 in January 2000 to 37,651 in July 2015.
 
 ### Exercise 2
 
-Now compare May (`month == 5`) versus July (`month == 7`) statewide sales in `2009`, `2010`, and `2011` to isolate the federal tax-credit expiration cliff. Replace the code in that second chunk to reshape May and July `total_sales` into columns `m5` and `m7` for `2009`–`2011` and compute `pct_change = 100 * (m7 / m5 - 1)`. Render.
+Replace the code to compare statewide sales in May and in July for 2009, 2010, and 2011, with the percent change from May to July. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -539,7 +546,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: custom-grid-designs-and-inset-zoom-panels-2
 #| echo: false
 learnr2::question(
-  "Now compare May (month == 5) versus July (month == 7) statewide sales in 2009, 2010, and 2011 to isolate the federal tax-credit expiration cliff. Replace the code in that second chunk to reshape May and July total_sales into columns m5 and m7 for 2009-2011 and compute pct_change = 100 * (m7 / m5 - 1). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code to compare statewide sales in May and in July for 2009, 2010, and 2011, with the percent change from May to July. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -560,11 +567,11 @@ txhousing |>
 
 ###
 
-In `2009`, statewide Texas closings *rose* `+19.2%` from May (`22,688`) to July (`27,033`) and held steady in `2011` (`-0.4%`, `23,468` to `23,368`), whereas in `2010` closings plunged `-26.7%` from `27,377` in May down to `20,055` in July right after the tax-credit contract deadline!
+In 2009, sales rose 19.2% from May to July, and in 2011 they held steady. In 2010, they fell 26.7%, just after the tax credit's deadline.
 
 ### Exercise 3
 
-Also summarize the top `6` Texas markets by cumulative `2000`–`2015` sales volume (`total_sales_k = sum(sales, na.rm = TRUE) / 1000` and `median_2015`) so we can pair time-series and market-share views in a custom layout. Render.
+Replace the code to show the 6 Texas markets with the most total sales from 2000 to 2015, in thousands, along with each one's median price in 2015. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -572,7 +579,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: custom-grid-designs-and-inset-zoom-panels-3
 #| echo: false
 learnr2::question(
-  "Also summarize the top 6 Texas markets by cumulative 2000-2015 sales volume (total_sales_k = sum(sales, na.rm = TRUE) / 1000 and median_2015). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code to show the 6 Texas markets with the most total sales from 2000 to 2015, in thousands, along with each one's median price in 2015. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -594,11 +601,11 @@ txhousing |>
 
 ###
 
-`Houston` (`1,071K` sales) and `Dallas` (`844K` sales) lead by a wide margin, followed by `Austin` (`385K`, highest `2015` median price at `\$261,900`), `San Antonio` (`360K`), `Fort Worth` (`188K`), and `Collin County` (`186K`).
+Houston and Dallas lead by a wide margin, with far more sales than any other market.
 
 ### Exercise 4
 
-Test **patchwork**'s rectangular text-grid `design` specification (`"AAB\nCCB"`), where letters name subplots across rows and columns. Replace the code in that second chunk to arrange three Texas plots using `design = "AAB\nCCB"`: `p_a` (`2000`–`2015` statewide monthly `total_sales` line), `p_c` (`2009`–`2011` monthly `total_sales` zoom line), and `p_b` (tall right-hand horizontal bar chart of cumulative sales across the top `6` markets). Render.
+Replace the code to arrange three plots with the layout string `"AAB\nCCB"`: A, the statewide monthly sales from 2000 to 2015, C, a zoom on 2009 to 2011, and B, a tall bar chart of total sales in the top 6 markets. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -606,7 +613,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: custom-grid-designs-and-inset-zoom-panels-4
 #| echo: false
 learnr2::question(
-  "Test patchwork's rectangular text-grid design specification (\"AAB\\nCCB\"). Replace the code in that second chunk to arrange three Texas plots using design = \"AAB\\nCCB\": p_a (2000-2015 statewide monthly total_sales line), p_c (2009-2011 monthly total_sales zoom line), and p_b (tall right-hand horizontal bar chart of cumulative sales across the top 6 markets). Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Replace the code to arrange three plots with the layout string \"AAB\\nCCB\": A, the statewide monthly sales from 2000 to 2015, C, a zoom on 2009 to 2011, and B, a tall bar chart of total sales in the top 6 markets. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -642,17 +649,17 @@ p_a + p_b + p_c + plot_layout(design = "AAB\nCCB")
 
 ###
 
-Text-grid strings (`"AAB\nCCB"`, where `#` can also mark an intentional blank cell) turn asymmetric multi-span layouts into self-documenting ASCII diagrams!
+In a layout string, each letter is one plot and each line is one row of the grid. A letter that repeats spans several cells, and `#` marks an empty cell.
 
 ### Exercise 5
 
-In your own words, explain how faceting differs from **patchwork** compositions and what the `&` operator does differently from `+` when styling a multi-plot assembly.
+In your own words, how does a layout string such as `"AAB\nCCB"` place plots?
 
 ```{r}
 #| label: custom-grid-designs-and-inset-zoom-panels-5
 #| echo: false
 learnr2::question(
-  "In your own words, explain how faceting differs from patchwork compositions and what the & operator does differently from + when styling a multi-plot assembly.",
+  "In your own words, how does a layout string such as \"AAB\\nCCB\" place plots?",
   type = "reflection",
   allow_audio = TRUE,
   allow_text = FALSE,
@@ -663,15 +670,15 @@ learnr2::question(
 
 ###
 
-Faceting splits one dataset into small multiples that all share the same geom layers and aesthetic mappings, whereas **patchwork** combines completely separate plots with different geoms, variables, or datasets into aligned layouts. Adding a theme with `+` modifies only the final subplot, while `&` applies that theme to every subplot in the composition at once.
+Each letter stands for one plot, and each line is a row. A letter that repeats spans several cells, so here A fills the top left, C the bottom left, and B the whole right column.
 
 ###
 
-Now let's test **patchwork**'s second major composition paradigm: floating an inset zoom plot directly inside the open space of a parent graphic!
+A layout places plots next to each other in a grid. An inset instead floats a small plot on top of a larger one.
 
 ### Exercise 6
 
-Build a rough main-plus-inset plot of statewide Texas monthly home sales (`2000`–`2015`, in thousands `sales_k`) with a shaded rectangle highlighting `2009`–`2011` on the main chart, and place an inset plot zooming into `2009`–`2011` (highlighting May `2010` and July `2010` in red) in the upper-left open whitespace (`left = 0.02`, `bottom = 0.50`, `right = 0.49`, `top = 0.98`). Render.
+Replace the code with a rough plot of statewide monthly sales, in thousands, with 2009 to 2011 shaded. Add an inset in the upper left that zooms in on 2009 to 2011 and marks May and July 2010 in red. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -679,7 +686,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: custom-grid-designs-and-inset-zoom-panels-6
 #| echo: false
 learnr2::question(
-  "Build a rough main-plus-inset plot of statewide Texas monthly home sales (2000-2015, in thousands sales_k) with a shaded rectangle highlighting 2009-2011 on the main chart, and place an inset plot zooming into 2009-2011 (highlighting May 2010 and July 2010 in red) in the upper-left open whitespace (left = 0.02, bottom = 0.50, right = 0.49, top = 0.98). Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Replace the code with a rough plot of statewide monthly sales, in thousands, with 2009 to 2011 shaded. Add an inset in the upper left that zooms in on 2009 to 2011 and marks May and July 2010 in red. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -716,11 +723,11 @@ p_main + inset_element(p_inset, left = 0.02, bottom = 0.50, right = 0.49, top = 
 
 ###
 
-Inset coordinates default to normalized parent coordinates (`0` to `1` across the main plot's panel area, or `"full"` via `align_to` with physical `grid::unit()` offsets), tucking a magnifying glass right into unused upper-left canvas space!
+An inset's position is given as fractions of the main plot's panel, from 0 to 1. Here it fills the open space in the upper left.
 
 ### Exercise 7
 
-Test how `&` interacts with insets by checking what happens when you add a bordered background only to `p_inset` while styling the parent plot with `theme_minimal()`. Polish that main-plus-inset Texas home-sales composition into a publication-ready graphic: give `p_inset` `theme_minimal(base_size = 8.5)` with an opaque white `plot.background` bordered in grey, red callout points and bold labels (`"May '10: 27.4K"` and `"Jul '10: 20.1K"`), and title `"2009-2011 Tax-Credit Cliff"`; style `p_main` with `theme_minimal()`, `"K"`-suffixed y-axis ticks (`10K` to `44K`), a light-blue `2009`–`2011` highlight band, and a Title-Case title, takeaway subtitle citing the `-26.7%` May-to-July `2010` drop after the federal homebuyer credit expired, readable axis titles, and a source caption. Render.
+Finish the plot. Label the two red points in the inset, give the inset a title and a white, bordered background, and add `K` to the y-axis labels. Add a title, a subtitle stating the takeaway, axis labels, a caption, and `theme_minimal()`. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -728,7 +735,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: custom-grid-designs-and-inset-zoom-panels-7
 #| echo: false
 learnr2::question(
-  "Polish that main-plus-inset Texas home-sales composition into a publication-ready graphic: give p_inset theme_minimal(base_size = 8.5) with an opaque white bordered background, red callout points and bold labels (\"May '10: 27.4K\" and \"Jul '10: 20.1K\"), and title \"2009-2011 Tax-Credit Cliff\", and style p_main with theme_minimal(), K-formatted sales ticks, a shaded 2009-2011 band, a Title-Case title, takeaway subtitle citing the -26.7% May-to-July 2010 drop after the federal homebuyer credit expired, readable axis titles, and a source caption. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Finish the plot. Label the two red points in the inset, give the inset a title and a white, bordered background, and add K to the y-axis labels. Add a title, a subtitle stating the takeaway, axis labels, a caption, and theme_minimal(). Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -789,37 +796,41 @@ p_main + inset_element(p_inset, left = 0.02, bottom = 0.50, right = 0.49, top = 
 
 ###
 
-Giving the floating inset an opaque white `plot.background` with a thin grey border separates it cleanly from the main plot's gridlines while keeping both scales in focus simultaneously.
+A white, bordered background separates the inset from the gridlines of the main plot behind it.
 
 ### Exercise 8
 
-Look at your finished Texas home-sales inset graphic in `analysis.html`. Describe what this graphic shows.
+Replace the code to show the 8 Texas markets with the most total sales from 2000 to 2015. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
 ```{r}
 #| label: custom-grid-designs-and-inset-zoom-panels-8
 #| echo: false
 learnr2::question(
-  "Look at your finished Texas home-sales inset graphic in analysis.html. Describe what this graphic shows.",
+  "Replace the code to show the 8 Texas markets with the most total sales from 2000 to 2015. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
-  allow_audio = TRUE,
-  allow_text = FALSE,
-  max_seconds = 45,
   show_text = FALSE
 )
 ```
 
 ###
 
-The main chart plots statewide monthly Texas home closings from `2000` through `2015`, climbing from roughly `11,400` in early `2000` to `37,700` in mid-`2015` with strong summer cycles and a shaded `2009`–`2011` window. An upper-left inset zooms into `2009`–`2011` to show closings peaking at `27,400` in May `2010` before dropping `26.7%` to `20,100` in July `2010` right after the federal homebuyer tax credit expired.
+```{r}
+#| label: custom-grid-designs-and-inset-zoom-panels-8-answer
+#| echo: true
+txhousing |>
+  summarize(all_sales = sum(sales, na.rm = TRUE), .by = city) |>
+  slice_max(all_sales, n = 8)
+```
 
 ###
 
-Notice how a macroscopic `16`-year perspective and a microscopic `36`-month event study coexist inside one reproducible R expression without manual image editing.
+Fort Worth and NE Tarrant County join the six markets from before, with Houston and Dallas still far ahead.
 
 ### Exercise 9
 
-Test one more **patchwork** composition—nesting a two-panel assembly *inside* an inset or wrapping non-ggplot tables/grobs—by summarizing `2010` May-to-July sales drops across Texas's `4` largest metros (`Houston`, `Dallas`, `Austin`, `San Antonio`) first? Wait: remember only the final state of Topic 2's working chunk remains in `analysis.qmd`! Let's check whether every major Texas metro experienced that same May-to-July `2010` cliff, then restore or combine our inset graphic! Even cleaner: combine our main-plus-inset `2000`–`2015` chart on the left (`2/3` width) with a right-hand horizontal pointrange/lollipop panel of the `2010` May-to-July percent drop across Texas's `8` largest markets (`widths = c(2.1, 1)`) so the final Topic 2 figure unites **both** an `inset_element()` AND a side-by-side multi-panel layout!
-First, compute the `2010` May-to-July percent change (`pct_drop_2010`) across the `8` largest Texas markets (by total `2000`–`2015` sales) in that second chunk and print all `8` rows. Render.
+Replace the code to show the percent change in `sales` from May to July 2010 in each of those 8 markets. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -827,7 +838,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: custom-grid-designs-and-inset-zoom-panels-9
 #| echo: false
 learnr2::question(
-  "Compute the 2010 May-to-July sales percent change (pct_change_2010) across the 8 largest Texas markets (by cumulative 2000-2015 sales) in that second chunk and print all 8 rows ordered from steepest drop to smallest. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code to show the percent change in sales from May to July 2010 in each of those 8 markets. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -853,11 +864,11 @@ txhousing |>
 
 ###
 
-Every single one of Texas's eight largest housing markets suffered a steep double-digit drop between May and July `2010`, led by `Dallas` (`-33.5%`), `Fort Worth` (`-33.4%`), and `Austin` (`-30.2%`)!
+Every one of the 8 largest markets saw sales fall from May to July 2010. The drop was not a quirk of one city.
 
 ### Exercise 10
 
-Combine your `p_main + inset_element(p_inset, ...)` time-series panel on the left with a horizontal bar/dot panel `p_metros` of `pct_change_2010` across those `8` major metros on the right (`widths = c(2.1, 1)`), tagged `"A"` and `"B"` (`tag_level = "new"` or suppressed inside the inset so the inset is not tagged separately!), styled cleanly with `theme_minimal()` and an ensemble title, subtitle, and source caption. Render.
+Finish the figure. Put the main plot with its inset on the left and a dot plot of the 8 markets' May-to-July 2010 changes on the right, tagged A and B, without tagging the inset. Add a title, a subtitle stating the takeaway, a caption, and `theme_minimal()`. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -865,7 +876,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: custom-grid-designs-and-inset-zoom-panels-10
 #| echo: false
 learnr2::question(
-  "Combine your main-plus-inset Texas monthly sales chart on the left with a horizontal point-and-segment chart of May-to-July 2010 percent drops across the 8 largest Texas metros on the right (widths = c(2.1, 1)), styled with theme_minimal() and an ensemble title, takeaway subtitle, and source caption. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Finish the figure. Put the main plot with its inset on the left and a dot plot of the 8 markets' May-to-July 2010 changes on the right, tagged A and B, without tagging the inset. Add a title, a subtitle stating the takeaway, a caption, and theme_minimal(). Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -878,7 +889,7 @@ learnr2::question(
 ```{r}
 #| label: custom-grid-designs-and-inset-zoom-panels-10-answer
 #| echo: true
-#| fig-alt: "Two-part patchwork graphic: on the left, 2000-2015 statewide Texas monthly home sales with a bordered 2009-2011 inset showing the 26.7% May-to-July 2010 drop; on the right, horizontal lollipops showing double-digit May-to-July 2010 drops across all eight largest Texas markets, steepest in Dallas (-33.5%) and Fort Worth (-33.4%)."
+#| fig-alt: "Two-part patchwork graphic: on the left, 2000-2015 statewide Texas monthly home sales with a bordered 2009-2011 inset showing the 26.7% May-to-July 2010 drop; on the right, horizontal lollipops showing double-digit May-to-July 2010 drops across all eight largest Texas markets, steepest in Fort Worth (-32.5%) and Dallas (-31.2%)."
 tx_monthly <- txhousing |>
   summarize(sales_k = sum(sales, na.rm = TRUE) / 1000, .by = c(year, month, date))
 
@@ -939,7 +950,7 @@ p_metros <- ggplot(metro_drops, aes(x = pct_change, y = fct_reorder(city, -pct_c
   plot_layout(widths = c(2.1, 1)) +
   plot_annotation(
     title = "Texas Home Sales (2000-2015) and the Summer 2010 Tax-Credit Cliff",
-    subtitle = "Statewide closings fell 26.7% from May to July 2010, led by 33% drops in Dallas and Fort Worth",
+    subtitle = "Statewide closings fell 26.7% from May to July 2010, led by drops of about 32% in Fort Worth and 31% in Dallas",
     caption = "Source: Texas A&M Real Estate Center via ggplot2::txhousing (top 8 markets on right)",
     tag_levels = "A"
   )
@@ -947,17 +958,17 @@ p_metros <- ggplot(metro_drops, aes(x = pct_change, y = fct_reorder(city, -pct_c
 
 ###
 
-Setting `ignore_tag = TRUE` on the floating inset ensures that automatic tagging labels the main time-series panel `"A"` and the right-hand metro breakdown `"B"` without wasting `"B"` on the inset!
+By default, automatic tags label an inset too. Telling the inset to skip its tag keeps the labels A and B for the two main panels.
 
 ### Exercise 11
 
-Look at your finished two-panel inset-and-metro composition in `analysis.html`. Describe what this graphic shows.
+Describe what this graphic shows.
 
 ```{r}
 #| label: custom-grid-designs-and-inset-zoom-panels-11
 #| echo: false
 learnr2::question(
-  "Look at your finished two-panel inset-and-metro composition in analysis.html. Describe what this graphic shows.",
+  "Describe what this graphic shows.",
   type = "reflection",
   allow_audio = TRUE,
   allow_text = FALSE,
@@ -968,17 +979,17 @@ learnr2::question(
 
 ###
 
-Panel `A` plots statewide monthly Texas home sales from `2000` to `2015` with a `2009`–`2011` zoom inset showing closings dropping `26.7%` from `27,400` in May `2010` to `20,100` in July `2010`. Panel `B` compares that May-to-July `2010` percentage drop across Texas's eight largest markets, showing steep declines in every metro led by `Dallas` (`-33.5%`), `Fort Worth` (`-33.4%`), and `Austin` (`-30.2%`).
+Panel A shows statewide monthly home sales in Texas from 2000 to 2015, with an inset showing a 26.7% drop from May to July 2010. Panel B shows that every one of the 8 largest markets saw sales fall over those same months.
 
 ###
 
-Combining an inset zoom with a cross-sectional breakdown turns a complex multi-scale policy shock into a single self-contained story.
+An inset for the zoom and a second panel for the markets let one figure show the long trend, the short drop, and how widely it spread.
 
 ## Summary
 
-This tutorial covered [Chapter 9: Arranging plots](https://ggplot2-book.org/arranging-plots.html) from [*ggplot2: Elegant Graphics for Data Analysis*](https://ggplot2-book.org/) by Hadley Wickham, Danielle Navarro, and Thomas Lin Pedersen. You learned how **patchwork** assembles disparate **ggplot2** graphics—with different geoms, axes, and datasets—into aligned multi-panel dashboards, custom text-grid layouts, and zoomed inset figures.
+This tutorial covered [Chapter 9: Arranging plots](https://ggplot2-book.org/arranging-plots.html) from [*ggplot2: Elegant Graphics for Data Analysis*](https://ggplot2-book.org/) by Hadley Wickham, Danielle Navarro, and Thomas Lin Pedersen. You used **patchwork** to combine separate **ggplot2** plots into aligned grids, custom layouts, and figures with zoomed insets.
 
-For advanced layout guides covering `area()` constructors, wrapped base/grid elements, and nested tag hierarchies, explore the official [**patchwork** documentation](https://patchwork.data-imaginist.com/articles/patchwork.html) and Claus Wilke's *Fundamentals of Data Visualization* chapter on [compound figures](https://clauswilke.com/dataviz/multi-panel-figures.html).
+For more layouts, see the [**patchwork** documentation](https://patchwork.data-imaginist.com/articles/patchwork.html) and the chapter on [compound figures](https://clauswilke.com/dataviz/multi-panel-figures.html) in Claus Wilke's *Fundamentals of Data Visualization*.
 
 ### Exercise 1
 
@@ -1002,7 +1013,7 @@ Your answer should look like `https://github.com/your-github-username/arranging-
 
 ###
 
-Your completed Quarto report pairs a three-panel `mpg` drivetrain dashboard under a collected top legend with a multi-scale `txhousing` inset and metro breakdown of the `2010` tax-credit cliff.
+A figure built from several plots needs one shared story, set out in its title and subtitle, so that the reader knows how the panels relate.
 
 ### Exercise 2
 
@@ -1030,7 +1041,7 @@ Your answer should look like `https://your-github-username.github.io/arranging-p
 
 ###
 
-The next tutorial, "Position Scales and Axes," opens Part III of the book by examining continuous, transformed, date-time, discrete, and binned position scales in detail.
+Faceting suits one dataset split into groups. **patchwork** suits different plots, with different data or geoms, that belong in one figure.
 
 ## Your Answers
 

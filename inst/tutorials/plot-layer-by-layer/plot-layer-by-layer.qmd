@@ -30,7 +30,7 @@ learnr2::student_info()
 
 ## Introduction
 
-This tutorial covers [Chapter 13: Build a plot layer by layer](https://ggplot2-book.org/layers.html) alongside the [Part IV: The Grammar](https://ggplot2-book.org/mastery.html) overview from [*ggplot2: Elegant Graphics for Data Analysis*](https://ggplot2-book.org/) by Hadley Wickham, Danielle Navarro, and Thomas Lin Pedersen. You will learn how **ggplot2**'s layered grammar combines default datasets, aesthetic mappings, geometric objects, statistical transformations, scales, coordinates, and facets, how explicit `layer()` specifications and per-layer datasets overlay model grids and outlier callouts onto raw observations, and how `after_stat()` variables and position adjustments (`"stack"`, `"fill"`, `"dodge"`, and `position_jitterdodge()`) reshape distributions. Open this tutorial in Chrome or Edge so its voice questions work.
+This tutorial covers [Chapter 13: Build a plot layer by layer](https://ggplot2-book.org/layers.html) alongside the [Part IV: The Grammar](https://ggplot2-book.org/mastery.html) overview from [*ggplot2: Elegant Graphics for Data Analysis*](https://ggplot2-book.org/) by Hadley Wickham, Danielle Navarro, and Thomas Lin Pedersen. You will learn how a **ggplot2** plot is built from layers, each with its own data, mappings, geom, stat, and position. Open this tutorial in Chrome or Edge, so that its voice questions work.
 
 ### Exercise 1
 
@@ -68,7 +68,7 @@ analysis_files
 
 ###
 
-Building on Leland Wilkinson's *The Grammar of Graphics*, **ggplot2** treats a plot not as a rigid named chart template ("scatterplot", "bar chart") but as an independent composition of default data, aesthetic mappings, one or more five-part layers, one scale per aesthetic, a coordinate system, and a faceting scheme.
+**ggplot2** builds on Leland Wilkinson's *The Grammar of Graphics*. A plot is not a named chart type but a combination of data, mappings, layers, scales, a coordinate system, and facets.
 
 ### Exercise 2
 
@@ -97,15 +97,15 @@ library(ggthemes)
 
 ###
 
-Notice a subtle argument-order design choice across **ggplot2**: `ggplot(data, mapping)` puts `data` *first* because a plot almost always starts from a primary data frame, whereas every layer helper like `geom_point(mapping, data)` puts `mapping` *first* because extra layers tweak aesthetics far more often than they swap datasets!
+`ggplot()` takes `data` first, because a plot usually starts from one data frame. Layer functions such as `geom_point()` take `mapping` first, because an added layer changes aesthetics more often than it changes data.
 
 ## Layered grammar, explicit layer() calls, and multi-dataset overlays
 
-Every `geom_*()` shortcut constructs a five-part `layer()` object (`mapping`, `data`, `geom`, `stat`, `position`). Because each layer can supply its own tidy data frame and override, add, or drop aesthetic mappings (`aes(y = NULL)`), you can combine raw observations, model prediction grids, and residual outliers in a single coordinated display.
+Every geom function builds a layer. Because each layer can bring its own data, one plot can show raw cars, model predictions, and outliers together.
 
 ### Exercise 1
 
-Start a new chunk in `analysis.qmd` that fits `mod <- loess(hwy ~ displ, data = mpg)`, computes standardized residuals `std_resid = resid(mod) / mod$s` on `mpg`, filters to vehicles with `abs(std_resid) > 2`, and prints `manufacturer`, `model`, `year`, `displ`, `hwy`, and `std_resid` sorted from largest to smallest standardized residual. Render.
+Start a new chunk that fits a loess model of `hwy` on `displ` in `mpg` and lists the cars whose standardized residual is more than 2 in absolute value, largest first. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -113,7 +113,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: layered-grammar-explicit-layer-calls-and-multi-dataset-overlays-1
 #| echo: false
 learnr2::question(
-  "Start a new chunk in analysis.qmd that fits mod <- loess(hwy ~ displ, data = mpg), computes standardized residuals std_resid = resid(mod) / mod$s, filters to abs(std_resid) > 2, and prints manufacturer, model, year, displ, hwy, and std_resid ordered by descending std_resid. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Start a new chunk that fits a loess model of hwy on displ in mpg and lists the cars whose standardized residual is more than 2 in absolute value, largest first. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -135,11 +135,11 @@ mpg |>
 
 ###
 
-All `6` extreme loess outliers sit on the *positive* side (`+2.02` to `+3.96` residual standard deviations): three `1999` diesel `Volkswagen` subcompacts (`Jetta` and `New Beetle` at `44` and `41` mpg), a lightweight `1999` `Chevrolet Corvette` (`5.7L`, `26` mpg), and two `2008` `Pontiac Grand Prix` sedans (`25` and `28` mpg).
+All 6 outliers sit above the curve, so each gets better highway mileage than its engine size predicts. Half of them are Volkswagen diesels, which reach 44 mpg.
 
 ### Exercise 2
 
-Verify that `ggplot(mpg, aes(x = displ, y = hwy))` alone draws a blank canvas until a layer arrives—and build that scatterplot explicitly with `layer(mapping = NULL, data = NULL, geom = "point", stat = "identity", position = "identity")` instead of `geom_point()`. Render.
+Replace the code so that it draws `hwy` against `displ` as a scatterplot, but spell out the points layer in full, naming its geom, stat, and position, instead of using the usual shortcut. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -147,7 +147,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: layered-grammar-explicit-layer-calls-and-multi-dataset-overlays-2
 #| echo: false
 learnr2::question(
-  "Replace the code in that chunk to draw hwy against displ on mpg using an explicit layer(mapping = NULL, data = NULL, geom = \"point\", stat = \"identity\", position = \"identity\") call rather than geom_point(). Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Replace the code so that it draws hwy against displ as a scatterplot, but spell out the points layer in full, naming its geom, stat, and position, instead of using the usual shortcut. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -173,11 +173,11 @@ ggplot(mpg, aes(x = displ, y = hwy)) +
 
 ###
 
-Setting `mapping = NULL` and `data = NULL` tells `layer()` to inherit both defaults straight from `ggplot(mpg, aes(x = displ, y = hwy))`—which is the exact call `geom_point()` builds under the hood!
+`geom_point()` is a shortcut for this full layer, which has five parts: data, mapping, geom, stat, and position. Leaving `data` and `mapping` empty means the layer takes both from `ggplot()`.
 
 ### Exercise 3
 
-While accidentally writing `geom_point(aes(color = "navy"))` maps a single-level constant string onto a default coral discrete hue, *intentionally* mapping constant layer names inside `aes(color = ...)` is a clean idiom for giving competing model layers a legend! Replace the code in that chunk to plot `hwy` against `displ` on `mpg` with grey points plus two `geom_smooth(se = FALSE)` layers—one mapping `aes(color = "Loess Curve")` (`method = "loess"`) and one mapping `aes(color = "Linear Trend")` (`method = "lm"`)—titled `labs(color = "Model Fit")`. Render.
+Plot `hwy` against `displ` in `mpg` with grey points, a loess curve, and a straight-line fit. Give the two lines a legend that names each one. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -185,7 +185,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: layered-grammar-explicit-layer-calls-and-multi-dataset-overlays-3
 #| echo: false
 learnr2::question(
-  "Plot hwy against displ on mpg with grey points and two geom_smooth(se = FALSE) layers—one mapping aes(color = \"Loess Curve\") with method = \"loess\" and one mapping aes(color = \"Linear Trend\") with method = \"lm\"—labeled labs(color = \"Model Fit\"). Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Plot hwy against displ in mpg with grey points, a loess curve, and a straight-line fit. Give the two lines a legend that names each one. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -210,17 +210,17 @@ ggplot(mpg, aes(x = displ, y = hwy)) +
 
 ###
 
-Never write `$` extraction such as `aes(x = mpg$displ, y = mpg$hwy)` inside `aes()`: doing so breaks self-containment and scrambles row alignment whenever **ggplot2** subsets or facets the data frame!
+Each line's name sits inside `aes()`, so **ggplot2** treats it as data and builds a legend from it. Inside `aes()`, name columns plainly, never as `mpg$displ`, which breaks when **ggplot2** splits the data into facets.
 
 ### Exercise 4
 
-In your own words, list the five components of every **ggplot2** layer, explain how scale transformation, training, and mapping coordinate across multiple layers, and explain why `ggplot()` puts `data` first whereas layer functions put `mapping` first.
+In your own words, what are the five parts of every **ggplot2** layer?
 
 ```{r}
 #| label: layered-grammar-explicit-layer-calls-and-multi-dataset-overlays-4
 #| echo: false
 learnr2::question(
-  "In your own words, list the five components of every ggplot2 layer, explain how scale transformation, training, and mapping coordinate across multiple layers, and explain why ggplot() puts data first whereas layer functions put mapping first.",
+  "In your own words, what are the five parts of every ggplot2 layer?",
   type = "reflection",
   allow_audio = TRUE,
   allow_text = FALSE,
@@ -231,15 +231,15 @@ learnr2::question(
 
 ###
 
-Every layer combines a dataset, aesthetic mappings, a statistical transformation, a geometric object, and a position adjustment. Scales transform data values before stats run, train a shared range across all layers and panels so overlays align on one axis, and map data values to visual properties—while `ggplot()` puts `data` first because plots usually share one main table, whereas `geom_*()` puts `mapping` first because extra layers usually adjust aesthetics.
+Every layer has data, aesthetic mappings, a geom, a stat, and a position adjustment. A shortcut such as `geom_point()` fills in all five for you.
 
 ###
 
-Let's see how global versus layer-local mappings change a multi-layer plot!
+A mapping set in `ggplot()` applies to every layer. A mapping set inside one layer applies to that layer only.
 
 ### Exercise 5
 
-Compare what happens when `color = drv` lives inside `geom_point(aes(color = drv))` instead of inside `ggplot(mpg, aes(...))` while a `geom_smooth(method = "lm", se = FALSE)` layer sits on top. Replace the code in that chunk to color points by `drv` locally while fitting one single dark-slate linear trend across all `234` vehicles. Render.
+Plot `hwy` against `displ` in `mpg` with points colored by `drv`, plus one straight-line fit through all the cars rather than one for each drivetrain. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -247,7 +247,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: layered-grammar-explicit-layer-calls-and-multi-dataset-overlays-5
 #| echo: false
 learnr2::question(
-  "Plot hwy against displ on mpg with color = drv mapped locally inside geom_point() so geom_smooth(method = \"lm\", se = FALSE) fits one overall dark trend line across all 234 cars rather than three separate lines. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Plot hwy against displ in mpg with points colored by drv, plus one straight-line fit through all the cars rather than one for each drivetrain. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -270,11 +270,11 @@ ggplot(mpg, aes(x = displ, y = hwy)) +
 
 ###
 
-Keeping `aes(x = displ, y = hwy)` global while scoping `aes(color = drv)` to `geom_point()` prevents `geom_smooth()` from splitting `mpg` into three separate group regressions!
+Because `color = drv` is set only in the points layer, the line layer does not split the cars into three groups. Set in `ggplot()`, the same mapping would draw three lines.
 
 ### Exercise 6
 
-Now combine two distinct datasets across three layers on `mpg`: compute `class_sum <- mpg |> summarize(n = n(), hwy = mean(hwy), .by = class)`, then plot jittered raw `mpg` points (`class` vs `hwy`), large crimson class-mean dots (`data = class_sum`), and sample-size labels (`y = 10`, `label = paste0("n = ", n)`, `data = class_sum`) along the bottom of each column. Render.
+Plot `hwy` by `class` in `mpg` as jittered points. Add a red dot at each class mean and, along the bottom, the number of cars in each class. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -282,7 +282,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: layered-grammar-explicit-layer-calls-and-multi-dataset-overlays-6
 #| echo: false
 learnr2::question(
-  "Compute class_sum with n = n() and mean hwy per class on mpg, then layer jittered raw mpg observations, large red class-mean dots from class_sum, and text sample-size labels (\"n = ...\") at y = 10 from class_sum. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Plot hwy by class in mpg as jittered points. Add a red dot at each class mean and, along the bottom, the number of cars in each class. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -313,11 +313,11 @@ ggplot(mpg, aes(x = class, y = hwy)) +
 
 ###
 
-Notice why naming `data = class_sum` explicitly inside `geom_point()` and `geom_text()` matters: the first unnamed argument of every layer function is `mapping`, *not* `data`!
+The dots and the counts come from a small table with one row per class, passed to their layers as `data`. Name that argument, because the first unnamed argument of a layer function is `mapping`.
 
 ### Exercise 7
 
-Next, fit a two-predictor loess surface `mod2 <- loess(hwy ~ displ + cyl, data = mpg)` and build a `90`-row prediction grid `pred_grid` spanning `30` evenly spaced `displ` values inside each cylinder group's observed displacement range (`cyl %in% c(4, 6, 8)`). Print a `3`-row summary showing `cyl`, `min_displ`, `max_displ`, `min_pred`, and `max_pred`. Render.
+Fit a loess model of `hwy` on `displ` and `cyl` in `mpg`. Build `pred_grid`, holding predictions at 30 evenly spaced `displ` values across the range of each of the 4, 6, and 8 cylinder groups. Print each group's ranges. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -325,7 +325,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: layered-grammar-explicit-layer-calls-and-multi-dataset-overlays-7
 #| echo: false
 learnr2::question(
-  "Fit mod2 <- loess(hwy ~ displ + cyl, data = mpg), build a 30-point displ sequence within the observed min/max displ of each cylinder count in c(4, 6, 8), predict hwy, and print cyl, min_displ, max_displ, min_pred, and max_pred. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Fit a loess model of hwy on displ and cyl in mpg. Build pred_grid, holding predictions at 30 evenly spaced displ values across the range of each of the 4, 6, and 8 cylinder groups. Print each group's ranges. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -357,11 +357,11 @@ pred_grid |>
 
 ###
 
-Restricting each cylinder slice to its observed displacement domain (`1.6`–`2.7L` for `4`-cylinder, `2.5`–`4.2L` for `6`-cylinder, `4.0`–`7.0L` for `8`-cylinder) keeps `loess` predictions bounded between `17.1` and `32.6` mpg instead of wildly extrapolating into empty covariate space!
+Each group's grid stays inside the engine sizes that group actually has, so the model never predicts where there are no cars. The predictions run from 17.1 to 32.6 mpg.
 
 ### Exercise 8
 
-Build a rough three-dataset graphic combining (1) raw `mpg` vehicles (`cyl != 5`) colored by `factor(cyl)`, (2) smooth `pred_grid` trajectories (`geom_line(data = pred_grid)`) per cylinder count, and (3) open-circle highlights + text labels (`data = outliers`) for the `6` vehicles whose `loess(hwy ~ displ)` standardized residual exceeds `2`. Render.
+Make a rough plot from three data sources: the `mpg` cars without the 5-cylinder ones, colored by cylinders, the `pred_grid` curves, and circled, labeled markers for the 6 outliers from the first exercise. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -369,7 +369,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: layered-grammar-explicit-layer-calls-and-multi-dataset-overlays-8
 #| echo: false
 learnr2::question(
-  "Build a rough three-dataset plot combining raw mpg points (cyl != 5) colored by factor(cyl), pred_grid lines per factor(cyl), and circled text-labeled outliers (abs(std_resid) > 2 from loess(hwy ~ displ)). Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Make a rough plot from three data sources: the mpg cars without the 5-cylinder ones, colored by cylinders, the pred_grid curves, and circled, labeled markers for the 6 outliers from the first exercise. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -411,11 +411,11 @@ ggplot(filter(mpg, cyl != 5), aes(x = displ, y = hwy, color = factor(cyl))) +
 
 ###
 
-Three separate data frames (`filter(mpg, cyl != 5)`, `pred_grid`, and `outliers`) share one `displ`-by-`hwy` coordinate plane seamlessly because **ggplot2** trains its scales across *every* layer before rendering!
+Three data frames share one set of axes because **ggplot2** trains each scale on the data of every layer. That is why each outlier circle lands on its car.
 
 ### Exercise 9
 
-Polish that three-dataset `mpg` graphic for publication: style `4`, `6`, and `8` cylinders with `scale_color_colorblind()`, draw crisp `pred_grid` curves (`linewidth = 1.2`), highlight all `6` positive outliers (`shape = 21`, `fill = NA`, `color = "#111827"`, `stroke = 0.9`) with clean title-cased `manufacturer model` callout labels (`check_overlap = TRUE`, `nudge_y = 1.5`), apply `theme_minimal()` with a top legend, and add a Title-Case title, takeaway subtitle citing the `44` mpg `Volkswagen` diesels and `26` mpg `5.7L` `Corvette`, readable axis and legend titles, and a source caption. Render.
+Improve the plot. Use a colorblind-friendly palette, put the legend on top, and label the outliers with full car names. Add a title, axis labels, a subtitle that states the main finding, and a caption. Give it a minimal theme. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -423,7 +423,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: layered-grammar-explicit-layer-calls-and-multi-dataset-overlays-9
 #| echo: false
 learnr2::question(
-  "Polish that three-dataset mpg graphic for publication: use scale_color_colorblind() across 4, 6, and 8 cylinders, draw pred_grid curves, ring and label positive outliers (check_overlap = TRUE), apply theme_minimal() with a top legend, and add a Title-Case title, takeaway subtitle citing 44 mpg Volkswagen diesels and the 26 mpg 5.7L Corvette, readable axis/legend labels, and a source caption. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Improve the plot. Use a colorblind-friendly palette, put the legend on top, and label the outliers with full car names. Add a title, axis labels, a subtitle that states the main finding, and a caption. Give it a minimal theme. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -493,17 +493,17 @@ ggplot(
 
 ###
 
-Notice `inherit.aes = FALSE` on the two `outliers` layers: instead of inheriting `color = paste0(cyl, "-Cylinder")` from `ggplot()`, those callout layers map `x` and `y` cleanly on their own without polluting the `"Engine Tier"` legend!
+The two outlier layers set `inherit.aes = FALSE`, so they take only the mappings they set themselves. They ignore the color mapping in `ggplot()` and stay out of the cylinder legend.
 
 ### Exercise 10
 
-Look at your finished three-dataset `mpg` graphic in `analysis.html`. Describe what this graphic shows.
+Describe what this graphic shows.
 
 ```{r}
 #| label: layered-grammar-explicit-layer-calls-and-multi-dataset-overlays-10
 #| echo: false
 learnr2::question(
-  "Look at your finished three-dataset mpg graphic in analysis.html. Describe what this graphic shows.",
+  "Describe what this graphic shows.",
   type = "reflection",
   allow_audio = TRUE,
   allow_text = FALSE,
@@ -514,11 +514,11 @@ learnr2::question(
 
 ###
 
-This multi-layer graphic plots `230` `4`-, `6`-, and `8`-cylinder cars from `mpg` alongside smooth two-predictor `loess(hwy ~ displ + cyl)` trajectories and dark rings highlighting vehicles more than `2` residual standard deviations above trend. Predicted highway mileage falls from `32.6` to `23.5` mpg across `4`-cylinder engines down to `17.1` mpg among large `8`-cylinder engines, while `1999` diesel `Volkswagen` compacts (`44` mpg), `Pontiac Grand Prix` sedans (`25`–`28` mpg), and the aerodynamic `5.7L` `Chevrolet Corvette` (`26` mpg) stand far above nearby peers.
+Highway mileage falls as engine size grows, with one predicted curve for each of 4, 6, and 8 cylinders, from 32.6 down to 17.1 mpg. A few cars sit well above their curves, led by Volkswagen diesels at 44 mpg and the 26 mpg Corvette.
 
 ###
 
-Combining raw points, an explicit model-prediction grid, and residual outlier callouts is one of the signature workflows of **ggplot2**'s layered grammar.
+Raw data, model predictions, and flagged outliers are a common trio for checking a model. Each lives in its own data frame and its own layer.
 
 ### Exercise 11
 
@@ -550,15 +550,15 @@ plot-layer-by-layer $ git log --oneline -3
 
 ###
 
-Next let's open up the remaining two parts of a layer: statistical transformations (`stat` + `after_stat()`) and position adjustments (`position`).
+A layer's stat transforms the data before its geom draws it. `geom_point()` uses the identity stat, which leaves the data alone, while `geom_bar()` uses a stat that counts rows.
 
 ## Statistical transformations, after_stat(), and position adjustments
 
-Geoms and stats pair up reciprocally by default, and stats can compute fresh columns (`count`, `density`, `prop`) accessible via `after_stat()`. Meanwhile, position adjustments (`"stack"`, `"fill"`, `"dodge"`, `position_jitterdodge()`) resolve overlapping bars and points.
+A stat can compute new variables, such as counts or densities, for its layer to draw. A position adjustment decides how marks that overlap are arranged.
 
 ### Exercise 1
 
-Start a new chunk at the bottom of `analysis.qmd` that summarizes `diamonds` across `cut` (`n = n()`, `med_carat = median(carat)`, `med_price = median(price)`) and also prints the percentage of `"Fair"` and `"Ideal"` cuts within GIA color `"D"` (colorless) versus `"J"` (most tinted). Render.
+Start a new chunk that summarizes `diamonds` by `cut`, with the count, median carat, and median price. Then show the percentage of Fair and Ideal cuts within colors D and J. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -566,7 +566,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: statistical-transformations-after-stat-and-position-adjustments-1
 #| echo: false
 learnr2::question(
-  "Start a new chunk at the bottom of analysis.qmd that prints cut-level summaries (n, med_carat, med_price) on diamonds, followed by the within-color percentage of Fair and Ideal cuts inside colors D and J. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Start a new chunk that summarizes diamonds by cut, with the count, median carat, and median price. Then show the percentage of Fair and Ideal cuts within colors D and J. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -593,11 +593,11 @@ diamonds |>
 
 ###
 
-Look at both surprises in `diamonds`: `"Ideal"` stones (`21,551` rows) have the *lowest* median price (`\$1,810`) because their median weight is just `0.54` carats (`1.00` carat for `"Fair"` at `\$3,282`), and `"Ideal"` share drops from `41.8%` in colorless `D` stones down to `31.9%` in tinted `J` stones while `"Fair"` nearly doubles (`2.4%` to `4.2%`)!
+Ideal diamonds have the lowest median price, \$1,810, because they are also the smallest, at a median of 0.54 carats. Price follows size more than cut.
 
 ### Exercise 2
 
-You can pair a summary statistic with a geom in two equivalent ways: `stat_summary(geom = "point", ...)` or `geom_point(stat = "summary", ...)`. Prefer `geom_*(stat = "summary")` so the geometric mark stays front and center! Replace the code in that second chunk to plot jittered `mpg` points (`drv` vs `hwy`) overlaid with `geom_point(stat = "summary", fun = median, color = "#dc2626", size = 4)` and `geom_errorbar(stat = "summary", fun.min = ~ quantile(.x, 0.25), fun.max = ~ quantile(.x, 0.75), width = 0.15, color = "#dc2626", linewidth = 0.9)`. Render.
+Plot jittered `hwy` points for each `drv` in `mpg`. On top, draw each group's median as a red dot and its middle 50% as a red error bar, computed by the layers themselves. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -605,7 +605,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: statistical-transformations-after-stat-and-position-adjustments-2
 #| echo: false
 learnr2::question(
-  "Plot jittered hwy against drv on mpg overlaid with geom_point(stat = \"summary\", fun = median) and geom_errorbar(stat = \"summary\") spanning the 25th to 75th percentiles in red. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Plot jittered hwy points for each drv in mpg. On top, draw each group's median as a red dot and its middle 50% as a red error bar, computed by the layers themselves. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -635,11 +635,11 @@ ggplot(mpg, aes(x = drv, y = hwy)) +
 
 ###
 
-Writing `geom_point(stat = "summary", ...)` and `geom_errorbar(stat = "summary", ...)` makes every mark's geometry obvious at a glance without pre-aggregating a separate summary table!
+A summary can be drawn as `stat_summary(geom = "point")` or as `geom_point(stat = "summary")`. Both give the same plot, but the second puts the mark you see first.
 
 ### Exercise 3
 
-Test one of Chapter 13's dedicated standalone stats—`stat_ecdf()`, which computes the empirical cumulative distribution function $F(x)$—across all `5` `cut` grades of `diamonds` (`price` on `x`, `color = cut`). Render.
+Plot the empirical cumulative distribution of `price` in `diamonds`, one line for each `cut`, with dollar labels on the x-axis and percent labels on the y-axis. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -647,7 +647,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: statistical-transformations-after-stat-and-position-adjustments-3
 #| echo: false
 learnr2::question(
-  "Plot the empirical cumulative distribution stat_ecdf() of price colored by cut on diamonds with dollar x-axis labels and percent y-axis labels. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Plot the empirical cumulative distribution of price in diamonds, one line for each cut, with dollar labels on the x-axis and percent labels on the y-axis. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -671,11 +671,11 @@ ggplot(diamonds, aes(x = price, color = cut)) +
 
 ###
 
-Unlike histograms or frequency polygons, `stat_ecdf()` needs zero `binwidth` tuning and lets you read exact quantiles directly off the vertical axis (`50%` of `"Ideal"` stones sit below `\$1,810`)!
+An empirical cumulative distribution needs no bin width, and you read quantiles straight off the y-axis. Half of Ideal diamonds cost less than \$1,810.
 
 ### Exercise 4
 
-Compare raw frequency polygons (`geom_freqpoly(binwidth = 500)`) against area-standardized density polygons (`geom_freqpoly(aes(y = after_stat(density)), binwidth = 500)`) on `diamonds` (`price` colored by `cut`). Replace the code in that second chunk to draw the `after_stat(density)` frequency polygon so `"Fair"` (`1,610` stones) isn't crushed flat along the baseline by `"Ideal"` (`21,551` stones). Render.
+Draw frequency polygons of `price` in `diamonds`, one for each `cut`, in bins of \$500. Scale each curve to a density, so that small groups like Fair are not flattened by large ones like Ideal. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -683,7 +683,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: statistical-transformations-after-stat-and-position-adjustments-4
 #| echo: false
 learnr2::question(
-  "Draw geom_freqpoly(aes(y = after_stat(density)), binwidth = 500) of price colored by cut on diamonds so all five cut curves integrate to unit area regardless of sample size. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Draw frequency polygons of price in diamonds, one for each cut, in bins of $500. Scale each curve to a density, so that small groups like Fair are not flattened by large ones like Ideal. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -706,44 +706,19 @@ ggplot(diamonds, aes(x = price, y = after_stat(density), color = cut)) +
 
 ###
 
-Wrapping `density` in `after_stat(density)` tells **ggplot2** to wait until `stat_bin` finishes binning before evaluating the y-mapping, avoiding any collision if your input table happened to have a column named `density`!
+`after_stat(density)` tells **ggplot2** to use the density that the binning stat computes, not a column of the input data. Each curve now encloses the same area, whatever the size of its group.
 
 ### Exercise 5
 
-In your own words, explain why stat-generated variables must be wrapped in `after_stat()`, and contrast what `position_stack()`, `position_fill()`, and `position_dodge()` each highlight on grouped bar charts.
+Plot `fl` against `drv` in `mpg` as circles whose size shows each fuel type's share within its drivetrain, with percent labels in the size legend. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
 
 ```{r}
 #| label: statistical-transformations-after-stat-and-position-adjustments-5
 #| echo: false
 learnr2::question(
-  "In your own words, explain why stat-generated variables must be wrapped in after_stat(), and contrast what position_stack(), position_fill(), and position_dodge() each highlight on grouped bar charts.",
-  type = "reflection",
-  allow_audio = TRUE,
-  allow_text = FALSE,
-  max_seconds = 45,
-  show_text = FALSE
-)
-```
-
-###
-
-`after_stat()` defers evaluation until after the layer's statistical transformation creates columns like `count`, `density`, or `prop`, keeping them distinct from raw input columns. On grouped bars, `position_stack()` emphasizes combined column totals, `position_fill()` normalizes every column to `100%` to compare within-column shares, and `position_dodge()` places sub-bars side by side on a shared baseline so individual subgroup counts can be compared directly.
-
-###
-
-Let's test `after_stat(prop)` and point/bar position objects directly!
-
-### Exercise 6
-
-Use `geom_count()` (`stat_sum`) with `aes(size = after_stat(prop), group = drv)` on `mpg` (`x = drv`, `y = fl`) so circle area encodes the *within-drivetrain* fuel-type share (summing to `100%` inside each `drv` column rather than across the entire `234`-car table!). Render.
-
-Take a screenshot of the plot in your rendered page and paste it below.
-
-```{r}
-#| label: statistical-transformations-after-stat-and-position-adjustments-6
-#| echo: false
-learnr2::question(
-  "Plot fl against drv on mpg using geom_count(aes(size = after_stat(prop), group = drv)) with scale_size_area(labels = label_percent()) so circle areas represent fuel-type proportions within each drivetrain column. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Plot fl against drv in mpg as circles whose size shows each fuel type's share within its drivetrain, with percent labels in the size legend. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -754,7 +729,7 @@ learnr2::question(
 ###
 
 ```{r}
-#| label: statistical-transformations-after-stat-and-position-adjustments-6-answer
+#| label: statistical-transformations-after-stat-and-position-adjustments-5-answer
 #| echo: true
 #| fig-alt: "Proportional count bubble matrix of fuel type (c, d, e, p, r) against drivetrain (4, f, r) on mpg where circle area shows within-drivetrain fuel share, highlighting regular gasoline above 68% in every drivetrain."
 ggplot(mpg, aes(x = drv, y = fl)) +
@@ -766,19 +741,19 @@ ggplot(mpg, aes(x = drv, y = fl)) +
 
 ###
 
-Without `group = drv`, `stat_sum` sets `group = 1` per cell so `after_stat(prop)` trivially equals `1.0` everywhere—setting `group = drv` defines the exact denominator!
+Setting `group = drv` makes each drivetrain column its own denominator, so its shares add up to 100%. Without it, each cell is its own group and every share equals 1.
 
-### Exercise 7
+### Exercise 6
 
-Position adjustments with tuning arguments are passed as constructed objects rather than `...` parameters: test `position_jitterdodge(jitter.width = 0.18, dodge.width = 0.75, seed = 42)` alongside `geom_boxplot(outlier.shape = NA)` on `mpg` (`x = drv`, `y = hwy`, `color = factor(year)`) so `1999` and `2008` points align cleanly inside their dodged boxplots! Render.
+Plot `hwy` by `drv` in `mpg` as side-by-side boxplots for each `year`, with each car's point jittered inside its own year's box. Use 42 as the jitter seed. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
 ```{r}
-#| label: statistical-transformations-after-stat-and-position-adjustments-7
+#| label: statistical-transformations-after-stat-and-position-adjustments-6
 #| echo: false
 learnr2::question(
-  "Plot hwy against drv colored by factor(year) on mpg combining dodged boxplots (outlier.shape = NA) with geom_point(position = position_jitterdodge(jitter.width = 0.18, dodge.width = 0.75, seed = 42)). Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Plot hwy by drv in mpg as side-by-side boxplots for each year, with each car's point jittered inside its own year's box. Use 42 as the jitter seed. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -789,7 +764,7 @@ learnr2::question(
 ###
 
 ```{r}
-#| label: statistical-transformations-after-stat-and-position-adjustments-7-answer
+#| label: statistical-transformations-after-stat-and-position-adjustments-6-answer
 #| echo: true
 #| fig-alt: "Side-by-side 1999 and 2008 highway mpg boxplots across 4, f, and r drivetrains overlaid with jitter-dodged individual vehicle points aligned inside each year's box."
 ggplot(mpg, aes(x = drv, y = hwy, color = factor(year))) +
@@ -806,11 +781,43 @@ ggplot(mpg, aes(x = drv, y = hwy, color = factor(year))) +
 
 ###
 
-Matching `dodge.width = 0.75` across both `position_dodge()` and `position_jitterdodge()` locks every jittered point swarm squarely onto its corresponding boxplot!
+A position adjustment that needs settings is passed as an object, such as `position_jitterdodge()`. The points line up with the boxes because both layers use the same dodge width, 0.75.
+
+### Exercise 7
+
+Replace the code with a bar chart that counts the `diamonds` of each `cut` within each `color`, with the bars for the cuts side by side. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: statistical-transformations-after-stat-and-position-adjustments-7
+#| echo: false
+learnr2::question(
+  "Replace the code with a bar chart that counts the diamonds of each cut within each color, with the bars for the cuts side by side. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: statistical-transformations-after-stat-and-position-adjustments-7-answer
+#| echo: true
+#| fig-alt: "Dodged bar chart of diamond counts for five cut grades within each GIA color grade D through J, with Ideal the tallest bar in every color."
+ggplot(diamonds, aes(x = color, fill = cut)) +
+  geom_bar(position = "dodge")
+```
+
+###
+
+Dodged bars share one baseline, so you can compare the counts of each cut directly. Ideal is the most common cut in every color, but colors with more diamonds have taller bars overall, which hides how the mix of cuts changes.
 
 ### Exercise 8
 
-Compare side-by-side dodged bars (`geom_bar(position = "dodge")`) against proportional stacked bars (`geom_bar(position = "fill")`) on `diamonds` (`x = color`, `fill = cut`). Build the rough `position = "fill"` bar chart of `cut` composition across GIA colors `D` through `J`. Render.
+Replace the bar chart so that the cuts are stacked within each color and every bar reaches the same height, showing proportions instead of counts. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -818,7 +825,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: statistical-transformations-after-stat-and-position-adjustments-8
 #| echo: false
 learnr2::question(
-  "Build a rough proportional stacked bar chart geom_bar(position = \"fill\") of cut composition across diamond color grades D through J on diamonds. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Replace the bar chart so that the cuts are stacked within each color and every bar reaches the same height, showing proportions instead of counts. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -838,11 +845,11 @@ ggplot(diamonds, aes(x = color, fill = cut)) +
 
 ###
 
-Whereas raw stacked counts (`position = "stack"`) reflect sample size differences (`11,292` `G` stones vs `2,808` `J` stones), `position = "fill"` exposes the monotone shift in cut quality across GIA color grades!
+Stacked counts would mostly show that there are 11,292 G diamonds but only 2,808 J diamonds. Filling every bar to the same height shows the mix of cuts instead.
 
 ### Exercise 9
 
-Test overlaying a second layer using `stat = "count"` and `position = position_fill(vjust = 0.5)` to print exact within-bar percentage labels (`after_stat(round(100 * count / tapply(count, x, sum)[x], 0))` or for segments $\ge 8\%$)—and polish that `diamonds` cut-by-color proportional bar chart for publication: format y with `label_percent()`, apply `scale_fill_viridis_d(option = "cividis")` so ordered `Fair` through `Ideal` cuts follow a monotonic luminance ramp, remove vertical gridlines in `theme_minimal()`, and add a Title-Case title, takeaway subtitle citing `"Ideal"` falling from `41.8%` (`D`) to `31.9%` (`J`), readable axis/legend labels, and a source caption. Render.
+Improve the chart. Label segments of at least 8% with their percentages, show the y-axis as percentages, and use an ordered palette. Add a title, axis labels, a subtitle that states the main finding, and a caption. Give it a minimal theme. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -850,7 +857,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: statistical-transformations-after-stat-and-position-adjustments-9
 #| echo: false
 learnr2::question(
-  "Polish the position = \"fill\" diamonds cut-by-color chart for publication: format y with label_percent(), apply an ordered viridis fill scale, use theme_minimal() without vertical gridlines, and add a Title-Case title, takeaway subtitle citing Ideal cut falling from 41.8% in D stones to 31.9% in J stones, readable axis/legend titles, and a source caption. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Improve the chart. Label segments of at least 8% with their percentages, show the y-axis as percentages, and use an ordered palette. Add a title, axis labels, a subtitle that states the main finding, and a caption. Give it a minimal theme. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -895,17 +902,17 @@ diamonds |>
 
 ###
 
-Notice how `position_stack(vjust = 0.5)` centers every percentage label vertically inside its corresponding stacked bar segment!
+`position_stack(vjust = 0.5)` puts each label halfway up its segment. The text layer must stack like the bars do, or the labels would not sit inside their segments.
 
 ### Exercise 10
 
-Look at your finished `diamonds` proportional bar chart in `analysis.html`. Describe what this graphic shows.
+Describe what this graphic shows.
 
 ```{r}
 #| label: statistical-transformations-after-stat-and-position-adjustments-10
 #| echo: false
 learnr2::question(
-  "Look at your finished diamonds proportional bar chart in analysis.html. Describe what this graphic shows.",
+  "Describe what this graphic shows.",
   type = "reflection",
   allow_audio = TRUE,
   allow_text = FALSE,
@@ -916,17 +923,17 @@ learnr2::question(
 
 ###
 
-This `100%`-stacked bar chart compares the share of `"Fair"`, `"Good"`, `"Very Good"`, `"Premium"`, and `"Ideal"` cuts within each GIA diamond color grade from colorless `D` on the left to tinted `J` on the right. `"Ideal"` stones make up `42%` of `D`, `E`, `F`, and `G` grades before dropping steadily to `32%` in `J`, where cutters more often sacrifice ideal proportions (`29%` `"Premium"`, `11%` `"Good"`, and `4.2%` `"Fair"`) to retain carat weight on lower-color rough stones.
+The chart shows the share of each cut within each color, from colorless D to tinted J. Ideal cuts fall from 41.8% of D diamonds to 31.9% of J diamonds, while Premium and Fair grow.
 
 ###
 
-By mastering all five parts of a layer—`data`, `mapping`, `stat` (`after_stat()`), `geom`, and `position`—you can assemble bespoke multi-table visualizations without waiting for a canned chart function.
+A filled bar chart shows shares, not sizes. It hides that there are far fewer J diamonds than G diamonds, so pair it with counts when size matters.
 
 ## Summary
 
-This tutorial covered [Chapter 13: Build a plot layer by layer](https://ggplot2-book.org/layers.html) and [Part IV: The Grammar](https://ggplot2-book.org/mastery.html) from [*ggplot2: Elegant Graphics for Data Analysis*](https://ggplot2-book.org/) by Hadley Wickham, Danielle Navarro, and Thomas Lin Pedersen. You learned how **ggplot2**'s layered grammar coordinates default datasets, mappings, scales, and coordinates across layers, how explicit `layer()` specifications and per-layer datasets overlay conditional `loess` grids and outlier labels onto raw data, and how `after_stat()` expressions and position adjustments reshape grouped distributions.
+This tutorial covered [Chapter 13: Build a plot layer by layer](https://ggplot2-book.org/layers.html) and [Part IV: The Grammar](https://ggplot2-book.org/mastery.html) from [*ggplot2: Elegant Graphics for Data Analysis*](https://ggplot2-book.org/) by Hadley Wickham, Danielle Navarro, and Thomas Lin Pedersen. You learned how a **ggplot2** plot is built from layers, each with its own data, mappings, geom, stat, and position.
 
-For Hadley Wickham's foundational theoretical paper introducing the layered grammar, read [*A Layered Grammar of Graphics*](https://vita.had.co.nz/papers/layered-grammar.pdf) (*Journal of Computational and Graphical Statistics*, 2010) alongside the official [**ggplot2** layer, geom, stat, and position reference](https://ggplot2.tidyverse.org/reference/index.html#layers).
+For more, read [*A Layered Grammar of Graphics*](https://vita.had.co.nz/papers/layered-grammar.pdf) and the [**ggplot2** reference for layers](https://ggplot2.tidyverse.org/reference/index.html#layers).
 
 ### Exercise 1
 
@@ -950,7 +957,7 @@ Your answer should look like `https://github.com/your-github-username/plot-layer
 
 ###
 
-Your finished Quarto page pairs a three-dataset `mpg` displacement-and-cylinder model graphic with a `100%`-stacked composition chart of `53,940` diamonds across GIA color and cut grades.
+`mpg` holds EPA fuel economy data for 234 cars, and `diamonds` holds the prices and qualities of 53,940 diamonds. Both ship with **ggplot2**.
 
 ### Exercise 2
 
@@ -978,7 +985,7 @@ Your answer should look like `https://your-github-username.github.io/plot-layer-
 
 ###
 
-The next tutorial, "Scales and Guides," unifies scale theory, out-of-bounds censoring versus squishing, merged and split legends, and custom legend key glyphs.
+Hadley Wickham's 2010 paper, *A Layered Grammar of Graphics*, set out the model of layers that **ggplot2** follows.
 
 ## Your Answers
 

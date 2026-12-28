@@ -30,7 +30,7 @@ learnr2::student_info()
 
 ## Introduction
 
-This tutorial covers [Chapter 10: Position scales and axes](https://ggplot2-book.org/scales-position.html) from [*ggplot2: Elegant Graphics for Data Analysis*](https://ggplot2-book.org/) by Hadley Wickham, Danielle Navarro, and Thomas Lin Pedersen. You will learn how **[ggplot2](https://ggplot2.tidyverse.org/)** maps numeric, date-time, discrete, and binned variables onto horizontal and vertical axes—distinguishing censoring scale limits from coordinate zooming, tuning axis padding and formatted tick labels, linearizing power-law diamond prices on log-log scales, formatting multi-decade macroeconomic dates, dodging crowded category names, and discretizing scatterplots into binned grids. Open this tutorial in Chrome or Edge so its voice questions work.
+This tutorial covers [Chapter 10: Position scales and axes](https://ggplot2-book.org/scales-position.html) from [*ggplot2: Elegant Graphics for Data Analysis*](https://ggplot2-book.org/) by Hadley Wickham, Danielle Navarro, and Thomas Lin Pedersen. You will learn how **[ggplot2](https://ggplot2.tidyverse.org/)** maps numeric, date, discrete, and binned variables onto axes, and how limiting a scale differs from zooming. Open this tutorial in Chrome or Edge, so that its voice questions work.
 
 ### Exercise 1
 
@@ -68,7 +68,7 @@ analysis_files
 
 ###
 
-Every **ggplot2** plot carries both a horizontal (`x`) and a vertical (`y`) position scale, even when a statistical layer such as a histogram computes the vertical counts automatically behind the scenes.
+Every **ggplot2** plot has an x and a y position scale, even when a stat, such as a histogram's count, computes one of the two variables.
 
 ### Exercise 2
 
@@ -97,11 +97,11 @@ library(scales)
 
 ###
 
-Loading **tidyverse** attaches **ggplot2**, **[dplyr](https://dplyr.tidyverse.org/)**, **[forcats](https://forcats.tidyverse.org/)**, and **[lubridate](https://lubridate.tidyverse.org/)**, while **scales** supplies break calculators, currency and comma formatters, and numeric transformations, and **hms** represents time-of-day clock values.
+**scales** supplies the functions that choose axis breaks and format labels as dollars, commas, or percentages. **hms** stores times of day, which have a position scale of their own.
 
 ## Numeric position scales and log transformations
 
-Numeric position scales govern axis endpoints, visual padding, tick breaks, tick labels, and mathematical transformations. This section uses `mpg` to uncover a silent statistical trap when narrowing scale limits instead of zooming coordinates, and then turns to `53,940` stones in `diamonds` to show how log-log position scales straighten a heavily skewed `\$326`–`\$18,823` pricing curve while keeping original carats and dollars on the axes.
+A numeric position scale controls an axis's limits, padding, breaks, labels, and transformation. This section compares limits with zooming in `mpg`, then straightens the skewed prices in `diamonds` with log scales.
 
 ### Exercise 1
 
@@ -129,11 +129,11 @@ mpg
 
 ###
 
-`mpg` contains `234` EPA fuel-economy observations across `1999` and `2008`. When you split `1999` and `2008` into two standalone scatterplots instead of faceting, widening scale limits manually to a shared range ensures that identical positions represent identical engine sizes and mileages across both charts.
+`mpg` holds 234 cars from 1999 and 2008. When the two years are drawn as separate plots, giving both the same axis limits makes each position mean the same value in both.
 
 ### Exercise 2
 
-Narrowing scale limits below the data maximum is far riskier than widening them. Replace the code in that chunk to summarize `mpg` by drivetrain (`drv`), computing vehicle count `cars`, full median and mean highway mileage (`full_median`, `full_mean`), censored median and mean highway mileage (`censored_median`, `censored_mean`) after turning `hwy` values above `35` mpg into missing values, and `dropped` (the count of vehicles above `35` mpg). Render.
+Replace the code so that it summarizes `hwy` for each `drv`: the number of cars, and the median and mean both for all cars and after setting values above 35 mpg to missing. Also count the cars this drops. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -141,7 +141,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: numeric-position-scales-and-log-transformations-2
 #| echo: false
 learnr2::question(
-  "Narrowing scale limits below the data maximum is far riskier than widening them. Replace the code in that chunk to summarize mpg by drivetrain (drv), computing vehicle count cars, full median and mean highway mileage (full_median, full_mean), censored median and mean highway mileage (censored_median, censored_mean) after turning hwy values above 35 mpg into missing values, and dropped (the count of vehicles above 35 mpg). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code so that it summarizes hwy for each drv: the number of cars, and the median and mean both for all cars and after setting values above 35 mpg to missing. Also count the cars this drops. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -166,11 +166,11 @@ mpg |>
 
 ###
 
-All `6` vehicles exceeding `35` mpg belong to front-wheel drive (`"f"`, `106` cars total). Discarding those `6` fuel-efficient cars shifts the front-wheel-drive median downward from `28` to `27` mpg and pulls its mean from `28.2` down to `27.5` mpg, while four-wheel (`"4"`) and rear-wheel (`"r"`) summaries stay unchanged.
+All 6 cars above 35 mpg are front-wheel drive. Dropping them pulls that group's median from 28 to 27 mpg, while the other two drivetrains do not change.
 
 ### Exercise 3
 
-Watch that bias distort a plot in real time. Replace the code in that chunk to draw boxplots of `hwy` across `drv` with a dashed red horizontal reference line at `28` mpg, restricting the vertical scale limits to `10` through `35` mpg. Render and notice both the front-wheel boxplot median and the warning message.
+Replace the code with boxplots of `hwy` for each `drv`, a dashed red line at 28 mpg, and a y scale limited to 10 through 35 mpg. Render, and look at the front-wheel median and the warning.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -178,7 +178,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: numeric-position-scales-and-log-transformations-3
 #| echo: false
 learnr2::question(
-  "Watch that bias distort a plot in real time. Replace the code in that chunk to draw boxplots of hwy across drv with a dashed red horizontal reference line at 28 mpg, restricting the vertical scale limits to 10 through 35 mpg. Render and notice both the front-wheel boxplot median and the warning message. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Replace the code with boxplots of hwy for each drv, a dashed red line at 28 mpg, and a y scale limited to 10 through 35 mpg. Render, and look at the front-wheel median and the warning. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -200,11 +200,11 @@ ggplot(mpg, aes(x = drv, y = hwy)) +
 
 ###
 
-Restricting a position scale's limits censors out-of-range observations into `NA` *before* statistical layers compute quantiles, medians, or smooth curves. Dropping those `6` high-mileage cars drags the `"f"` median line down to `27` mpg, visibly below the `28` mpg reference line.
+Scale limits turn values outside the range into missing values before any stat runs. The boxplot loses the 6 high-mileage cars, so the front-wheel median falls below the line.
 
 ### Exercise 4
 
-Fix that distortion by zooming the Cartesian coordinate viewport to `10` through `35` mpg on the vertical axis *without* restricting the position scale limits, keeping the same boxplots and dashed red reference line at `28` mpg. Render.
+Keep the same plot and the same view of 10 to 35 mpg, but zoom the coordinate system instead of limiting the scale. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -212,7 +212,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: numeric-position-scales-and-log-transformations-4
 #| echo: false
 learnr2::question(
-  "Fix that distortion by zooming the Cartesian coordinate viewport to 10 through 35 mpg on the vertical axis without restricting the position scale limits, keeping the same boxplots and dashed red reference line at 28 mpg. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Keep the same plot and the same view of 10 to 35 mpg, but zoom the coordinate system instead of limiting the scale. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -234,17 +234,17 @@ ggplot(mpg, aes(x = drv, y = hwy)) +
 
 ###
 
-Coordinate zooming acts like a magnifying glass over the finished graphic *after* every summary statistic is computed on all `234` rows, keeping the front-wheel median right on `28` mpg with zero dropped observations.
+Zooming the coordinates works like a magnifying glass over the finished plot. Every stat is computed on all 234 cars, so the front-wheel median sits on the 28 mpg line.
 
 ### Exercise 5
 
-In your own words, explain why narrowing vertical scale limits pushed the front-wheel-drive boxplot median down from `28` to `27` mpg, whereas zooming the Cartesian coordinate viewport preserved the `28` mpg median.
+In your own words, what is the difference between limiting a scale and zooming the coordinates?
 
 ```{r}
 #| label: numeric-position-scales-and-log-transformations-5
 #| echo: false
 learnr2::question(
-  "In your own words, explain why narrowing vertical scale limits pushed the front-wheel-drive boxplot median down from 28 to 27 mpg, whereas zooming the Cartesian coordinate viewport preserved the 28 mpg median.",
+  "In your own words, what is the difference between limiting a scale and zooming the coordinates?",
   type = "reflection",
   allow_audio = TRUE,
   allow_text = FALSE,
@@ -255,15 +255,15 @@ learnr2::question(
 
 ###
 
-Narrowing position scale limits converts any values outside the range—here the `6` front-wheel-drive cars above `35` mpg—into missing values before the boxplot quantiles are computed, biasing the median downward to `27` mpg. Zooming the coordinate system computes the boxplot quartiles from the complete dataset first and only crops the visual viewing window afterward, keeping the true `28` mpg median intact.
+Limiting a scale turns values outside the range into missing values before the stats are computed, so a boxplot can change. Zooming the coordinates computes everything on all the data and only crops the view.
 
 ###
 
-When you want to clamp extreme values to the boundary rather than discarding them, **scales** also provides out-of-bounds squishing handlers that Chapter 12 explores for color and fill gradients.
+A third choice is to squish values outside the limits onto the nearest edge instead of dropping them. **scales** provides this as `oob_squish()`.
 
 ### Exercise 6
 
-Now switch that working chunk to explore `diamonds` by printing `diamonds`. Render.
+Replace the code so that it prints `diamonds`. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -271,7 +271,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: numeric-position-scales-and-log-transformations-6
 #| echo: false
 learnr2::question(
-  "Now switch that working chunk to explore diamonds by printing diamonds. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code so that it prints diamonds. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -287,11 +287,11 @@ diamonds
 
 ###
 
-`diamonds` tracks `53,940` round-cut stones with weight in `carat` (`0.20` to `5.01`), quality attributes (`cut`, `color`, `clarity`), physical dimensions in millimeters (`x`, `y`, `z`), and retail `price` in US dollars (`\$326` to `\$18,823`).
+`diamonds` holds 53,940 diamonds, with weight in `carat`, quality in `cut`, `color`, and `clarity`, and `price` in US dollars. Prices run from \$326 to \$18,823.
 
 ### Exercise 7
 
-Inspect the distribution of diamond `price` while tuning axis expansion, custom break intervals, and readable tick formatters. Replace the code in that chunk with a histogram of `price` using a `\$500` bin width, horizontal major tick breaks every `\$2,500` formatted as US dollars, and a vertical count axis formatted with thousands commas whose visual padding has `0` lower expansion so bars sit flush on zero and `5%` upper headroom. Render.
+Replace the code with a histogram of `price` in \$500 bins. Put dollar labels every \$2,500 on the x-axis, comma labels on the y-axis, and no padding below the bars. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -299,7 +299,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: numeric-position-scales-and-log-transformations-7
 #| echo: false
 learnr2::question(
-  "Inspect the distribution of diamond price while tuning axis expansion, custom break intervals, and readable tick formatters. Replace the code in that chunk with a histogram of price using a $500 bin width, horizontal major tick breaks every $2,500 formatted as US dollars, and a vertical count axis formatted with thousands commas whose visual padding has 0 lower expansion so bars sit flush on zero and 5% upper headroom. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Replace the code with a histogram of price in $500 bins. Put dollar labels every $2,500 on the x-axis, comma labels on the y-axis, and no padding below the bars. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -321,11 +321,11 @@ ggplot(diamonds, aes(x = price)) +
 
 ###
 
-Continuous axes add `5%` multiplicative padding at both ends by default so scatter points do not touch the frame, whereas zero lower expansion (`0` at the bottom, `5%` at the top) anchors histogram bars cleanly on the baseline—and eliminates the unwanted gray border around dense raster heatmaps when set to `0` on all sides.
+Continuous axes add 5% padding at each end by default, so that points do not touch the frame. Removing the bottom padding lets the bars sit right on the axis.
 
 ### Exercise 8
 
-Quantify both the skewness of `diamonds` and how base-`10` logarithms affect the relationship between `carat` and `price`. Replace the code in that chunk to summarize `stones` (row count), `median_carat`, `median_price`, `max_price`, `r_linear` (Pearson correlation between `carat` and `price`, rounded to `3` decimals), and `r_log10` (Pearson correlation between base-`10` log `carat` and base-`10` log `price`, rounded to `3` decimals). Render.
+Replace the code so that it summarizes `diamonds`: the number of rows, the median carat, the median and maximum price, and the correlation of `carat` and `price`, both raw and after taking base-10 logs of each. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -333,7 +333,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: numeric-position-scales-and-log-transformations-8
 #| echo: false
 learnr2::question(
-  "Quantify both the skewness of diamonds and how base-10 logarithms affect the relationship between carat and price. Replace the code in that chunk to summarize stones (row count), median_carat, median_price, max_price, r_linear (Pearson correlation between carat and price, rounded to 3 decimals), and r_log10 (Pearson correlation between base-10 log carat and base-10 log price, rounded to 3 decimals). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code so that it summarizes diamonds: the number of rows, the median carat, the median and maximum price, and the correlation of carat and price, both raw and after taking base-10 logs of each. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -357,11 +357,11 @@ diamonds |>
 
 ###
 
-Half of the `53,940` diamonds weigh `0.70` carats or less and sell for `\$2,401` or less even though prices reach `\$18,823`, and base-`10` logarithms straighten the curved power-law relationship from $r = 0.922$ in raw units to $r = 0.966$ in log-log space.
+Half of the diamonds weigh 0.70 carats or less, so the data are skewed. Taking logs raises the correlation from 0.922 to 0.966, because the curved relationship becomes nearly straight.
 
 ### Exercise 9
 
-Build a rough two-dimensional rectangular bin heatmap (`60` bins along each axis) of `price` on the vertical axis against `carat` on the horizontal axis using base-`10` logarithmic position scales on both axes, overlaid with a red linear regression line without a confidence band. Render.
+Replace the code with a rough heatmap of `price` against `carat`, with 60 bins on each axis, both axes on base-10 log scales, and a red straight-line fit with no confidence band. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -369,7 +369,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: numeric-position-scales-and-log-transformations-9
 #| echo: false
 learnr2::question(
-  "Build a rough two-dimensional rectangular bin heatmap (60 bins along each axis) of price on the vertical axis against carat on the horizontal axis using base-10 logarithmic position scales on both axes, overlaid with a red linear regression line without a confidence band. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Replace the code with a rough heatmap of price against carat, with 60 bins on each axis, both axes on base-10 log scales, and a red straight-line fit with no confidence band. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -392,11 +392,11 @@ ggplot(diamonds, aes(x = carat, y = price)) +
 
 ###
 
-Using logarithmic position scales rather than transforming `carat` and `price` manually inside the aesthetics gives you the best of both worlds: **ggplot2** transforms the values *before* binning cells and fitting the straight regression line in log-log space, yet labels the axis ticks in original carats and dollars via the inverse transformation (`10^x`) rather than cryptic exponents like `-0.5` and `3.5`.
+A log scale transforms the data before the bins and the line are computed, so the fit is straight in log space. The ticks still show carats and dollars, not logs.
 
 ### Exercise 10
 
-Polish the log-log `diamonds` price-by-carat heatmap into a finished chart. Keep `60` bins per axis and the red linear trend line, set custom horizontal carat breaks at `0.2`, `0.5`, `1`, `2`, and `5` (with minor grid lines from `0.2` to `5`), set vertical price breaks at `\$500`, `\$1,000`, `\$2,500`, `\$5,000`, `\$10,000`, and `\$18,000` formatted as US dollars, use the continuous viridis fill palette with comma-formatted stone counts, apply a clean minimal theme, and add a Title-Case title, a takeaway subtitle noting how log-log scaling straightens the `\$326`–`\$18,823` range into a tight linear trend ($r = 0.966$), clear axis and legend labels, and a source caption. Render.
+Improve the plot. Put carat breaks at 0.2, 0.5, 1, 2, and 5, show prices as dollars, and use the viridis fill palette with comma-formatted counts. Add a title, axis labels, a subtitle that states the main finding, and a caption. Give it a minimal theme. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -404,7 +404,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: numeric-position-scales-and-log-transformations-10
 #| echo: false
 learnr2::question(
-  "Polish the log-log diamonds price-by-carat heatmap into a finished chart. Keep 60 bins per axis and the red linear trend line, set custom horizontal carat breaks at 0.2, 0.5, 1, 2, and 5 (with minor grid lines from 0.2 to 5), set vertical price breaks at $500, $1,000, $2,500, $5,000, $10,000, and $18,000 formatted as US dollars, use the continuous viridis fill palette with comma-formatted stone counts, apply a clean minimal theme, and add a Title-Case title, a takeaway subtitle noting how log-log scaling straightens the $326-$18,823 range into a tight linear trend (r = 0.966), clear axis and legend labels, and a source caption. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Improve the plot. Put carat breaks at 0.2, 0.5, 1, 2, and 5, show prices as dollars, and use the viridis fill palette with comma-formatted counts. Add a title, axis labels, a subtitle that states the main finding, and a caption. Give it a minimal theme. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -449,17 +449,17 @@ ggplot(diamonds, aes(x = carat, y = price)) +
 
 ###
 
-Placing custom breaks at familiar carat milestones (`0.5`, `1`, `2` carats) and spacing minor grid lines unevenly in visual space immediately alerts viewers to the logarithmic scale—and exposes bright vertical density ridges right at `0.50`, `0.70`, `1.00`, `1.50`, and `2.00` carats where gem cutters avoid dropping just below round retail thresholds! Notice also that `"Price"` omits `(US dollars)` from the axis title because the dollar-formatted tick labels already state the unit.
+Unevenly spaced grid lines tell the reader that an axis is logarithmic. Bright vertical ridges appear at round weights such as 1 and 2 carats, because cutters avoid falling just below a milestone.
 
 ### Exercise 11
 
-Look at your finished diamond price-by-carat graphic in `analysis.html`. Describe what this graphic shows.
+Describe what this graphic shows.
 
 ```{r}
 #| label: numeric-position-scales-and-log-transformations-11
 #| echo: false
 learnr2::question(
-  "Look at your finished diamond price-by-carat graphic in analysis.html. Describe what this graphic shows.",
+  "Describe what this graphic shows.",
   type = "reflection",
   allow_audio = TRUE,
   allow_text = FALSE,
@@ -470,11 +470,11 @@ learnr2::question(
 
 ###
 
-This two-dimensional binned heatmap plots retail price in US dollars on a logarithmic vertical axis against carat weight on a logarithmic horizontal axis for `53,940` diamonds, colored from purple to yellow by stone count and overlaid with a red linear trend line. Transforming both scales straightens the `\$326` to `\$18,823` curve into a tight linear relationship ($r = 0.966$), while bright vertical stripes highlight heavy clustering just at or above `0.5`, `0.7`, `1.0`, and `2.0` carats.
+The heatmap shows price against weight for 53,940 diamonds, with both axes on log scales. On these scales, price rises with carat along a nearly straight line, with a correlation of 0.966.
 
 ###
 
-Beyond base-`10` logarithms, **scales** supplies built-in transformers for natural and base-`2` logs, square roots, reversed axes, reciprocals (such as converting miles per gallon into gallons per mile), and probability logit or probit axes.
+Besides base-10 logs, **scales** offers transformations such as square roots, reversed axes, and reciprocals. A reciprocal turns miles per gallon into gallons per mile.
 
 ### Exercise 12
 
@@ -506,11 +506,11 @@ position-scales-and-axes $ git log --oneline -3
 
 ###
 
-With continuous numeric position scales committed, the second half of the tutorial explores specialized position scales for calendar dates, discrete categories, and binned intervals.
+A date scale is a continuous scale that understands the calendar, with its months of different lengths and its leap years.
 
 ## Date, discrete, and binned position scales
 
-Calendar dates follow irregular month and leap-year lengths, discrete categories map text labels onto integer slots that easily collide on narrow axes, and binned scales slice continuous measurements into grid cells before counting observations. This section traces the `48`-year slide and post-`2008` rebound of the US personal savings rate in `economics`, untangles `15` vehicle manufacturer labels in `mpg`, and discretizes continuous engine-and-mileage scatterplots into clean binned count grids.
+Date scales understand the calendar, discrete scales place categories in slots, and binned scales cut a continuous variable into intervals. This section uses `economics` for dates and `mpg` for the other two.
 
 ### Exercise 1
 
@@ -538,11 +538,11 @@ economics
 
 ###
 
-`economics` stores `574` monthly records from July `1967` through April `2015` using R's `Date` class (`<date>`), one of three temporal types—alongside `POSIXct` date-times and **hms** clock durations—for which **ggplot2** selects specialized date-time position scales automatically.
+`economics` holds 574 monthly records from July 1967 to April 2015, stored with R's `Date` class. **ggplot2** picks a date scale automatically for a column of that class.
 
 ### Exercise 2
 
-Examine how the US personal savings rate (`psavert`, recorded in percentage points of disposable income such as `12.6` for `12.6%`) shifted across six decades. Replace the code in that second chunk to group `economics` by decade (`"1960s"` through `"2010s"`) and summarize `months`, `mean_psavert` (rounded to `2` decimals), `min_psavert`, and `max_psavert`. Render.
+Replace the code so that it summarizes the personal savings rate, `psavert`, by decade, with the number of months and the mean, minimum, and maximum rate. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -550,7 +550,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: date-discrete-and-binned-position-scales-2
 #| echo: false
 learnr2::question(
-  "Examine how the US personal savings rate (psavert, recorded in percentage points of disposable income such as 12.6 for 12.6%) shifted across six decades. Replace the code in that second chunk to group economics by decade (\"1960s\" through \"2010s\") and summarize months, mean_psavert (rounded to 2 decimals), min_psavert, and max_psavert. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code so that it summarizes the personal savings rate, psavert, by decade, with the number of months and the mean, minimum, and maximum rate. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -574,11 +574,11 @@ economics |>
 
 ###
 
-US households saved an average of `12.16%` of disposable income during the `1970s` (peaking at `17.3%` in May `1975`), then steadily drew savings down across three decades to an average of `4.82%` in the `2000s`—bottoming out at `2.2%` in July `2005` during the housing credit boom—before rebounding to `7.28%` in the `2010s`.
+Households saved an average of 12.16% of their disposable income in the 1970s and only 4.82% in the 2000s. The rate rose again in the 2010s.
 
 ### Exercise 3
 
-Plot the monthly time series of `psavert` against `date` across `1967`–`2015` as a steel-blue line chart, placing major date breaks every `5` years, minor date grid lines every `1` year, four-digit calendar year labels on the horizontal axis, and percentage tick labels (`scale = 1`, since `12.6` already means `12.6%`) on the vertical axis. Render.
+Replace the code with a steel-blue line of `psavert` against `date`. Put a labeled break every 5 years, a minor grid line every year, and percent labels on the y-axis, whose values are already percentages. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -586,7 +586,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: date-discrete-and-binned-position-scales-3
 #| echo: false
 learnr2::question(
-  "Plot the monthly time series of psavert against date across 1967-2015 as a steel-blue line chart, placing major date breaks every 5 years, minor date grid lines every 1 year, four-digit calendar year labels on the horizontal axis, and percentage tick labels (scale = 1, since 12.6 already means 12.6%) on the vertical axis. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Replace the code with a steel-blue line of psavert against date. Put a labeled break every 5 years, a minor grid line every year, and percent labels on the y-axis, whose values are already percentages. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -612,11 +612,11 @@ ggplot(economics, aes(x = date, y = psavert)) +
 
 ###
 
-Date scales accept human calendar units (`"5 years"`, `"1 year"`, `"2 weeks"`) and standard date format codes (`"%Y"` for `1975`, `"%y"` for `75`, `"%b\n%Y"` for stacked month and year), while **scales** break generators also support day offsets when paydays or fiscal periods start mid-month.
+Date scales take breaks in calendar units, such as "5 years", and labels as format codes, such as `%Y` for a four-digit year.
 
 ### Exercise 4
 
-Zoom into the `2004`–`2010` housing-boom trough and Great Recession rebound (`"2004-01-01"` through `"2010-01-01"`) on `economics`. Filter to that six-year window and plot `psavert` against `date` with major ticks every `6` months, compact hierarchical short date labels from **scales** so each calendar year prints only once when the year changes, and vertical percentage labels (`scale = 1`). Render.
+Replace the plot with the same line from January 2004 to January 2010 only, with a break every 6 months and short date labels that print each year only once. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -624,7 +624,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: date-discrete-and-binned-position-scales-4
 #| echo: false
 learnr2::question(
-  "Zoom into the 2004-2010 housing-boom trough and Great Recession rebound (\"2004-01-01\" through \"2010-01-01\") on economics. Filter to that six-year window and plot psavert against date with major ticks every 6 months, compact hierarchical short date labels from scales so each calendar year prints only once when the year changes, and vertical percentage labels (scale = 1). Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Replace the plot with the same line from January 2004 to January 2010 only, with a break every 6 months and short date labels that print each year only once. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -651,44 +651,19 @@ economics |>
 
 ###
 
-Compact hierarchical date labels print `"Jan"` stacked over `"2005"` at the start of each year and just `"Jul"` at mid-year, eliminating repetitive year strings while framing July `2005`'s `2.2%` trough and the May `2008` tax-rebate and `2009` recessionary savings spikes above `8%`.
+Short date labels print the month at every break and the year only where it changes. The plot shows the savings rate falling to 2.2% in July 2005.
 
 ### Exercise 5
 
-Look at your `2004`–`2010` personal savings rate plot in `analysis.html`. Describe what this graphic shows.
+Replace the code so that it summarizes `mpg` by `manufacturer`, with the number of cars, the median `hwy`, and the mean `displ`, sorted by median `hwy`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
 ```{r}
 #| label: date-discrete-and-binned-position-scales-5
 #| echo: false
 learnr2::question(
-  "Look at your 2004-2010 personal savings rate plot in analysis.html. Describe what this graphic shows.",
-  type = "reflection",
-  allow_audio = TRUE,
-  allow_text = FALSE,
-  max_seconds = 45,
-  show_text = FALSE
-)
-```
-
-###
-
-This line chart tracks the monthly US personal savings rate as a percentage of disposable income from January `2004` through January `2010`, with six-month ticks where each year is printed once beneath January. Personal savings fell to a low of `2.2%` in July `2005` before rebounding past `6%`–`8%` during `2008` and `2009`.
-
-###
-
-When date-time columns include hours and minutes (`POSIXct`) or pure time-of-day durations (**hms**), analogous datetime and time scales format hours (`"%H:%M"`) and `12`-hour clock labels (`"%I:%M %p"`) using the exact same conventions.
-
-### Exercise 6
-
-Now examine discrete position scales by summarizing the `15` vehicle manufacturers in `mpg`. Replace the code in that second chunk to compute `cars`, `median_hwy`, and `mean_displ` (rounded to `2` decimals) per `manufacturer`, ordered from lowest to highest `median_hwy`. Render.
-
-In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
-
-```{r}
-#| label: date-discrete-and-binned-position-scales-6
-#| echo: false
-learnr2::question(
-  "Now examine discrete position scales by summarizing the 15 vehicle manufacturers in mpg. Replace the code in that second chunk to compute cars, median_hwy, and mean_displ (rounded to 2 decimals) per manufacturer, ordered from lowest to highest median_hwy. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code so that it summarizes mpg by manufacturer, with the number of cars, the median hwy, and the mean displ, sorted by median hwy. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -697,7 +672,7 @@ learnr2::question(
 ###
 
 ```{r}
-#| label: date-discrete-and-binned-position-scales-6-answer
+#| label: date-discrete-and-binned-position-scales-5-answer
 #| echo: true
 mpg |>
   summarize(
@@ -711,11 +686,44 @@ mpg |>
 
 ###
 
-Across `15` brands, median highway mileage doubles from truck-and-SUV specialists `land rover` (`16.5` mpg), `dodge` (`17.0` mpg, `37` models), and `lincoln` (`17.0` mpg) up to small-engine `volkswagen` (`29.0` mpg) and `honda` (`32.0` mpg, `1.71` L average displacement).
+Across the 15 brands, median highway mileage runs from 16.5 mpg for Land Rover to 32 mpg for Honda.
+
+### Exercise 6
+
+Replace the code with boxplots of `hwy` for each `manufacturer`, with the brand names on the x-axis spread over two rows so that they do not overlap. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: date-discrete-and-binned-position-scales-6
+#| echo: false
+learnr2::question(
+  "Replace the code with boxplots of hwy for each manufacturer, with the brand names on the x-axis spread over two rows so that they do not overlap. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: date-discrete-and-binned-position-scales-6-answer
+#| echo: true
+#| fig-alt: "Boxplots of highway mpg across 15 alphabetical car manufacturers from audi to volkswagen, with horizontal axis labels staggered cleanly into two alternating vertical rows so long names like chevrolet, land rover, and volkswagen never collide."
+ggplot(mpg, aes(x = manufacturer, y = hwy)) +
+  geom_boxplot() +
+  guides(x = guide_axis(n.dodge = 2))
+```
+
+###
+
+A discrete scale places its categories at the whole numbers 1, 2, 3, and so on. A boxplot width of 0.4 therefore fills 40% of one category's slot.
 
 ### Exercise 7
 
-Putting `15` multi-character brand names (`"chevrolet"`, `"land rover"`, `"volkswagen"`) along a single horizontal row causes severe text collisions by default. Replace the code in that second chunk to draw boxplots of `hwy` across `manufacturer`, configuring the horizontal axis guide to dodge tick labels across `2` staggered rows so adjacent names never overlap. Render.
+Replace the code so that the brand names are in title case, the boxplots are sorted by median `hwy`, and the labels are angled at 45 degrees. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -723,7 +731,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: date-discrete-and-binned-position-scales-7
 #| echo: false
 learnr2::question(
-  "Putting 15 multi-character brand names (\"chevrolet\", \"land rover\", \"volkswagen\") along a single horizontal row causes severe text collisions by default. Replace the code in that second chunk to draw boxplots of hwy across manufacturer, configuring the horizontal axis guide to dodge tick labels across 2 staggered rows so adjacent names never overlap. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Replace the code so that the brand names are in title case, the boxplots are sorted by median hwy, and the labels are angled at 45 degrees. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -735,39 +743,6 @@ learnr2::question(
 
 ```{r}
 #| label: date-discrete-and-binned-position-scales-7-answer
-#| echo: true
-#| fig-alt: "Boxplots of highway mpg across 15 alphabetical car manufacturers from audi to volkswagen, with horizontal axis labels staggered cleanly into two alternating vertical rows so long names like chevrolet, land rover, and volkswagen never collide."
-ggplot(mpg, aes(x = manufacturer, y = hwy)) +
-  geom_boxplot() +
-  guides(x = guide_axis(n.dodge = 2))
-```
-
-###
-
-Internally **ggplot2** maps discrete categories onto integer coordinates `1` through `15` (so a boxplot width of `0.4` spans `40%` of one category slot), and dodging horizontal labels into two alternating rows keeps every word upright and readable without colliding.
-
-### Exercise 8
-
-Compare staggered rows against angled labels and meaningful category order. Replace the code in that second chunk to convert `manufacturer` names to Title Case, reorder `manufacturer` by median `hwy` from lowest to highest, draw boxplots of `hwy` across `manufacturer`, and rotate the horizontal axis labels by `45` degrees. Render.
-
-Take a screenshot of the plot in your rendered page and paste it below.
-
-```{r}
-#| label: date-discrete-and-binned-position-scales-8
-#| echo: false
-learnr2::question(
-  "Compare staggered rows against angled labels and meaningful category order. Replace the code in that second chunk to convert manufacturer names to Title Case, reorder manufacturer by median hwy from lowest to highest, draw boxplots of hwy across manufacturer, and rotate the horizontal axis labels by 45 degrees. Render. Take a screenshot of the plot in your rendered page and paste it below.",
-  type = "reflection",
-  allow_image = TRUE,
-  allow_text = FALSE,
-  show_text = FALSE
-)
-```
-
-###
-
-```{r}
-#| label: date-discrete-and-binned-position-scales-8-answer
 #| echo: true
 #| fig-alt: "Boxplots of highway mpg across 15 Title-Case car manufacturers ordered by median mileage from Land Rover (16.5 mpg) and Dodge (17 mpg) on the left up to Volkswagen (29 mpg) and Honda (32 mpg) on the right, with horizontal brand labels angled at 45 degrees."
 mpg |>
@@ -782,11 +757,43 @@ mpg |>
 
 ###
 
-Angled labels handle even `20` or `30` narrow categories cleanly, while discrete scales also accept character vectors of allowed levels to reorder or drop categories, named vectors to relabel individual categories selectively, or **scales** line-wrapping labellers for multi-word descriptions.
+Sorting categories by a summary, rather than alphabetically, shows the ranking at a glance. Angled labels still fit when there are many categories.
+
+### Exercise 8
+
+Replace the code with a plot of `hwy` against `displ` in which each point's size shows how many cars share exactly that pair of values. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: date-discrete-and-binned-position-scales-8
+#| echo: false
+learnr2::question(
+  "Replace the code with a plot of hwy against displ in which each point's size shows how many cars share exactly that pair of values. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: date-discrete-and-binned-position-scales-8-answer
+#| echo: true
+#| fig-alt: "Point-count scatterplot of highway mpg against engine displacement in liters on continuous axes. Dozens of tightly spaced, partially overlapping circles of sizes 1 to 6 clutter the diagonal because slightly different displacements like 1.8, 1.9, and 2.0 liters stay separate."
+ggplot(mpg, aes(x = displ, y = hwy)) +
+  geom_count()
+```
+
+###
+
+The 234 cars spread over 126 distinct pairs of values, so the circles stay small and crowd each other.
 
 ### Exercise 9
 
-Finally, explore **binned position scales**, which slice continuous variables into discrete intervals before geometric layers draw them. First see why unbinned point-count plots struggle on continuous axes: replace the code in that second chunk with a point-count plot of `hwy` against `displ` on `mpg` where circle size represents the number of vehicles sharing the exact same `(displ, hwy)` pair. Render.
+Keep the plot, but bin both axes, aiming for about 10 breaks on each, so that the cars are counted in grid cells. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -794,7 +801,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: date-discrete-and-binned-position-scales-9
 #| echo: false
 learnr2::question(
-  "Finally, explore binned position scales, which slice continuous variables into discrete intervals before geometric layers draw them. First see why unbinned point-count plots struggle on continuous axes: replace the code in that second chunk with a point-count plot of hwy against displ on mpg where circle size represents the number of vehicles sharing the exact same (displ, hwy) pair. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Keep the plot, but bin both axes, aiming for about 10 breaks on each, so that the cars are counted in grid cells. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -807,18 +814,20 @@ learnr2::question(
 ```{r}
 #| label: date-discrete-and-binned-position-scales-9-answer
 #| echo: true
-#| fig-alt: "Point-count scatterplot of highway mpg against engine displacement in liters on continuous axes. Dozens of tightly spaced, partially overlapping circles of sizes 1 to 6 clutter the diagonal because slightly different displacements like 1.8, 1.9, and 2.0 liters stay separate."
+#| fig-alt: "Binned point-count grid of highway mpg (5-mpg bins from 10 to 45) against engine displacement (0.5-liter bins from 1.5 to 7.0). All 234 vehicles snap to non-overlapping grid centers, with the largest circles in 1.5-2.5 liters at 25-30 mpg and 3.5-5.5 liters at 15-20 mpg."
 ggplot(mpg, aes(x = displ, y = hwy)) +
-  geom_count()
+  geom_count() +
+  scale_x_binned(n.breaks = 10) +
+  scale_y_binned(n.breaks = 10)
 ```
 
 ###
 
-Because `234` vehicles spread across `126` distinct `(displ, hwy)` coordinate pairs (`1.8` L vs `1.9` L vs `2.0` L), unbinned count circles splinter into dozens of tiny overlapping dots that obscure where vehicles actually concentrate.
+A binned scale cuts each axis into intervals before the counting, here 0.5 liters and 5 mpg wide. Its ticks sit on the edges of the intervals, not their centers.
 
 ### Exercise 10
 
-Discretize both axes into clean grid cells before counting vehicles! Replace the code in that second chunk to keep the point-count layer of `hwy` against `displ`, adding binned horizontal and vertical position scales targeting `10` breaks on each axis. Render.
+Improve the plot. Make the circles steel blue, label displacement in liters, and size the circles by area. Add a title, axis labels, a subtitle that states the main finding, and a caption. Give it a minimal theme. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -826,7 +835,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: date-discrete-and-binned-position-scales-10
 #| echo: false
 learnr2::question(
-  "Discretize both axes into clean grid cells before counting vehicles! Replace the code in that second chunk to keep the point-count layer of hwy against displ, adding binned horizontal and vertical position scales targeting 10 breaks on each axis. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Improve the plot. Make the circles steel blue, label displacement in liters, and size the circles by area. Add a title, axis labels, a subtitle that states the main finding, and a caption. Give it a minimal theme. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -838,40 +847,6 @@ learnr2::question(
 
 ```{r}
 #| label: date-discrete-and-binned-position-scales-10-answer
-#| echo: true
-#| fig-alt: "Binned point-count grid of highway mpg (5-mpg bins from 10 to 45) against engine displacement (0.5-liter bins from 1.5 to 7.0). All 234 vehicles snap to non-overlapping grid centers, with the largest circles in 1.5-2.5 liters at 25-30 mpg and 3.5-5.5 liters at 15-20 mpg."
-ggplot(mpg, aes(x = displ, y = hwy)) +
-  geom_count() +
-  scale_x_binned(n.breaks = 10) +
-  scale_y_binned(n.breaks = 10)
-```
-
-###
-
-Binned position scales slice `displ` into `0.5`-liter intervals and `hwy` into `5`-mpg intervals *before* counting rows per cell, centering non-overlapping circles inside each cell while placing axis tick marks right on the interval boundaries (`2.0`, `2.5`, `3.0` L and `15`, `20`, `25` mpg).
-
-### Exercise 11
-
-Polish that binned `mpg` fuel-economy grid into a publication-ready graphic. Color the count circles `"steelblue"` (`alpha = 0.85`), format the binned horizontal tick boundaries with an `" L"` unit suffix (`"2.0 L"` through `"6.5 L"`), scale circle area up to a maximum size of `9` so zero counts correspond to zero area, apply a clean minimal theme, and add a Title-Case title, a takeaway subtitle highlighting the two primary vehicle clusters (`52` small-engine cars at `1.5`–`2.5` L getting `25`–`30` mpg vs `49` trucks and SUVs at `3.5`–`5.5` L getting `15`–`20` mpg), readable axis and legend labels, and a source caption. Render.
-
-Take a screenshot of the plot in your rendered page and paste it below.
-
-```{r}
-#| label: date-discrete-and-binned-position-scales-11
-#| echo: false
-learnr2::question(
-  "Polish that binned mpg fuel-economy grid into a publication-ready graphic. Color the count circles \"steelblue\" (alpha = 0.85), format the binned horizontal tick boundaries with an \" L\" unit suffix (\"2.0 L\" through \"6.5 L\"), scale circle area up to a maximum size of 9 so zero counts correspond to zero area, apply a clean minimal theme, and add a Title-Case title, a takeaway subtitle highlighting the two primary vehicle clusters (52 small-engine cars at 1.5-2.5 L getting 25-30 mpg vs 49 trucks and SUVs at 3.5-5.5 L getting 15-20 mpg), readable axis and legend labels, and a source caption. Render. Take a screenshot of the plot in your rendered page and paste it below.",
-  type = "reflection",
-  allow_image = TRUE,
-  allow_text = FALSE,
-  show_text = FALSE
-)
-```
-
-###
-
-```{r}
-#| label: date-discrete-and-binned-position-scales-11-answer
 #| echo: true
 #| fig-alt: "Polished binned point-count grid of highway fuel economy (mpg) by engine displacement (2.0 L to 6.5 L bin boundaries) for 234 EPA vehicles with steel-blue proportional circles. Two high-density clusters stand out: 52 small-engine cars in 1.5-2.5 L earning 25-30 mpg (27 and 25 vehicles per cell) and 49 larger vehicles in 3.5-5.5 L earning 15-20 mpg."
 ggplot(mpg, aes(x = displ, y = hwy)) +
@@ -892,17 +867,17 @@ ggplot(mpg, aes(x = displ, y = hwy)) +
 
 ###
 
-Combining binned position scales with area-proportional count circles eliminates `126`-point overplotting without hiding sample size: two neighboring `1.5`–`2.5` L cells at `25`–`30` mpg hold `27` and `25` cars (`52` total), while three `3.5`–`5.5` L cells at `15`–`20` mpg hold `17`, `19`, and `13` trucks and SUVs (`49` total).
+Binning removes the overplotting without hiding the sample size. Two neighboring cells of small cars at 25 to 30 mpg hold 52 cars between them.
 
-### Exercise 12
+### Exercise 11
 
-Look at your finished binned fuel-economy grid graphic in `analysis.html`. Describe what this graphic shows.
+Describe what this graphic shows.
 
 ```{r}
-#| label: date-discrete-and-binned-position-scales-12
+#| label: date-discrete-and-binned-position-scales-11
 #| echo: false
 learnr2::question(
-  "Look at your finished binned fuel-economy grid graphic in analysis.html. Describe what this graphic shows.",
+  "Describe what this graphic shows.",
   type = "reflection",
   allow_audio = TRUE,
   allow_text = FALSE,
@@ -913,17 +888,17 @@ learnr2::question(
 
 ###
 
-This binned grid plot displays highway fuel economy in `5`-mpg intervals on the vertical axis against engine displacement in `0.5`-liter intervals on the horizontal axis for `234` vehicles, with steel-blue circle areas proportional to vehicle count per cell. Vehicles concentrate in two distinct regimes—`52` small-engine `1.5` to `2.5` liter cars achieving `25` to `30` mpg in the upper left, and `49` larger `3.5` to `5.5` liter trucks and SUVs getting `15` to `20` mpg in the lower middle—plus small two-seater outlier dots past `5.5` liters at `20`–`30` mpg.
+The grid counts cars by engine size and highway mileage. Most fall into two clusters: 52 small-engine cars at 1.5 to 2.5 liters getting 25 to 30 mpg, and 49 trucks and SUVs at 3.5 to 5.5 liters getting 15 to 20 mpg.
 
 ###
 
-Notice how all four position scale families—continuous, date-time, discrete, and binned—follow one unified architecture where limits, breaks, labels, transformations, and axis guides work together.
+Continuous, date, discrete, and binned scales share the same parts: limits, breaks, labels, and a guide that draws the axis.
 
 ## Summary
 
-This tutorial covered [Chapter 10: Position scales and axes](https://ggplot2-book.org/scales-position.html) from [*ggplot2: Elegant Graphics for Data Analysis*](https://ggplot2-book.org/) by Hadley Wickham, Danielle Navarro, and Thomas Lin Pedersen. You learned how **ggplot2** maps numeric, date-time, discrete, and binned variables onto horizontal and vertical axes—distinguishing censoring scale limits from coordinate zooming, tuning axis padding and formatted tick labels, linearizing power-law diamond prices on log-log scales, formatting multi-decade macroeconomic dates, dodging crowded category names, and discretizing scatterplots into binned grids.
+This tutorial covered [Chapter 10: Position scales and axes](https://ggplot2-book.org/scales-position.html) from [*ggplot2: Elegant Graphics for Data Analysis*](https://ggplot2-book.org/) by Hadley Wickham, Danielle Navarro, and Thomas Lin Pedersen. You learned how **ggplot2** maps numeric, date, discrete, and binned variables onto axes, and how limiting a scale differs from zooming.
 
-For the full catalog of break generators, currency and unit formatters, and axis transformations, browse the [**scales** package reference](https://scales.r-lib.org/reference/index.html) and the [**ggplot2** position scales documentation](https://ggplot2.tidyverse.org/reference/index.html#scales).
+For more, browse the [**scales** reference](https://scales.r-lib.org/reference/index.html) and the [**ggplot2** scales reference](https://ggplot2.tidyverse.org/reference/index.html#scales).
 
 ### Exercise 1
 
@@ -947,7 +922,7 @@ Your answer should look like `https://github.com/your-github-username/position-s
 
 ###
 
-Your finished Quarto page pairs a log-log pricing heatmap of `53,940` diamonds ($r = 0.966$) with a binned displacement-by-mileage grid across `234` EPA vehicle models.
+Log scales straightened the diamond price curve to a correlation of 0.966, and binned scales removed the overplotting in `mpg`.
 
 ### Exercise 2
 
@@ -975,7 +950,7 @@ Your answer should look like `https://your-github-username.github.io/position-sc
 
 ###
 
-The next tutorial, "Colour Scales and Legends," applies the same scale architecture to continuous gradients, perceptual colorblind-safe palettes, discrete hues, and binned color legends.
+Color is a scale too. It has the same limits, breaks, and labels as a position scale, but its guide is a legend instead of an axis.
 
 ## Your Answers
 

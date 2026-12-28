@@ -34,7 +34,7 @@ learnr2::student_info()
 
 ## Introduction
 
-This tutorial covers [Chapter 8: Annotations](https://ggplot2-book.org/annotations.html) from [*ggplot2: Elegant Graphics for Data Analysis*](https://ggplot2-book.org/) by Hadley Wickham, Danielle Navarro, and Thomas Lin Pedersen. You will learn how **[ggplot2](https://ggplot2.tidyverse.org/)** treats annotations as metadata layers built from standard geoms, using **[ggtext](https://wilkelab.org/ggtext/)**, **[ggrepel](https://ggrepel.slowkow.com/)**, **[ggforce](https://ggforce.data-imaginist.com/)**, and **[gghighlight](https://yutannihilation.github.io/gghighlight/)** to label fuel-economy outliers, shade presidential eras behind US unemployment, and anchor cross-facet diamond comparisons. Open this tutorial in Chrome or Edge so its voice questions work.
+This tutorial covers [Chapter 8: Annotations](https://ggplot2-book.org/annotations.html) from [*ggplot2: Elegant Graphics for Data Analysis*](https://ggplot2-book.org/) by Hadley Wickham, Danielle Navarro, and Thomas Lin Pedersen. You will add labels, callouts, shaded eras, and reference lines to plots with **[ggplot2](https://ggplot2.tidyverse.org/)** and with **[ggtext](https://wilkelab.org/ggtext/)**, **[ggrepel](https://ggrepel.slowkow.com/)**, **[ggforce](https://ggforce.data-imaginist.com/)**, and **[gghighlight](https://yutannihilation.github.io/gghighlight/)**. Open this tutorial in Chrome or Edge, so that its voice questions work.
 
 ### Exercise 1
 
@@ -72,7 +72,7 @@ analysis_files
 
 ###
 
-Conceptually, an annotation adds explanatory metadata—who, when, or which benchmark—onto a graphic. Practically, metadata is simply data, so **ggplot2** reuses the exact same geometric primitives (`text`, `label`, `rect`, `vline`, `abline`, `curve`) for annotations as for raw observations.
+An annotation adds information about the data, such as who, when, or which benchmark. Because that information is itself data, **ggplot2** draws annotations with the same geoms it uses for observations, such as text, rectangles, and lines.
 
 ### Exercise 2
 
@@ -105,15 +105,15 @@ library(scales)
 
 ###
 
-Each extension solves a focused labeling problem: **ggrepel** nudges overlapping point labels apart, **ggforce** wraps groups inside annotated ellipses or hulls, **gghighlight** fades unselected background series to grey, and **ggtext** renders Markdown boldface, italics, and colored words inside titles and axes.
+Each extension solves one labeling problem. **ggrepel** pushes overlapping labels apart, **ggforce** draws labeled shapes around groups, **gghighlight** fades unselected data to grey, and **ggtext** allows Markdown in plot text.
 
 ## Selective text labels and direct callouts
 
-Labeling every observation turns a scatterplot into an illegible ink blot, whereas labeling only extreme residuals or highlighted subgroups guides the reader straight to the story. This section ranks fuel-economy outliers in `mpg` and compares overlap filtering, repelled labels, curved arrow callouts, hull ellipses, and Markdown titles.
+Labeling every point makes a plot unreadable, while labeling only the unusual ones tells a story. This section finds the fuel-economy outliers in `mpg` and labels them.
 
 ### Exercise 1
 
-Start a new chunk in `analysis.qmd` that fits a linear regression of `hwy` on `displ` across `mpg`, attaches fitted values and residuals, sorts from largest positive `.resid` to smallest, and prints the top `8` rows (`manufacturer`, `model`, `year`, `displ`, `hwy`, `class`, `.fitted`, `.resid`). Render.
+Start a new chunk that fits a linear model of `hwy` on `displ` in `mpg`, and shows the 8 cars whose highway mileage beats the model's prediction by the most. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -121,7 +121,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: selective-text-labels-and-direct-callouts-1
 #| echo: false
 learnr2::question(
-  "Start a new chunk in analysis.qmd that fits a linear regression of hwy on displ across mpg, attaches fitted values and residuals, sorts from largest positive .resid to smallest, and prints the top 8 rows (manufacturer, model, year, displ, hwy, class, .fitted, .resid). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Start a new chunk that fits a linear model of hwy on displ in mpg, and shows the 8 cars whose highway mileage beats the model's prediction by the most. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -141,11 +141,11 @@ lm(hwy ~ displ, data = mpg) |>
 
 ###
 
-Seven of the top eight positive outliers come from just two engineering niches: `1999` diesel `Volkswagen` `Jetta` and `New Beetle` models (`41`–`44` mpg vs `29.0` predicted, `+12.0` to `+15.0` mpg residual) and `Chevrolet` `Corvette` V8 sports cars (`24`–`26` mpg vs `11.0`–`15.6` predicted, `+10.4` to `+13.0` mpg residual).
+Seven of the top eight come from two groups: 1999 Volkswagen diesels, which beat the line by 12 to 15 mpg, and Chevrolet Corvettes.
 
 ### Exercise 2
 
-See why naive text labeling fails on `234` vehicles. Replace the code in that chunk with a scatterplot of `hwy` against `displ` that draws `model` text labels directly over every observation. Render.
+Replace the code with a scatterplot of `hwy` against `displ` that labels every point with its `model`. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -153,7 +153,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: selective-text-labels-and-direct-callouts-2
 #| echo: false
 learnr2::question(
-  "See why naive text labeling fails on 234 vehicles. Replace the code in that chunk with a scatterplot of hwy against displ that draws model text labels directly over every observation. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Replace the code with a scatterplot of hwy against displ that labels every point with its model. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -173,11 +173,11 @@ ggplot(mpg, aes(x = displ, y = hwy)) +
 
 ###
 
-Two problems jump out at once: dozens of duplicate model names collide at identical `(displ, hwy)` coordinates, and labels near `1.6` or `7.0` liters get clipped at the panel border because text size is fixed in millimeters rather than data units.
+Many cars share the same `displ` and `hwy`, so their labels pile on top of each other. Labels near the edges are also cut off at the panel border.
 
 ### Exercise 3
 
-Sort `mpg` by descending absolute residual from `hwy ~ displ` first, then plot points alongside `model` text labels with overlap removal enabled and inward horizontal and vertical alignment so edge labels stay inside the panel. Render.
+Replace the code with a scatterplot that labels models, skipping any label that would overlap another. Give priority to the cars farthest from the linear model's line, and keep edge labels inside the panel. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -185,7 +185,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: selective-text-labels-and-direct-callouts-3
 #| echo: false
 learnr2::question(
-  "Sort mpg by descending absolute residual from hwy ~ displ first, then plot points alongside model text labels with overlap removal enabled and inward horizontal and vertical alignment so edge labels stay inside the panel. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Replace the code with a scatterplot that labels models, skipping any label that would overlap another. Give priority to the cars farthest from the linear model's line, and keep edge labels inside the panel. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -215,11 +215,11 @@ lm(hwy ~ displ, data = mpg) |>
 
 ###
 
-Because greedy overlap filtering draws labels in row order and drops any later label that would collide, sorting rows by `desc(abs(.resid))` guarantees that extreme outliers win priority, while `"inward"` alignment pulls corner labels inside the plotting box. Remember too that **ggplot2** text `size` is measured in millimeters (`1` pt equals `25.4 / 72.27` $\approx 0.35$ mm), not points!
+Overlap removal draws labels in row order and drops any later label that would collide. Sorting the rows by the size of the residual makes sure that the biggest outliers get their labels.
 
 ### Exercise 4
 
-Even sorted overlap removal drops nearby outliers like the `1999` `New Beetle` sitting right at `(1.9, 44)` beside the `1999` `Jetta`. Replace the code in that chunk to plot all `234` cars in grey, highlight the `7` cars whose positive residual exceeds `+10` mpg in red, and label all `7` without dropping any using repelled text labels (`seed = 1`) showing `"model (year)"`. Render.
+Replace the code to show all cars in grey and the 7 cars that beat the line by more than 10 mpg in red. Label those 7 with their model and year, using labels that repel each other, with seed 1. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -227,7 +227,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: selective-text-labels-and-direct-callouts-4
 #| echo: false
 learnr2::question(
-  "Even sorted overlap removal drops nearby outliers like the 1999 New Beetle sitting right at (1.9, 44) beside the 1999 Jetta. Replace the code in that chunk to plot all 234 cars in grey, highlight the 7 cars whose positive residual exceeds +10 mpg in red, and label all 7 without dropping any using repelled text labels (seed = 1) showing \"model (year)\". Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Replace the code to show all cars in grey and the 7 cars that beat the line by more than 10 mpg in red. Label those 7 with their model and year, using labels that repel each other, with seed 1. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -258,11 +258,11 @@ ggplot(mpg_aug, aes(x = displ, y = hwy)) +
 
 ###
 
-**ggrepel** optimizes label coordinates iteratively and draws thin leader lines whenever two points—such as `Jetta (1999)` and `New Beetle (1999)` at identical `(1.9, 44)`—share the exact same spot.
+**ggrepel** moves labels until they no longer overlap, and draws a thin line back to a point when a label has moved far from it. No label is dropped, even for two cars at the same spot.
 
 ### Exercise 5
 
-Check the `14` `Subaru` vehicles in `mpg` before adding a single-brand callout annotation. Replace the code in that chunk to filter `mpg` to `manufacturer == "subaru"` and summarize `cars`, `min_displ`, `max_displ`, `mean_hwy`, and distinct `drivetrains`. Render.
+Replace the code to summarize the Subaru cars in `mpg`: how many there are, their smallest and largest `displ`, their mean `hwy`, and their drive types. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -270,7 +270,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: selective-text-labels-and-direct-callouts-5
 #| echo: false
 learnr2::question(
-  "Check the 14 Subaru vehicles in mpg before adding a single-brand callout annotation. Replace the code in that chunk to filter mpg to manufacturer == \"subaru\" and summarize cars, min_displ, max_displ, mean_hwy, and distinct drivetrains. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code to summarize the Subaru cars in mpg: how many there are, their smallest and largest displ, their mean hwy, and their drive types. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -294,11 +294,11 @@ mpg |>
 
 ###
 
-All `14` `Subaru` rows pack `2.2`–`2.5` liter flat-four engines with standard four-wheel drive (`drv == "4"`), averaging `25.6` highway mpg—well above the `19.2` mpg four-wheel-drive fleet average.
+All 14 Subarus have four-wheel drive and engines of 2.2 to 2.5 liters, and they average 25.6 highway mpg.
 
 ### Exercise 6
 
-Highlight those `14` `Subaru` cars with orange halo points underneath black centers, and attach a curved arrow callout and text label inside the plot without building a one-row data frame. Render.
+Replace the code with a scatterplot of `hwy` against `displ` that marks the Subarus with orange halos. Add a curved arrow and a text note pointing to them, without building a data frame for the note. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -306,7 +306,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: selective-text-labels-and-direct-callouts-6
 #| echo: false
 learnr2::question(
-  "Highlight those 14 Subaru cars with orange halo points underneath black centers, and attach a curved arrow callout and text label inside the plot without building a one-row data frame. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Replace the code with a scatterplot of hwy against displ that marks the Subarus with orange halos. Add a curved arrow and a text note pointing to them, without building a data frame for the note. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -344,11 +344,11 @@ ggplot(mpg, aes(x = displ, y = hwy)) +
 
 ###
 
-One-off callouts would be tedious if every arrow or text note required constructing a single-row tibble by hand, so **ggplot2**'s annotation helper wraps scalar coordinates directly into a self-contained layer.
+A one-off note does not need its own data frame. **ggplot2** builds a small layer from the coordinates you give it, for text, arrows, or rectangles.
 
 ### Exercise 7
 
-Direct group labeling can also enclose whole clusters automatically. Replace the code in that chunk to plot `hwy` against `displ` for `4`-, `6`-, and `8`-cylinder vehicles (`cyl != 5`) and draw **ggforce** enclosing ellipses labeled by cylinder count (`"4 cyl"`, `"6 cyl"`, `"8 cyl"`). Render.
+Replace the code to plot `hwy` against `displ` for 4-, 6-, and 8-cylinder cars, and draw a labeled ellipse around each cylinder group. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -356,7 +356,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: selective-text-labels-and-direct-callouts-7
 #| echo: false
 learnr2::question(
-  "Direct group labeling can also enclose whole clusters automatically. Replace the code in that chunk to plot hwy against displ for 4-, 6-, and 8-cylinder vehicles (cyl != 5) and draw ggforce enclosing ellipses labeled by cylinder count (\"4 cyl\", \"6 cyl\", \"8 cyl\"). Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Replace the code to plot hwy against displ for 4-, 6-, and 8-cylinder cars, and draw a labeled ellipse around each cylinder group. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -381,11 +381,11 @@ mpg |>
 
 ###
 
-Direct labels inside the plotting canvas spare readers from matching legend swatches back and forth—an approach also supported for curves and scatter clouds by **[directlabels](https://tdhock.github.io/directlabels/)** and for bar interiors by **[ggfittext](https://wilkox.org/ggfittext/)**.
+Labels inside the plot spare the reader from matching colors to a legend. **[directlabels](https://tdhock.github.io/directlabels/)** and **[ggfittext](https://wilkox.org/ggfittext/)** are two other packages for placing labels directly on a plot.
 
 ### Exercise 8
 
-Combine Markdown title color-coding (**ggtext**), linear benchmark line, and repelled outlier callouts (**ggrepel**) into a rough draft before final polish. Replace the code in that chunk to plot `hwy` against `displ` across `mpg` with a dashed linear trend line (`se = FALSE`), grey background cars, colored highlights for `1999` `Volkswagen` diesels (`#1b9e77`) and `Chevrolet` `Corvettes` (`#d95f02`) exceeding `+10` mpg residuals, repelled labels (`seed = 1`), and a **ggtext** Markdown subtitle coloring the two niche names to match the points. Render.
+Replace the code with a rough plot of `hwy` against `displ` with a dashed linear trend line. Show most cars in grey, and color and label the 1999 Volkswagen diesels and the Corvettes that beat the line by more than 10 mpg. Write a subtitle whose group names match their point colors. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -393,7 +393,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: selective-text-labels-and-direct-callouts-8
 #| echo: false
 learnr2::question(
-  "Combine Markdown title color-coding (ggtext), linear benchmark line, and repelled outlier callouts (ggrepel) into a rough draft before final polish. Replace the code in that chunk to plot hwy against displ across mpg with a dashed linear trend line (se = FALSE), grey background cars, colored highlights for 1999 Volkswagen diesels (#1b9e77) and Chevrolet Corvettes (#d95f02) exceeding +10 mpg residuals, repelled labels (seed = 1), and a ggtext Markdown subtitle coloring the two niche names to match the points. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Replace the code with a rough plot of hwy against displ with a dashed linear trend line. Show most cars in grey, and color and label the 1999 Volkswagen diesels and the Corvettes that beat the line by more than 10 mpg. Write a subtitle whose group names match their point colors. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -438,11 +438,11 @@ ggplot(mpg_outliers, aes(x = displ, y = hwy)) +
 
 ###
 
-Coloring key words inside the subtitle with **ggtext** eliminates the color legend altogether while tying verbal claims directly to the highlighted marks.
+Coloring the group names in the subtitle removes the need for a color legend. The words and the points they describe now share one color.
 
 ### Exercise 9
 
-Polish that outlier-annotated scatterplot into a publication-ready chart. Keep the dashed `lm` benchmark line, grey fleet points, `#1b9e77` `1999` `VW` diesel and `#d95f02` `Corvette` highlights and repelled labels (`seed = 1`), apply `theme_minimal()` *before* enabling Markdown on `plot.subtitle` (so `theme_minimal()` does not overwrite `element_markdown()`!), and add a Title-Case title, a color-coded Markdown subtitle citing the `+10` to `+15` mpg beat over linear displacement predictions, readable axis labels with units, and a source caption. Render.
+Finish the plot. Add a title, a color-coded subtitle stating the takeaway, axis labels with units, a caption, and `theme_minimal()`. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -450,7 +450,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: selective-text-labels-and-direct-callouts-9
 #| echo: false
 learnr2::question(
-  "Polish that outlier-annotated scatterplot into a publication-ready chart. Keep the dashed lm benchmark line, grey fleet points, #1b9e77 1999 VW diesel and #d95f02 Corvette highlights and repelled labels (seed = 1), apply theme_minimal() before enabling Markdown on plot.subtitle, and add a Title-Case title, a color-coded Markdown subtitle citing the +10 to +15 mpg beat over linear displacement predictions, readable axis labels with units, and a source caption. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Finish the plot. Add a title, a color-coded subtitle stating the takeaway, axis labels with units, a caption, and theme_minimal(). Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -501,17 +501,17 @@ ggplot(mpg_outliers, aes(x = displ, y = hwy)) +
 
 ###
 
-Order matters when combining complete themes with custom elements: placing `theme(plot.subtitle = element_markdown())` *after* `theme_minimal()` preserves the Markdown renderer while keeping the clean minimal grid.
+A complete theme such as `theme_minimal()` resets every theme element. Set the subtitle to render Markdown after the complete theme, or the theme will undo it.
 
 ### Exercise 10
 
-Look at your finished outlier-annotated graphic in `analysis.html`. Describe what this graphic shows.
+Describe what this graphic shows.
 
 ```{r}
 #| label: selective-text-labels-and-direct-callouts-10
 #| echo: false
 learnr2::question(
-  "Look at your finished outlier-annotated graphic in analysis.html. Describe what this graphic shows.",
+  "Describe what this graphic shows.",
   type = "reflection",
   allow_audio = TRUE,
   allow_text = FALSE,
@@ -522,11 +522,11 @@ learnr2::question(
 
 ###
 
-This scatterplot shows highway fuel economy in miles per gallon against engine displacement in liters for `234` cars in grey around a dashed downward-sloping linear trend line, highlighting the seven vehicles that beat the line by more than `10` mpg. Three green `1999` `Volkswagen` `Jetta` and `New Beetle` diesels reach `41` to `44` mpg at `1.9` liters, and four orange `Chevrolet` `Corvettes` achieve `24` to `26` mpg despite `5.7` to `7.0` liter engines.
+The plot shows highway mileage against engine size for 234 cars, with a dashed line that falls as engines get bigger. Seven cars beat the line by more than 10 mpg: three 1999 Volkswagen diesels and four Corvettes.
 
 ###
 
-Notice how muted grey background points (`grey78`) plus saturated direct callouts establish clear visual hierarchy without deleting a single observation.
+Grey background points and a few bright, labeled points give the plot a clear order of attention, without removing any data.
 
 ### Exercise 11
 
@@ -558,15 +558,15 @@ annotations $ git log --oneline -3
 
 ###
 
-Next we move from point-level callouts to background era shading and cross-facet reference baselines.
+Annotations can also partition a plot. A shaded rectangle behind a time series can mark a period, such as a presidential term.
 
 ## Era shading and cross-facet baselines
 
-Annotations work best in the background when they partition time or provide a shared ruler across small multiples. This section shades presidential administrations behind `48` years of US unemployment in `economics` and uses a shared log-log regression baseline across `diamonds` facets to resolve why `Ideal`-cut diamonds have the *lowest* raw average price.
+Annotations can also sit behind the data. This section shades presidential terms behind US unemployment in `economics`, then adds a shared reference line across `diamonds` facets.
 
 ### Exercise 1
 
-Start a new chunk at the bottom of `analysis.qmd` that prints `presidential` (all rows). Render.
+Start a new chunk that prints all the rows of `presidential`. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -574,7 +574,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: era-shading-and-cross-facet-baselines-1
 #| echo: false
 learnr2::question(
-  "Start a new chunk at the bottom of analysis.qmd that prints presidential (all rows). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Start a new chunk that prints all the rows of presidential. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -591,11 +591,11 @@ presidential |>
 
 ###
 
-Look closely at the date bounds in current **ggplot2**: `presidential` runs from `Eisenhower` (`1953-01-20`) through `Trump` (`2017-01-20` to `2021-01-20`), whereas `economics` spans `1967-07-01` to `2015-04-01`! Plotting unfiltered or unclamped `presidential` rectangles stretches the x-axis years past the data on both ends.
+`presidential` runs from Eisenhower in 1953 through Trump, ending in 2021, but `economics` covers only 1967 to 2015. Shading every term would stretch the x-axis past the data.
 
 ### Exercise 2
 
-Trim and clamp `presidential` cleanly to match `economics`'s exact date window (`1967-07-01` to `2015-04-01`). Replace the code in that second chunk to keep presidents whose term overlaps `economics` (`end > min(economics$date)` and `start < max(economics$date)`), clamp `start` and `end` to `min(economics$date)` and `max(economics$date)`, and print all resulting rows. Render.
+Replace the code to keep only the presidents whose terms overlap the dates in `economics`, and trim their start and end dates to fit inside that window. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -603,7 +603,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: era-shading-and-cross-facet-baselines-2
 #| echo: false
 learnr2::question(
-  "Trim and clamp presidential cleanly to match economics's exact date window (1967-07-01 to 2015-04-01). Replace the code in that second chunk to keep presidents whose term overlaps economics (end > min(economics$date) and start < max(economics$date)), clamp start and end to min(economics$date) and max(economics$date), and print all resulting rows. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code to keep only the presidents whose terms overlap the dates in economics, and trim their start and end dates to fit inside that window. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -627,11 +627,11 @@ presidential |>
 
 ###
 
-Clamping keeps all `9` overlapping administrations from `Johnson` (`1967-07-01` to `1969-01-20`) through `Obama` (`2009-01-20` to `2015-04-01`) flush with the `574`-month series while excluding post-`2015` `Trump` rows completely.
+Nine administrations overlap the data, from Johnson to Obama. Trimming their terms keeps the shading inside the 1967 to 2015 window.
 
 ### Exercise 3
 
-Layer those clamped presidential era rectangles (`ymin = -Inf`, `ymax = Inf`, `alpha = 0.18`), subtle grey transition vertical lines, president name labels near the top, and the foreground `unemploy / pop` unemployment line (`#111111`) in blue (`Democratic`) and red (`Republican`). Render.
+Plot the unemployment rate, `unemploy` divided by `pop`, over time. Behind the line, shade each president's term in blue for Democrats and red for Republicans, with a thin line and a name label at the start of each term. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -639,7 +639,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: era-shading-and-cross-facet-baselines-3
 #| echo: false
 learnr2::question(
-  "Layer those clamped presidential era rectangles (ymin = -Inf, ymax = Inf, alpha = 0.18), subtle grey transition vertical lines, president name labels near the top, and the foreground unemploy / pop unemployment line (#111111) in blue (Democratic) and red (Republican). Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Plot the unemployment rate, unemploy divided by pop, over time. Behind the line, shade each president's term in blue for Democrats and red for Republicans, with a thin line and a name label at the start of each term. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -682,17 +682,17 @@ ggplot(economics) +
 
 ###
 
-Special positions `-Inf` and `Inf` stretch background shading from the bottom panel edge to the top regardless of y-axis scale, while layer order draws `geom_rect()` *first* so the crisp black unemployment curve sits cleanly in the foreground.
+Setting the bottom and top of a rectangle to `-Inf` and `Inf` stretches it to the edges of the panel. Drawing the rectangles first keeps them behind the line.
 
 ### Exercise 4
 
-In your own words, explain why annotations like era rectangles and reference lines are usually placed in the earliest layers of a **ggplot2** specification and what `-Inf` and `Inf` represent.
+In your own words, in what order does **ggplot2** draw the layers of a plot?
 
 ```{r}
 #| label: era-shading-and-cross-facet-baselines-4
 #| echo: false
 learnr2::question(
-  "In your own words, explain why annotations like era rectangles and reference lines are usually placed in the earliest layers of a ggplot2 specification and what -Inf and Inf represent.",
+  "In your own words, in what order does ggplot2 draw the layers of a plot?",
   type = "reflection",
   allow_audio = TRUE,
   allow_text = FALSE,
@@ -703,15 +703,15 @@ learnr2::question(
 
 ###
 
-**ggplot2** draws layers in the order they are added, so placing shaded rectangles and reference lines first puts them behind the data rather than painting over the observations. Passing `-Inf` and `Inf` as coordinate bounds spans the full bottom-to-top or left-to-right edges of the plotting panel automatically.
+**ggplot2** draws layers in the order they are added, so the first layer ends up at the bottom. Shaded rectangles go first, so that they sit behind the data instead of covering the line.
 
 ###
 
-Shared reference baselines solve an even subtler problem when comparing groups across small-multiple facets, as the `diamonds` paradox shows next.
+A shared reference line does a similar job across facets. It gives every panel the same ruler, so that small shifts between groups become visible.
 
 ### Exercise 5
 
-Uncover the `diamonds` cut-price paradox quantitatively. Replace the code in that second chunk to regress base-10 log `price` on base-10 log `carat` across all `53,940` diamonds, attach each diamond's log10 residual, and summarize by `cut` the count `n`, `mean_price`, `mean_carat`, `mean_log_resid`, and `pct_vs_baseline` (`100 * (10^mean(log_resid) - 1)`). Render.
+Replace the code to fit a model of the log of `price` on the log of `carat` across all of `diamonds`. Summarize each `cut`: its count, mean price, mean carat, and how far its prices sit above or below the line, as a percent. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -719,7 +719,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: era-shading-and-cross-facet-baselines-5
 #| echo: false
 learnr2::question(
-  "Uncover the diamonds cut-price paradox quantitatively. Replace the code in that second chunk to regress base-10 log price on base-10 log carat across all 53,940 diamonds, attach each diamond's log10 residual, and summarize by cut the count n, mean_price, mean_carat, mean_log_resid, and pct_vs_baseline (100 * (10^mean(log_resid) - 1)). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code to fit a model of the log of price on the log of carat across all of diamonds. Summarize each cut: its count, mean price, mean carat, and how far its prices sit above or below the line, as a percent. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -747,11 +747,11 @@ diamonds |>
 
 ###
 
-Look at that reversal: `Ideal` diamonds have the *lowest* raw average price (`\$3,458` vs `\$4,359` for `Fair`) only because `Ideal` stones are much smaller (`0.70` vs `1.05` carats)! Holding carat constant against the pooled log-log line, `Ideal` commands a `+6.0%` price premium whereas `Fair` sells at a `-22.1%` discount!
+Ideal diamonds have the lowest mean price only because they are smaller. At the same carat, Ideal stones sell for 6.0% more than the line predicts, while Fair stones sell for 22.1% less.
 
 ### Exercise 6
 
-First see how hard it is to spot that `+6.0%` versus `-22.1%` vertical shift across five unanchored facets. Replace the code in that second chunk with a single-row five-facet 2D binned heatmap of `log10(price)` against `log10(carat)` across `cut` with no reference line. Render.
+Replace the code with a heatmap of binned counts of log `price` against log `carat`, with one facet for each `cut` in a single row and no reference line. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -759,7 +759,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: era-shading-and-cross-facet-baselines-6
 #| echo: false
 learnr2::question(
-  "First see how hard it is to spot that +6.0% versus -22.1% vertical shift across five unanchored facets. Replace the code in that second chunk with a single-row five-facet 2D binned heatmap of log10(price) against log10(carat) across cut with no reference line. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Replace the code with a heatmap of binned counts of log price against log carat, with one facet for each cut in a single row and no reference line. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -780,11 +780,11 @@ ggplot(diamonds, aes(x = log10(carat), y = log10(price))) +
 
 ###
 
-Without a shared visual anchor inside each facet, all five upward-sloping clouds look nearly interchangeable to the naked eye.
+Without a shared reference inside each facet, the five clouds look almost the same.
 
 ### Exercise 7
 
-Test **gghighlight** as a complementary way to supply cross-facet context on `mpg` before finishing the `diamonds` baseline plot. Replace the code in that second chunk to plot `hwy` against `displ` colored by `factor(cyl)` (`cyl != 5`), faceted by `cyl`, using **gghighlight** so every panel keeps all `230` cars in light grey behind its highlighted cylinder group. Render.
+Replace the code to plot `hwy` against `displ` in `mpg` for 4-, 6-, and 8-cylinder cars, with a facet for each, colored by cylinders. Keep all the cars in grey behind each facet's highlighted group. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -792,7 +792,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: era-shading-and-cross-facet-baselines-7
 #| echo: false
 learnr2::question(
-  "Test gghighlight as a complementary way to supply cross-facet context on mpg before finishing the diamonds baseline plot. Replace the code in that second chunk to plot hwy against displ colored by factor(cyl) (cyl != 5), faceted by cyl, using gghighlight so every panel keeps all 230 cars in light grey behind its highlighted cylinder group. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Replace the code to plot hwy against displ in mpg for 4-, 6-, and 8-cylinder cars, with a facet for each, colored by cylinders. Keep all the cars in grey behind each facet's highlighted group. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -816,11 +816,11 @@ mpg |>
 
 ###
 
-On moderate-sized scatterplots, **gghighlight** automates the grey-backdrop shadow pattern in a single call; on `53,940` diamonds, a crisp shared regression rule stays far cleaner than `53,940` overplotted grey dots per panel!
+**gghighlight** draws the full data in grey behind each group in one step. On 53,940 diamonds, though, a single reference line is clearer than thousands of grey dots in every panel.
 
 ### Exercise 8
 
-Before finishing the five-panel `diamonds` plot, see how rounded-box labels (`geom_label()`) stand out against dense colored heatmaps on `faithfuld` (`5,625` grid cells of Old Faithful `waiting` vs `eruptions` `density`). Replace the code in that second chunk to plot a `faithfuld` density tile map overlaid with two white-backed rounded labels at `(55, 2.0)` (`"Short eruptions"`) and `(80, 4.3)` (`"Long eruptions"`). Render.
+Replace the code with a tile map of `density` for `waiting` and `eruptions` in `faithfuld`. Add two boxed labels, "Short eruptions" at (55, 2.0) and "Long eruptions" at (80, 4.3). Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -828,7 +828,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: era-shading-and-cross-facet-baselines-8
 #| echo: false
 learnr2::question(
-  "Before finishing the five-panel diamonds plot, see how rounded-box labels stand out against dense colored heatmaps on faithfuld (waiting vs eruptions density). Replace the code in that second chunk to plot a faithfuld density tile map overlaid with two white-backed rounded labels at (55, 2.0) (\"Short eruptions\") and (80, 4.3) (\"Long eruptions\"). Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Replace the code with a tile map of density for waiting and eruptions in faithfuld. Add two boxed labels, \"Short eruptions\" at (55, 2.0) and \"Long eruptions\" at (80, 4.3). Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -855,11 +855,11 @@ ggplot(faithfuld, aes(x = waiting, y = eruptions)) +
 
 ###
 
-Plain text vanishes against dark-and-light heatmap tiles, whereas rounded rectangle backgrounds preserve contrast over any fill color.
+Plain text can vanish against a heatmap's mix of dark and light tiles. A label drawn on a box stays readable over any fill.
 
 ### Exercise 9
 
-Now build a rough five-panel `diamonds` heatmap of base-10 log `price` against base-10 log `carat` faceted in one row by `cut`, adding the pooled log-log regression line (`intercept = 3.669`, `slope = 1.676`) in coral across every panel. Render.
+Replace the code with a rough heatmap of log `price` against log `carat`, with a facet for each `cut` in one row. Add the fitted line from the pooled log-log model to every panel. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -867,7 +867,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: era-shading-and-cross-facet-baselines-9
 #| echo: false
 learnr2::question(
-  "Now build a rough five-panel diamonds heatmap of base-10 log price against base-10 log carat faceted in one row by cut, adding the pooled log-log regression line in coral across every panel. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Replace the code with a rough heatmap of log price against log carat, with a facet for each cut in one row. Add the fitted line from the pooled log-log model to every panel. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -891,11 +891,11 @@ ggplot(diamonds, aes(x = log10(carat), y = log10(price))) +
 
 ###
 
-As soon as the identical reference line appears in every panel, the upward vertical progression from `Fair` (below the line) to `Ideal` (above the line) pops out immediately.
+With the same line in every panel, the shift is clear: Fair diamonds sit below the line, and Ideal diamonds sit above it.
 
 ### Exercise 10
 
-Polish that five-panel `diamonds` baseline graphic for publication: scale bin counts on a base-10 log viridis color bar with comma labels, add bold corner text annotations in each panel showing its constant-carat price offset (`"-22.1% vs. line"` in `Fair` up to `"+6.0% vs. line"` in `Ideal`), apply `theme_minimal()` with the legend on top, and add a Title-Case title, takeaway subtitle, readable axis and legend labels, and a source caption. Render.
+Finish the plot. Use a log color scale for the bin counts, and label each panel with its percent above or below the line. Add a title, a subtitle stating the takeaway, axis and legend labels, a caption, and `theme_minimal()`, with the legend on top. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -903,7 +903,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: era-shading-and-cross-facet-baselines-10
 #| echo: false
 learnr2::question(
-  "Polish that five-panel diamonds baseline graphic for publication: scale bin counts on a base-10 log viridis color bar with comma labels, add bold corner text annotations in each panel showing its constant-carat price offset (\"-22.1% vs. line\" in Fair up to \"+6.0% vs. line\" in Ideal), apply theme_minimal() with the legend on top, and add a Title-Case title, takeaway subtitle, readable axis and legend labels, and a source caption. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Finish the plot. Use a log color scale for the bin counts, and label each panel with its percent above or below the line. Add a title, a subtitle stating the takeaway, axis and legend labels, a caption, and theme_minimal(), with the legend on top. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -958,17 +958,17 @@ ggplot(diamonds, aes(x = log10(carat), y = log10(price))) +
 
 ###
 
-Look at the `Fair` and `Ideal` panels against that identical orange baseline: virtually the entire `Fair` ridge lies *beneath* the line (`-22.1%`), whereas the dense yellow core of `Ideal` sits *above* it (`+6.0%`). A single shared reference line makes a confounded five-panel comparison visually unmistakable.
+Almost all of the Fair panel lies below the shared line, at 22.1% below, while the dense core of Ideal sits above it, at 6.0% above. One reference line makes the comparison across five panels easy to see.
 
 ### Exercise 11
 
-Look at your finished five-panel `diamonds` baseline graphic in `analysis.html`. Describe what this graphic shows.
+Describe what this graphic shows.
 
 ```{r}
 #| label: era-shading-and-cross-facet-baselines-11
 #| echo: false
 learnr2::question(
-  "Look at your finished five-panel diamonds baseline graphic in analysis.html. Describe what this graphic shows.",
+  "Describe what this graphic shows.",
   type = "reflection",
   allow_audio = TRUE,
   allow_text = FALSE,
@@ -979,17 +979,17 @@ learnr2::question(
 
 ###
 
-This five-panel heatmap plots `log10` price in dollars on the vertical axis against `log10` carat weight on the horizontal axis across `Fair`, `Good`, `Very Good`, `Premium`, and `Ideal` diamond cuts, overlaid with the same pooled orange regression line in every panel. While `Fair` diamonds cluster `-22.1%` below the shared carat baseline, `Ideal` diamonds sit `+6.0%` above it, showing that better cuts command higher prices at any fixed carat size.
+The plot shows log price against log carat for each of the five cuts, with the same orange line in every panel. Fair diamonds sit 22.1% below the line and Ideal diamonds 6.0% above it, so better cuts sell for more at the same size.
 
 ###
 
-Combining a pooled model line with per-facet summary labels gives readers both the visual pattern and the exact effect size in one glance.
+Combining a shared model line with a label in each panel shows both the pattern and the size of the effect.
 
 ## Summary
 
-This tutorial covered [Chapter 8: Annotations](https://ggplot2-book.org/annotations.html) from [*ggplot2: Elegant Graphics for Data Analysis*](https://ggplot2-book.org/) by Hadley Wickham, Danielle Navarro, and Thomas Lin Pedersen. You learned how **ggplot2** treats annotations as metadata layers built from standard geoms, using **ggtext**, **ggrepel**, **ggforce**, and **gghighlight** to label fuel-economy outliers, shade presidential eras behind US unemployment, and anchor cross-facet diamond comparisons.
+This tutorial covered [Chapter 8: Annotations](https://ggplot2-book.org/annotations.html) from [*ggplot2: Elegant Graphics for Data Analysis*](https://ggplot2-book.org/) by Hadley Wickham, Danielle Navarro, and Thomas Lin Pedersen. You added labels, callouts, shaded eras, and reference lines to plots with **ggplot2**, **ggtext**, **ggrepel**, **ggforce**, and **gghighlight**.
 
-For detailed examples of non-overlapping text and label placement, read Kamil Slowikowski's [**ggrepel** examples vignette](https://ggrepel.slowkow.com/articles/examples.html), and explore rich Markdown and HTML typography in Claus Wilke's [**ggtext** documentation](https://wilkelab.org/ggtext/).
+For more on label placement, see the [**ggrepel** examples vignette](https://ggrepel.slowkow.com/articles/examples.html), and for Markdown in plot text, see the [**ggtext** documentation](https://wilkelab.org/ggtext/).
 
 ### Exercise 1
 
@@ -1013,7 +1013,7 @@ Your answer should look like `https://github.com/your-github-username/annotation
 
 ###
 
-Your completed Quarto page pairs direct outlier callouts and color-matched Markdown subtitles on `mpg` with a shared-baseline five-facet resolution of the `diamonds` cut-price paradox.
+Every annotation in this tutorial is a layer built from data, whether it is a label, an arrow, a shaded term, or a reference line.
 
 ### Exercise 2
 
@@ -1041,7 +1041,7 @@ Your answer should look like `https://your-github-username.github.io/annotations
 
 ###
 
-The next tutorial, "Arranging Plots," combines completely distinct plot types—side-by-side grids, custom layouts, shared legends, and zoomed insets—into unified figures with **patchwork**.
+A good annotation answers the reader's next question on the plot itself, such as which car, which president, or compared with what.
 
 ## Your Answers
 

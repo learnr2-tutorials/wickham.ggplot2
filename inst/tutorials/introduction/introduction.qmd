@@ -30,7 +30,7 @@ learnr2::student_info()
 
 ## Introduction
 
-This tutorial covers [Chapter 1: Introduction](https://ggplot2-book.org/introduction.html) from [*ggplot2: Elegant Graphics for Data Analysis*](https://ggplot2-book.org/) by Hadley Wickham, Danielle Navarro, and Thomas Lin Pedersen. You will learn how **[ggplot2](https://ggplot2.tidyverse.org/)** composes statistical graphics from independent grammar components—data, aesthetic mappings, layers, scales, coordinates, facets, and themes—and how iterative layering reveals biological scaling in mammalian sleep and seasonal cycles across Texas housing markets. Open this tutorial in Chrome or Edge so its voice questions work.
+This tutorial covers [Chapter 1: Introduction](https://ggplot2-book.org/introduction.html) from [*ggplot2: Elegant Graphics for Data Analysis*](https://ggplot2-book.org/) by Hadley Wickham, Danielle Navarro, and Thomas Lin Pedersen. You will learn how **[ggplot2](https://ggplot2.tidyverse.org/)** builds a graphic from separate parts, such as data, aesthetic mappings, layers, scales, facets, and a theme, and how adding one layer at a time leads to a finished plot. Open this tutorial in Chrome or Edge, so that its voice questions work.
 
 ### Exercise 1
 
@@ -68,7 +68,7 @@ analysis_files
 
 ###
 
-Most plotting libraries hand you a fixed catalog of named chart templates. Following Leland Wilkinson's *Grammar of Graphics*, **ggplot2** instead builds charts from orthogonal building blocks that you can recombine to fit new analytical questions.
+Most plotting tools offer a fixed menu of named charts. **ggplot2** follows Leland Wilkinson's *Grammar of Graphics* instead, building each chart from independent parts that can be recombined.
 
 ### Exercise 2
 
@@ -97,7 +97,7 @@ library(scales)
 
 ###
 
-Within R's broader visualization ecosystem, base graphics draws directly onto a static canvas like pen on paper, whereas **[grid](https://stat.ethz.ch/R-manual/R-devel/library/grid/html/grid-package.html)**—developed by Paul Murrell—stores modifiable graphical objects (`grobs`) that power both **[lattice](https://cran.r-project.org/package=lattice)** and **ggplot2**. For browser interactivity, packages built on **[htmlwidgets](https://www.htmlwidgets.org/)** such as **[plotly](https://plotly-r.com/)** can translate static **ggplot2** objects into interactive web charts.
+Base R graphics draw straight onto the page, like pen on paper. **[grid](https://stat.ethz.ch/R-manual/R-devel/library/grid/html/grid-package.html)**, written by Paul Murrell, keeps graphical objects that can be changed later, and both **[lattice](https://cran.r-project.org/package=lattice)** and **ggplot2** are built on it.
 
 ### Exercise 3
 
@@ -143,11 +143,11 @@ Format:
 
 ###
 
-Whenever you need exact argument details or dataset definitions beyond what a book explains, consult the built-in R reference pages alongside the online [ggplot2 reference](https://ggplot2.tidyverse.org/reference/index.html). When asking for community help, **[reprex](https://reprex.tidyverse.org/)** formats a self-contained reproducible example.
+A help page gives each column's units, such as hours for `sleep_total` and kilograms for `bodywt`. The online [ggplot2 reference](https://ggplot2.tidyverse.org/reference/index.html) holds the same pages for every function and dataset.
 
 ## Grammar components in mammalian sleep
 
-Every statistical graphic starts with **data** and **aesthetic mappings** linking columns to visual properties, then adds **layers** (geoms and stats), **scales**, **coordinates**, **facets**, and a **theme**. This section assembles those components one piece at a time on `msleep` to uncover how body mass and diet shape how long mammals sleep.
+Every graphic starts with **data** and **aesthetic mappings**, then adds **layers**, **scales**, **coordinates**, **facets**, and a **theme**. This section adds those parts one at a time to a plot of `msleep`.
 
 ### Exercise 1
 
@@ -175,11 +175,11 @@ msleep
 
 ###
 
-Each of the `83` rows is one mammalian species, pairing behavioral sleep measurements in hours (`sleep_total`, `sleep_rem`, `awake`) with anatomical masses in kilograms (`brainwt`, `bodywt`) and dietary guild (`vore`). Notice `<NA>` entries right in the first ten rows for `vore`, `conservation`, `sleep_rem`, and `brainwt`.
+Each of the 83 rows is one species of mammal, with sleep in hours, brain and body weight in kilograms, and diet in `vore`. Several columns already show `NA` in the first ten rows.
 
 ### Exercise 2
 
-Replace the code in that chunk to summarize `n_species`, missing counts for `vore`, `sleep_rem`, and `brainwt`, and the minimum, median, and maximum of `sleep_total`. Render.
+Replace the code in that chunk with a summary of `msleep`: the number of species, the number missing for `vore`, `sleep_rem`, and `brainwt`, and the minimum, median, and maximum of `sleep_total`. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -187,7 +187,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: grammar-components-in-mammalian-sleep-2
 #| echo: false
 learnr2::question(
-  "Replace the code in that chunk to summarize n_species, missing counts for vore, sleep_rem, and brainwt, and the minimum, median, and maximum of sleep_total. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code in that chunk with a summary of msleep: the number of species, the number missing for vore, sleep_rem, and brainwt, and the minimum, median, and maximum of sleep_total. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -212,11 +212,11 @@ msleep |>
 
 ###
 
-All `83` species record `sleep_total` and `bodywt`, spanning a tenfold range from `1.9` to `19.9` hours around a `10.1`-hour median, whereas `vore` is missing for `7` species and `brainwt` for `27`. Checking missingness up front tells us which columns support full-sample plots and which drop rows.
+Every species has `sleep_total` and `bodywt`, but `vore` is missing for 7 species and `brainwt` for 27. A plot that uses either column will quietly drop those rows.
 
 ### Exercise 3
 
-Inspect the extremes of daily sleep. Replace the code in that chunk to sort `msleep` by `sleep_total` and print the three shortest-sleeping and three longest-sleeping species (`name`, `vore`, `bodywt`, `sleep_total`). Render.
+Replace the code in that chunk so that it shows the three species that sleep least and the three that sleep most, with their name, diet, body weight, and total sleep. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -224,7 +224,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: grammar-components-in-mammalian-sleep-3
 #| echo: false
 learnr2::question(
-  "Inspect the extremes of daily sleep. Replace the code in that chunk to sort msleep by sleep_total and print the three shortest-sleeping and three longest-sleeping species (name, vore, bodywt, sleep_total). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code in that chunk so that it shows the three species that sleep least and the three that sleep most, with their name, diet, body weight, and total sleep. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -243,11 +243,11 @@ msleep |>
 
 ###
 
-Massive grazers and marine mammals barely sleep—`Giraffe` (`900` kg, `1.9` hours), `Pilot whale` (`800` kg, `2.7` hours), and `Horse` (`521` kg, `2.9` hours)—while tiny `Big brown bat` (`0.023` kg) and `Little brown bat` (`0.01` kg) sleep `19.7` and `19.9` hours a day.
+Large grazers and marine mammals barely sleep, such as the giraffe at 1.9 hours a day. The little brown bat sleeps the most, 19.9 hours.
 
 ### Exercise 4
 
-Summarize sleep and body mass across known dietary guilds. Replace the code in that chunk to drop missing `vore` rows and compute `species`, `mean_sleep`, and `median_bodywt` for each `vore`, ordered from highest to lowest `mean_sleep`. Render.
+Replace the code in that chunk with a table that shows, for each known diet in `vore`, the number of species, their mean sleep, and their median body weight, ordered from most sleep to least. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -255,7 +255,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: grammar-components-in-mammalian-sleep-4
 #| echo: false
 learnr2::question(
-  "Summarize sleep and body mass across known dietary guilds. Replace the code in that chunk to drop missing vore rows and compute species, mean_sleep, and median_bodywt for each vore, ordered from highest to lowest mean_sleep. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code in that chunk with a table that shows, for each known diet in vore, the number of species, their mean sleep, and their median body weight, ordered from most sleep to least. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -279,36 +279,43 @@ msleep |>
 
 ###
 
-Across the `76` species with known diet, the `5` insectivores average `14.9` hours of sleep (`0.075` kg median weight), ahead of `20` omnivores (`10.9` hours), `19` carnivores (`10.4` hours), and `32` herbivores (`9.51` hours), which must spend long hours foraging low-calorie plants.
+The 5 insectivores sleep longest, 14.9 hours on average, and the 32 herbivores sleep least. Plant eaters must spend long hours feeding on low-calorie food.
 
 ### Exercise 5
 
-Look at the dietary summary table in `analysis.html`. Describe what this table shows.
+Start with three parts of the grammar: data, aesthetic mappings, and a layer of points. Replace the code in that chunk with a scatterplot of `sleep_total` against `bodywt`, on its original scale, for all 83 species. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
 
 ```{r}
 #| label: grammar-components-in-mammalian-sleep-5
 #| echo: false
 learnr2::question(
-  "Look at the dietary summary table in analysis.html. Describe what this table shows.",
+  "Start with three parts of the grammar: data, aesthetic mappings, and a layer of points. Replace the code in that chunk with a scatterplot of sleep_total against bodywt, on its original scale, for all 83 species. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
-  allow_audio = TRUE,
+  allow_image = TRUE,
   allow_text = FALSE,
-  max_seconds = 45,
   show_text = FALSE
 )
 ```
 
 ###
 
-This four-row table summarizes species counts, average daily sleep hours, and median body weight in kilograms for `76` mammals grouped by diet. Insectivores sleep the longest on average at `14.9` hours with a tiny `0.075` kg median mass, whereas the `32` herbivores sleep the least at `9.51` hours.
+```{r}
+#| label: grammar-components-in-mammalian-sleep-5-answer
+#| echo: true
+#| fig-alt: "Scatterplot of daily sleep hours (1.9 to 19.9) against raw body weight in kilograms (0 to 6,654) across 83 mammals. Nearly 80 species pile into a vertical wall near 0 kg because African and Asian elephants stretch the horizontal axis past 6,000 kg."
+ggplot(msleep, aes(x = bodywt, y = sleep_total)) +
+  geom_point()
+```
 
 ###
 
-Notice how median body mass varies over two orders of magnitude across guilds (`0.075` kg for insectivores versus `20.5` kg for carnivores), hinting that raw linear mass axes will crush most species against zero.
+The two elephants stretch the x-axis past 6,000 kg, so almost every other mammal is squeezed into a thin strip near zero. Body weight needs a different scale.
 
 ### Exercise 6
 
-Start with the first three grammar components: data, aesthetic mappings, and a geometric layer. Replace the code in that chunk with a scatterplot of `sleep_total` on the y-axis against raw `bodywt` on the x-axis for all `83` species. Render.
+Replace the code in that chunk so that body weight is on a log scale, points are colored by `vore`, species with no known diet are left out, and one straight trend line, without its error band, runs through all 76 species. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -316,7 +323,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: grammar-components-in-mammalian-sleep-6
 #| echo: false
 learnr2::question(
-  "Start with the first three grammar components: data, aesthetic mappings, and a geometric layer. Replace the code in that chunk with a scatterplot of sleep_total on the y-axis against raw bodywt on the x-axis for all 83 species. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Replace the code in that chunk so that body weight is on a log scale, points are colored by vore, species with no known diet are left out, and one straight trend line, without its error band, runs through all 76 species. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -329,38 +336,6 @@ learnr2::question(
 ```{r}
 #| label: grammar-components-in-mammalian-sleep-6-answer
 #| echo: true
-#| fig-alt: "Scatterplot of daily sleep hours (1.9 to 19.9) against raw body weight in kilograms (0 to 6,654) across 83 mammals. Nearly 80 species pile into a vertical wall near 0 kg because African and Asian elephants stretch the horizontal axis past 6,000 kg."
-ggplot(msleep, aes(x = bodywt, y = sleep_total)) +
-  geom_point()
-```
-
-###
-
-Two elephants (`Asian elephant` at `2,547` kg and `African elephant` at `6,654` kg) stretch the linear x-axis past `6,000` kg, compressing almost `80` lighter mammals into an unreadable vertical strip near zero.
-
-### Exercise 7
-
-Add a **scale** transformation and a color aesthetic mapping. Replace the code in that chunk so `bodywt` uses a base-10 logarithmic x-scale, `vore` (filtering out missing `vore`) maps to point color, and a linear regression smooth layer (`se = FALSE`) summarizes the overall log-body-mass trend across all `76` species. Render.
-
-Take a screenshot of the plot in your rendered page and paste it below.
-
-```{r}
-#| label: grammar-components-in-mammalian-sleep-7
-#| echo: false
-learnr2::question(
-  "Add a scale transformation and a color aesthetic mapping. Replace the code in that chunk so bodywt uses a base-10 logarithmic x-scale, vore (filtering out missing vore) maps to point color, and a linear regression smooth layer (se = FALSE) summarizes the overall log-body-mass trend across all 76 species. Render. Take a screenshot of the plot in your rendered page and paste it below.",
-  type = "reflection",
-  allow_image = TRUE,
-  allow_text = FALSE,
-  show_text = FALSE
-)
-```
-
-###
-
-```{r}
-#| label: grammar-components-in-mammalian-sleep-7-answer
-#| echo: true
 #| fig-alt: "Scatterplot of daily sleep hours against body weight on a log10 horizontal scale for 76 mammals colored by diet (carni, herbi, insecti, omni) with a single downward-sloping linear regression line. Sleep falls steadily across six orders of magnitude of body weight."
 msleep |>
   filter(!is.na(vore)) |>
@@ -372,11 +347,36 @@ msleep |>
 
 ###
 
-Scales map data values into perceptual space *before* statistical layers run, so the linear smoother fits straight against $\log_{10}(\text{bodywt})$ and automatically generates an inverse legend and axis ticks so readers can read original kilograms.
+A scale maps data values to what you see, such as a position or a color. The log scale transforms body weight before the trend line is fitted, yet the axis still shows kilograms.
+
+### Exercise 7
+
+In your own words, what does a scale do?
+
+```{r}
+#| label: grammar-components-in-mammalian-sleep-7
+#| echo: false
+learnr2::question(
+  "In your own words, what does a scale do?",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+A scale maps data values to something you can see, such as a position on an axis or a color. Here the log scale changed body weight before the line was fitted, while the axis labels still show kilograms.
+
+###
+
+Coordinates are the part of the grammar that places the scaled positions on the page. This plot uses the default, Cartesian coordinates, with x across and y up.
 
 ### Exercise 8
 
-Check the exact slope of `sleep_total` on `log10(bodywt)` across the `76` species with known `vore` so your final subtitle cites verified numbers. Replace the code in that chunk to fit that linear model and print `term`, `estimate`, `std.error`, `conf.low`, and `conf.high`. Render.
+Replace the code in that chunk with a linear model of `sleep_total` on the log of `bodywt` for the 76 species with known `vore`. Show its estimates, standard errors, and 95% confidence intervals. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -384,7 +384,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: grammar-components-in-mammalian-sleep-8
 #| echo: false
 learnr2::question(
-  "Check the exact slope of sleep_total on log10(bodywt) across the 76 species with known vore so your final subtitle cites verified numbers. Replace the code in that chunk to fit that linear model and print term, estimate, std.error, conf.low, and conf.high. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code in that chunk with a linear model of sleep_total on the log of bodywt for the 76 species with known vore. Show its estimates, standard errors, and 95% confidence intervals. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -404,11 +404,11 @@ msleep |>
 
 ###
 
-A `1` kg mammal (`log10(bodywt) == 0`) averages `11.1` hours of daily sleep (`95%` CI `[10.2, 11.9]`), and each tenfold increase in body weight subtracts `1.77` hours (`SE = 0.30`, `95%` CI `[-2.36, -1.17]`).
+A 1 kg mammal sleeps about 11.1 hours a day, and each tenfold increase in body weight cuts that by 1.77 hours. The confidence interval for the slope stays well below zero.
 
 ### Exercise 9
 
-Add **faceting** to split the `76` species into small multiples by dietary guild. Replace the code in that chunk with a rough four-panel plot of `sleep_total` against log-scaled `bodywt`, recoding `vore` to `"Carnivore"`, `"Herbivore"`, `"Insectivore"`, and `"Omnivore"`, showing points and a linear trend line (`se = FALSE`) inside each facet. Render.
+Add **facets**. Replace the code in that chunk with a rough plot that has one panel per diet, labeled with full diet names, each showing the points and a straight trend line without its error band. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -416,7 +416,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: grammar-components-in-mammalian-sleep-9
 #| echo: false
 learnr2::question(
-  "Add faceting to split the 76 species into small multiples by dietary guild. Replace the code in that chunk with a rough four-panel plot of sleep_total against log-scaled bodywt, recoding vore to \"Carnivore\", \"Herbivore\", \"Insectivore\", and \"Omnivore\", showing points and a linear trend line (se = FALSE) inside each facet. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Add facets. Replace the code in that chunk with a rough plot that has one panel per diet, labeled with full diet names, each showing the points and a straight trend line without its error band. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -448,11 +448,11 @@ msleep |>
 
 ###
 
-Conditioning into facets reveals an ecological contrast hidden in the single-panel trend: herbivore sleep plummets steeply from small rodents (`14`–`16` hours) to elephants and giraffes (`2`–`4` hours), whereas large carnivores like lions (`13.5` hours) and tigers (`15.8` hours) still sleep heavily between hunts.
+Facets show a contrast that the single trend line hid. Herbivore sleep falls steeply with size, while large carnivores such as lions and tigers still sleep 13.5 and 15.8 hours.
 
 ### Exercise 10
 
-Complete the grammar stack by adding formatted scale labels and a **theme**. Polish that four-panel scatterplot: format the log10 x-axis ticks with comma numbers without trailing zeros, color points by diet without a redundant legend, keep per-panel linear trend lines without confidence ribbons, apply `theme_minimal()`, and add a Title-Case title, a subtitle stating the `-1.77` hours per tenfold mass increase across `n = 76` species, readable axis labels with units, and a source caption. Render.
+Improve the plot. Label the x-axis ticks as plain numbers, color the points by diet without a legend, and add a title, axis labels with units, a subtitle that states the main finding, and a caption. Give it a minimal theme. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -460,7 +460,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: grammar-components-in-mammalian-sleep-10
 #| echo: false
 learnr2::question(
-  "Complete the grammar stack by adding formatted scale labels and a theme. Polish that four-panel scatterplot: format the log10 x-axis ticks with comma numbers without trailing zeros, color points by diet without a redundant legend, keep per-panel linear trend lines without confidence ribbons, apply theme_minimal(), and add a Title-Case title, a subtitle stating the -1.77 hours per tenfold mass increase across n = 76 species, readable axis labels with units, and a source caption. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Improve the plot. Label the x-axis ticks as plain numbers, color the points by diet without a legend, and add a title, axis labels with units, a subtitle that states the main finding, and a caption. Give it a minimal theme. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -500,17 +500,17 @@ msleep |>
 
 ###
 
-Notice what the grammar did—and did not—decide for us: it combined data, mappings, point and smooth layers, a logarithmic scale, Cartesian coordinates, facets, and `theme_minimal()`, while leaving the substantive choice of *which* graphic answers the biological question to the analyst. For deeper perceptual guidance on chart selection, consult William Cleveland's *Visualizing Data* and Edward Tufte's *The Visual Display of Quantitative Information*.
+The grammar combined data, mappings, two layers, a log scale, Cartesian coordinates, facets, and a theme. Choosing which graphic answers the question was still up to you.
 
 ### Exercise 11
 
-Look at your finished mammalian sleep graphic in `analysis.html`. Describe what this graphic shows.
+Describe what this graphic shows.
 
 ```{r}
 #| label: grammar-components-in-mammalian-sleep-11
 #| echo: false
 learnr2::question(
-  "Look at your finished mammalian sleep graphic in analysis.html. Describe what this graphic shows.",
+  "Describe what this graphic shows.",
   type = "reflection",
   allow_audio = TRUE,
   allow_text = FALSE,
@@ -521,11 +521,11 @@ learnr2::question(
 
 ###
 
-This four-panel scatterplot shows total daily sleep in hours on the vertical axis against body mass in kilograms on a logarithmic horizontal axis for `76` mammal species split across carnivores, herbivores, insectivores, and omnivores. Overall sleep drops by `1.77` hours for every tenfold increase in body weight, with herbivores dropping most sharply from small rodents down to giraffes and elephants.
+The plot shows daily sleep against body weight, on a log scale, for 76 mammals in four diet panels. Sleep falls by 1.77 hours for each tenfold increase in weight, most steeply for herbivores.
 
 ###
 
-Because **ggplot2** produces static graphics rather than interactive mouse-over widgets, the exact same figure renders identically in HTML reports and printed manuscripts.
+**ggplot2** makes static graphics, so a figure looks the same in a web page and in print. Packages such as **[plotly](https://plotly-r.com/)** can turn a **ggplot2** object into an interactive chart.
 
 ### Exercise 12
 
@@ -557,11 +557,11 @@ introduction $ git log --oneline -3
 
 ###
 
-Saving a clean checkpoint after finishing the first visual story lets you start a second analytical chunk in `analysis.qmd` without losing your completed sleep graphic.
+The sleep times and weights in `msleep` come from a 2007 study by V. M. Savage and G. B. West in the *Proceedings of the National Academy of Sciences*.
 
 ## Iterative layering on Texas housing markets
 
-**ggplot2** is built for iterative exploration: you start with raw observations, layer statistical summaries and context on top, and refine scales as new structure emerges. This section applies that workflow to `txhousing` to separate annual summer sales surges from long-run price appreciation across Texas's four largest metropolitan markets.
+**ggplot2** suits exploration in small steps: start with the raw data, then add summaries and context. This section uses `txhousing` to separate summer sales surges from long-run price growth in Texas's four largest cities.
 
 ### Exercise 1
 
@@ -589,11 +589,11 @@ txhousing
 
 ###
 
-Compiled by the Texas A&M Real Estate Center, `txhousing` contains `8,602` monthly observations (`2000` through July `2015`) across `46` Texas markets, recording `sales`, total dollar `volume`, `median` sale price, active `listings`, and `inventory` in months.
+`txhousing` has 8,602 monthly rows covering 46 Texas cities, compiled by the Texas A&M Real Estate Center. Each row records sales, dollar volume, median price, listings, and months of inventory.
 
 ### Exercise 2
 
-Check dataset completeness and date coverage before plotting. Replace the code in that second chunk to summarize total `rows`, distinct `cities`, `min_year`, `max_year`, `missing_sales`, and `missing_median`. Render.
+Replace the code in that chunk with a summary of `txhousing`: the number of rows and cities, the first and last year, and the number of missing values in `sales` and in `median`. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -601,7 +601,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: iterative-layering-on-texas-housing-markets-2
 #| echo: false
 learnr2::question(
-  "Check dataset completeness and date coverage before plotting. Replace the code in that second chunk to summarize total rows, distinct cities, min_year, max_year, missing_sales, and missing_median. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code in that chunk with a summary of txhousing: the number of rows and cities, the first and last year, and the number of missing values in sales and in median. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -625,11 +625,11 @@ txhousing |>
 
 ###
 
-Across `46` markets over `187` months (`46 * 187 = 8,602` rows), smaller MLS boards failed to report `sales` in `568` city-months and `median` prices in `616` city-months.
+Each of the 46 cities has one row per month, 187 months in all. Smaller cities left `sales` blank in 568 of those city-months.
 
 ### Exercise 3
 
-Focus on Texas's four major metro boards—`"Austin"`, `"Dallas"`, `"Houston"`, and `"San Antonio"`—and verify their completeness and price growth. Replace the code in that second chunk to filter to those four cities and compute `months`, `missing_median`, `jan_2000_median`, `jul_2015_median`, and `pct_growth` for each city, ordered from highest to lowest `jul_2015_median`. Render.
+Replace the code in that chunk so that, for Austin, Dallas, Houston, and San Antonio, it shows the number of months, the missing median prices, the median price in January 2000 and in July 2015, and the percent growth. Order the cities by their 2015 price. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -637,7 +637,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: iterative-layering-on-texas-housing-markets-3
 #| echo: false
 learnr2::question(
-  "Focus on Texas's four major metro boards - \"Austin\", \"Dallas\", \"Houston\", and \"San Antonio\" - and verify their completeness and price growth. Replace the code in that second chunk to filter to those four cities and compute months, missing_median, jan_2000_median, jul_2015_median, and pct_growth for each city, ordered from highest to lowest jul_2015_median. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code in that chunk so that, for Austin, Dallas, Houston, and San Antonio, it shows the number of months, the missing median prices, the median price in January 2000 and in July 2015, and the percent growth. Order the cities by their 2015 price. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -663,11 +663,11 @@ txhousing |>
 
 ###
 
-All four major cities report complete `187`-month records (`0` missing values), with median prices roughly doubling between January `2000` and July `2015`: `Austin` reached `\$265,000` (`+98.2%` from `\$133,700`), `Dallas` `\$236,300` (`+87.2%`), `Houston` `\$219,100` (`+112.1%`), and `San Antonio` `\$199,400` (`+118.4%` from `\$91,300`).
+All four cities have complete records, and their median prices roughly doubled from 2000 to 2015. Austin reached \$265,000, the highest of the four.
 
 ### Exercise 4
 
-Measure the seasonal swing in home sales volume across those four cities. Replace the code in that second chunk to filter to `"Austin"`, `"Dallas"`, `"Houston"`, and `"San Antonio"`, compute `mean_sales` for each calendar `month` (`1` to `12`) pooled across all four cities, and print all `12` rows. Render.
+Replace the code in that chunk with the mean monthly sales for each calendar month, pooled across the four cities. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -675,7 +675,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: iterative-layering-on-texas-housing-markets-4
 #| echo: false
 learnr2::question(
-  "Measure the seasonal swing in home sales volume across those four cities. Replace the code in that second chunk to filter to \"Austin\", \"Dallas\", \"Houston\", and \"San Antonio\", compute mean_sales for each calendar month (1 to 12) pooled across all four cities, and print all 12 rows. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code in that chunk with the mean monthly sales for each calendar month, pooled across the four cities. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -695,36 +695,45 @@ txhousing |>
 
 ###
 
-Average monthly closings nearly double every summer from `2,214` in January (`month == 1`) to a June peak of `4,272` (`month == 6`) as families move between school years, before sliding back to `3,125` in November.
+Sales nearly double from 2,214 in January to a peak of 4,272 in June. Many families move in summer, between school years.
 
 ### Exercise 5
 
-In your own words, restate how **ggplot2**'s layered grammar differs from base R's pen-on-paper graphics model and from fixed chart templates, based on the earlier drops in this tutorial.
+Replace the code in that chunk with a line plot of monthly `sales` over time for the four cities, one line per city. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
 
 ```{r}
 #| label: iterative-layering-on-texas-housing-markets-5
 #| echo: false
 learnr2::question(
-  "In your own words, restate how ggplot2's layered grammar differs from base R's pen-on-paper graphics model and from fixed chart templates, based on the earlier drops in this tutorial.",
+  "Replace the code in that chunk with a line plot of monthly sales over time for the four cities, one line per city. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
-  allow_audio = TRUE,
+  allow_image = TRUE,
   allow_text = FALSE,
-  max_seconds = 45,
   show_text = FALSE
 )
 ```
 
 ###
 
-Instead of picking from a fixed list of chart templates or drawing unmodifiable ink onto a static canvas as in base R, **ggplot2** builds plots out of independent components—data, aesthetic mappings, layers, scales, coordinates, facets, and themes—stored on top of **grid** graphical objects. Analysts can iteratively add or swap one component at a time to tailor new graphics to their question.
+```{r}
+#| label: iterative-layering-on-texas-housing-markets-5-answer
+#| echo: true
+#| fig-alt: "Line chart of monthly home sales from 2000 to 2015 across Austin, Dallas, Houston, and San Antonio. Sharp annual summer spikes and winter troughs create a sawtooth oscillation in every city, with Houston highest near 4,000 to 8,000 sales per month."
+txhousing |>
+  filter(city %in% c("Austin", "Dallas", "Houston", "San Antonio")) |>
+  ggplot(aes(x = date, y = sales, color = city)) +
+  geom_line()
+```
 
 ###
 
-That modularity shows its value immediately on seasonal time series, where a raw monthly line wiggles wildly until we layer a smoothed trend over the raw data.
+Every city rises each summer and falls each winter, with Houston swinging from about 3,500 to over 8,000 sales. Those yearly spikes make the longer boom and bust hard to see.
 
 ### Exercise 6
 
-Begin the iterative build with a single raw-data layer. Replace the code in that second chunk to plot monthly `sales` on the y-axis against continuous decimal `date` on the x-axis as lines colored by `city` for `"Austin"`, `"Dallas"`, `"Houston"`, and `"San Antonio"`. Render.
+Fade the monthly lines into the background and add a smooth trend for each city on top, without its error band. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -732,7 +741,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: iterative-layering-on-texas-housing-markets-6
 #| echo: false
 learnr2::question(
-  "Begin the iterative build with a single raw-data layer. Replace the code in that second chunk to plot monthly sales on the y-axis against continuous decimal date on the x-axis as lines colored by city for \"Austin\", \"Dallas\", \"Houston\", and \"San Antonio\". Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Fade the monthly lines into the background and add a smooth trend for each city on top, without its error band. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -745,40 +754,6 @@ learnr2::question(
 ```{r}
 #| label: iterative-layering-on-texas-housing-markets-6-answer
 #| echo: true
-#| fig-alt: "Line chart of monthly home sales from 2000 to 2015 across Austin, Dallas, Houston, and San Antonio. Sharp annual summer spikes and winter troughs create a sawtooth oscillation in every city, with Houston highest near 4,000 to 8,000 sales per month."
-txhousing |>
-  filter(city %in% c("Austin", "Dallas", "Houston", "San Antonio")) |>
-  ggplot(aes(x = date, y = sales, color = city)) +
-  geom_line()
-```
-
-###
-
-Raw monthly lines immediately expose the fierce annual summer-winter oscillation (`Houston` swings from `~3,500` winter closings to `>8,000` summer closings), but the `16` seasonal spikes per city make multi-year boom-and-bust cycles harder to compare cleanly.
-
-### Exercise 7
-
-Iterate by fading the raw monthly lines into the background (`alpha = 0.35`) and adding a smoothed trend layer (`se = FALSE`) on top for each of the four cities. Render.
-
-Take a screenshot of the plot in your rendered page and paste it below.
-
-```{r}
-#| label: iterative-layering-on-texas-housing-markets-7
-#| echo: false
-learnr2::question(
-  "Iterate by fading the raw monthly lines into the background (alpha = 0.35) and adding a smoothed trend layer (se = FALSE) on top for each of the four cities. Render. Take a screenshot of the plot in your rendered page and paste it below.",
-  type = "reflection",
-  allow_image = TRUE,
-  allow_text = FALSE,
-  show_text = FALSE
-)
-```
-
-###
-
-```{r}
-#| label: iterative-layering-on-texas-housing-markets-7-answer
-#| echo: true
 #| fig-alt: "Line chart of monthly home sales from 2000 to 2015 for Austin, Dallas, Houston, and San Antonio with faint monthly lines and bold LOESS smooth curves. Sales climb to a 2006 peak, dip through 2010-2011, and rebound above 2006 highs by 2014-2015."
 txhousing |>
   filter(city %in% c("Austin", "Dallas", "Houston", "San Antonio")) |>
@@ -789,19 +764,19 @@ txhousing |>
 
 ###
 
-Showing raw data and statistical summary together lets each check the other: the smooth curves trace the `2006` boom, the `2008`–`2011` housing slump, and the post-`2012` expansion, while the faint monthly lines keep the `~2x` summer seasonality visible.
+Raw data and a summary shown together check each other. The smooth curves trace the boom, the slump from 2008 to 2011, and the recovery, while the faint lines keep the seasons visible.
 
-### Exercise 8
+### Exercise 7
 
-Check whether *median sale prices* suffered as deep a `2008`–`2011` crash in Texas as sales *volume* did. Replace the code in that second chunk to summarize `peak_2007_median` (maximum `median` in `2006`–`2007`), `trough_median` (minimum `median` in `2008`–`2011`), and `pct_dip` (`100 * (trough_median / peak_2007_median - 1)`) for those four cities. Render.
+Check whether median prices fell as far as sales did. Replace the code in that chunk so that, for each of the four cities, it shows the peak median price in 2006 and 2007, the lowest in 2008 to 2011, and the percent drop between them. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
 ```{r}
-#| label: iterative-layering-on-texas-housing-markets-8
+#| label: iterative-layering-on-texas-housing-markets-7
 #| echo: false
 learnr2::question(
-  "Check whether median sale prices suffered as deep a 2008-2011 crash in Texas as sales volume did. Replace the code in that second chunk to summarize peak_2007_median (maximum median in 2006-2007), trough_median (minimum median in 2008-2011), and pct_dip (100 * (trough_median / peak_2007_median - 1)) for those four cities. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Check whether median prices fell as far as sales did. Replace the code in that chunk so that, for each of the four cities, it shows the peak median price in 2006 and 2007, the lowest in 2008 to 2011, and the percent drop between them. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -810,7 +785,7 @@ learnr2::question(
 ###
 
 ```{r}
-#| label: iterative-layering-on-texas-housing-markets-8-answer
+#| label: iterative-layering-on-texas-housing-markets-7-answer
 #| echo: true
 txhousing |>
   filter(city %in% c("Austin", "Dallas", "Houston", "San Antonio")) |>
@@ -824,19 +799,19 @@ txhousing |>
 
 ###
 
-Even from summer peak to winter trough during `2008`–`2011`, Texas metro median prices dipped only `-9.2%` in `Austin` and `-12.3%` to `-14.6%` in `Houston`, `San Antonio`, and `Dallas` before surging to record highs after `2012`.
+Median prices fell only 9.2% in Austin and at most 14.6% in the other three cities. Then they climbed to record highs after 2012.
 
-### Exercise 9
+### Exercise 8
 
-Now build a rough layered plot of monthly `median` home price against `date` for `"Austin"`, `"Dallas"`, `"Houston"`, and `"San Antonio"`, combining faint monthly lines (`alpha = 0.35`), smooth LOESS trend curves (`se = FALSE`), and a vertical dashed reference line at `2008.75` (September `2008`). Render.
+Replace the code in that chunk with a rough plot of monthly `median` price over time for the four cities: faint monthly lines, a smooth trend for each city, and a dashed vertical line at September 2008 (2008.75). Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
 ```{r}
-#| label: iterative-layering-on-texas-housing-markets-9
+#| label: iterative-layering-on-texas-housing-markets-8
 #| echo: false
 learnr2::question(
-  "Now build a rough layered plot of monthly median home price against date for \"Austin\", \"Dallas\", \"Houston\", and \"San Antonio\", combining faint monthly lines (alpha = 0.35), smooth LOESS trend curves (se = FALSE), and a vertical dashed reference line at 2008.75 (September 2008). Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Replace the code in that chunk with a rough plot of monthly median price over time for the four cities: faint monthly lines, a smooth trend for each city, and a dashed vertical line at September 2008 (2008.75). Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -847,7 +822,7 @@ learnr2::question(
 ###
 
 ```{r}
-#| label: iterative-layering-on-texas-housing-markets-9-answer
+#| label: iterative-layering-on-texas-housing-markets-8-answer
 #| echo: true
 #| fig-alt: "Line chart of monthly median home sale price from 2000 to 2015 across Austin, Dallas, Houston, and San Antonio with faint monthly lines, bold smooth curves, and a dashed vertical line at 2008.75. Prices flatten briefly after 2008 before climbing sharply after 2012, with Austin leading throughout."
 txhousing |>
@@ -860,19 +835,19 @@ txhousing |>
 
 ###
 
-Three layers—a reference rule, raw monthly trajectories, and smoothed curves—tell a richer story than any single template chart: seasonal price ripples peak each summer, post-`2008` prices merely plateaued across all four Texas metros, and post-`2011` appreciation accelerated sharply.
+Three layers, a reference line, the raw prices, and the smooth trends, tell more than one chart template could. Prices only leveled off after 2008 and then climbed fast after 2011.
 
-### Exercise 10
+### Exercise 9
 
-Polish that Texas median home price graphic for publication. Order the legend by July `2015` price (`Austin`, `Dallas`, `Houston`, `San Antonio`), format the y-axis in thousands of dollars (such as `\$200K`), keep the dashed `2008.75` vertical reference line, faint monthly lines, and bold smooth trends, apply `theme_minimal()`, and add a Title-Case title, a takeaway subtitle citing Austin reaching `\$271K` and prices roughly doubling since `2000`, readable axis and legend labels, and a source caption. Render.
+Improve the plot. Order the legend to match the cities' 2015 prices, show the y-axis in thousands of dollars, and add a title, axis and legend labels, a subtitle that states the main finding, and a caption. Give it a minimal theme. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
 ```{r}
-#| label: iterative-layering-on-texas-housing-markets-10
+#| label: iterative-layering-on-texas-housing-markets-9
 #| echo: false
 learnr2::question(
-  "Polish that Texas median home price graphic for publication. Order the legend by July 2015 price (Austin, Dallas, Houston, San Antonio), format the y-axis in thousands of dollars (such as $200K), keep the dashed 2008.75 vertical reference line, faint monthly lines, and bold smooth trends, apply theme_minimal(), and add a Title-Case title, a takeaway subtitle citing Austin reaching $271K and prices roughly doubling since 2000, readable axis and legend labels, and a source caption. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Improve the plot. Order the legend to match the cities' 2015 prices, show the y-axis in thousands of dollars, and add a title, axis and legend labels, a subtitle that states the main finding, and a caption. Give it a minimal theme. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -883,7 +858,7 @@ learnr2::question(
 ###
 
 ```{r}
-#| label: iterative-layering-on-texas-housing-markets-10-answer
+#| label: iterative-layering-on-texas-housing-markets-9-answer
 #| echo: true
 #| fig-alt: "Line chart of monthly median home sale price ($85K to $271K) from 2000 to 2015 for Austin, Dallas, Houston, and San Antonio with faint monthly lines, bold smooth trends, and a dashed vertical line in late 2008. Prices plateaued rather than crashing after 2008 before surging past $200K-$271K by 2015."
 txhousing |>
@@ -907,17 +882,17 @@ txhousing |>
 
 ###
 
-Reordering `city` by its final `(date, median)` coordinates aligns the top-to-bottom legend order (`Austin`, `Dallas`, `Houston`, `San Antonio`) directly with the four curves on the right edge of the plot, sparing the reader's eyes from jumping back and forth.
+Ordering `city` by its final price lines the legend up with the curves at the right edge. The reader's eye no longer has to jump back and forth.
 
-### Exercise 11
+### Exercise 10
 
-Look at your finished Texas housing price graphic in `analysis.html`. Describe what this graphic shows.
+Describe what this graphic shows.
 
 ```{r}
-#| label: iterative-layering-on-texas-housing-markets-11
+#| label: iterative-layering-on-texas-housing-markets-10
 #| echo: false
 learnr2::question(
-  "Look at your finished Texas housing price graphic in analysis.html. Describe what this graphic shows.",
+  "Describe what this graphic shows.",
   type = "reflection",
   allow_audio = TRUE,
   allow_text = FALSE,
@@ -928,17 +903,17 @@ learnr2::question(
 
 ###
 
-This chart plots monthly median home sale prices from `2000` through `2015` across Austin, Dallas, Houston, and San Antonio, combining faint monthly seasonal lines with bold smoothed trends and a dashed line at September `2008`. Prices paused rather than collapsing after `2008` and then climbed steeply after `2011`, roughly doubling over the period and topping `\$271,000` in Austin.
+The plot shows monthly median home prices from 2000 to 2015 in Austin, Dallas, Houston, and San Antonio, with smooth trends and a dashed line at September 2008. Prices leveled off after 2008, then rose steeply, topping \$271,000 in Austin.
 
 ###
 
-Starting from raw monthly series and layering an event marker, smoothers, dollar tick labels, and ordered legends illustrates the core promise of **ggplot2**: structured grammatical steps shorten the gap between an analytical question and a finished graphic.
+The finished plot grew from one raw line through a reference line, smooth trends, dollar labels, and an ordered legend. Each step changed one part of the grammar.
 
 ## Summary
 
-This tutorial covered [Chapter 1: Introduction](https://ggplot2-book.org/introduction.html) from [*ggplot2: Elegant Graphics for Data Analysis*](https://ggplot2-book.org/) by Hadley Wickham, Danielle Navarro, and Thomas Lin Pedersen. You learned how **ggplot2** composes statistical graphics from independent grammar components—data, aesthetic mappings, layers, scales, coordinates, facets, and themes—and how iterative layering reveals biological scaling in mammalian sleep and seasonal cycles across Texas housing markets.
+This tutorial covered [Chapter 1: Introduction](https://ggplot2-book.org/introduction.html) from [*ggplot2: Elegant Graphics for Data Analysis*](https://ggplot2-book.org/) by Hadley Wickham, Danielle Navarro, and Thomas Lin Pedersen. You learned how **ggplot2** builds a graphic from separate parts, such as data, aesthetic mappings, layers, scales, facets, and a theme, and how adding one layer at a time led to a finished plot.
 
-For the theoretical paper underlying **ggplot2**, read Hadley Wickham's [*A Layered Grammar of Graphics*](https://vita.had.co.nz/papers/layered-grammar.pdf) in the *Journal of Computational and Graphical Statistics*, and bookmark the official [**ggplot2** function reference](https://ggplot2.tidyverse.org/reference/index.html) alongside the [Posit cheatsheets](https://posit.co/resources/cheatsheets/).
+For the theory behind **ggplot2**, read Hadley Wickham's [*A Layered Grammar of Graphics*](https://vita.had.co.nz/papers/layered-grammar.pdf), and keep the [Posit cheatsheets](https://posit.co/resources/cheatsheets/) and the [**ggplot2** function reference](https://ggplot2.tidyverse.org/reference/index.html) at hand.
 
 ### Exercise 1
 
@@ -962,7 +937,7 @@ Your answer should look like `https://github.com/your-github-username/introducti
 
 ###
 
-Your completed Quarto page pairs a four-facet log-mass mammalian sleep graphic (`-1.77` hours per tenfold rise in mass) with a layered `16`-year price comparison across Austin, Dallas, Houston, and San Antonio.
+Your page pairs a four-panel plot of mammal sleep, which falls 1.77 hours per tenfold rise in weight, with 16 years of home prices in four Texas cities.
 
 ### Exercise 2
 
@@ -990,7 +965,7 @@ Your answer should look like `https://your-github-username.github.io/introductio
 
 ###
 
-The next tutorial, "First Steps," puts aesthetics, setting versus mapping, faceting, smoothers, distributions, and connected time-series paths to work on `mpg` and `economics`.
+Every **ggplot2** plot, however complex, is built from the parts you used here: data, mappings, layers, scales, coordinates, facets, and a theme.
 
 ## Your Answers
 

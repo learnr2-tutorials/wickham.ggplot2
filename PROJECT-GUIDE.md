@@ -89,10 +89,10 @@ Each numbered chapter's tutorial (the unnumbered part-landing overview `mastery.
   `linewidth` (not `size`) for lines and borders, `after_stat()` (never `..var..`),
   `scales::oob_squish` / `scales::oob_censor`, `scale_color_colorblind()`, and
   `tidyr::pivot_longer()` (never `tidyr::gather_()` or `aes_()`).
-- **Voice questions:** Every tutorial includes one sentence in `## Introduction`
-  telling students to open the tutorial in Chrome or Edge, and includes 3 to 4 voice
-  questions (`allow_audio = TRUE, allow_text = FALSE, max_seconds = 45, show_text = FALSE`)
-  after finished plots, summary tables, or recent knowledge drops.
+- **Voice questions:** every tutorial has three (`allow_audio = TRUE, allow_text =
+  FALSE, max_seconds = 45`), usually one after each topic's finished plot and one on a
+  recent knowledge drop. The Introduction tells students to open the tutorial in
+  Chrome or Edge.
 - **Help-page exercises:** Each of the first two tutorials (`introduction` and
   `first-steps`) has one help-page exercise (`?ggplot2::msleep`, `?ggplot2::mpg`);
   Chapters 3 to 21 have none.

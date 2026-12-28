@@ -31,7 +31,7 @@ learnr2::student_info()
 
 ## Introduction
 
-This tutorial covers [Chapter 14: Scales and guides](https://ggplot2-book.org/scales-guides.html) from [*ggplot2: Elegant Graphics for Data Analysis*](https://ggplot2-book.org/) by Hadley Wickham, Danielle Navarro, and Thomas Lin Pedersen. You will learn how every **ggplot2** scale maps a region in data space to aesthetic space while its inverse guide (an axis or a legend) translates marks back into readable data values, how **[scales](https://scales.r-lib.org/)** out-of-bounds handlers (`oob_censor()`, `oob_squish()`, `oob_keep()`) and non-position transformations reshape color and size encodings, and how legend merging, `override.aes`, custom `key_glyph` functions, and **[ggnewscale](https://eliocamp.github.io/ggnewscale/)** control multi-layer legends. Open this tutorial in Chrome or Edge so its voice questions work.
+This tutorial covers [Chapter 14: Scales and guides](https://ggplot2-book.org/scales-guides.html) from [*ggplot2: Elegant Graphics for Data Analysis*](https://ggplot2-book.org/) by Hadley Wickham, Danielle Navarro, and Thomas Lin Pedersen. You will learn how a scale maps data to an aesthetic, how its guide maps it back, how **[scales](https://scales.r-lib.org/)** handles values outside a scale's limits, and how to control legends, partly with **[ggnewscale](https://eliocamp.github.io/ggnewscale/)**. Open this tutorial in Chrome or Edge, so that its voice questions work.
 
 ### Exercise 1
 
@@ -69,7 +69,7 @@ analysis_files
 
 ###
 
-Although axes and legends look completely different on screen, **ggplot2** unifies both as **guides**—the inverse of a scale—sharing the exact same three core arguments: `name` (axis title or legend title), `breaks` (tick marks or legend keys), and `labels` (tick text or key text).
+Axes and legends are both guides, the inverse of a scale. Both take the same three arguments: `name` for the title, `breaks` for the ticks or keys, and `labels` for their text.
 
 ### Exercise 2
 
@@ -99,15 +99,15 @@ library(ggthemes)
 
 ###
 
-Every user-facing scale function follows the three-part naming pattern `scale_<aesthetic>_<type>()`—built internally on one of three constructors (`continuous_scale()`, `discrete_scale()`, or `binned_scale()`)—and adding a second scale for the same aesthetic *replaces* the earlier one rather than stacking two scales.
+Scale functions are named `scale_<aesthetic>_<type>()`, as in `scale_fill_viridis_c()`. Adding a second scale for the same aesthetic replaces the first.
 
 ## Scale theory, out-of-bounds handling, and non-position transformations
 
-When you narrow a scale's `limits`, what happens to observations outside that window? By default, `scales::oob_censor()` converts out-of-bounds values to `NA`—dropping rows from statistical summaries or painting high-value heatmap tiles missing grey—unless you switch to `scales::oob_squish()` or `scales::oob_keep()`.
+By default, a scale turns values outside its limits into missing values. That can drop rows from a summary or paint the most extreme tiles grey, unless you choose another handler.
 
 ### Exercise 1
 
-Start a new chunk in `analysis.qmd` that filters `diamonds` to `carat <= 2.5`, bins `carat` into five `0.5`-carat intervals (`cut_width(carat, 0.5, boundary = 0)`), computes `med_price = median(price)` across every `(carat_band, clarity)` pair (`40` cells), and prints `n_cells = n()`, `n_over_12k = sum(med_price > 12000)`, `min_med = min(med_price)`, and `max_med = max(med_price)`. Render.
+Start a new chunk that finds the median `price` of `diamonds` of at most 2.5 carats for each 0.5-carat band and each `clarity`. Print the number of cells, how many exceed \$12,000, and the lowest and highest medians. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -115,7 +115,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: scale-theory-out-of-bounds-handling-and-non-position-transformations-1
 #| echo: false
 learnr2::question(
-  "Start a new chunk in analysis.qmd that filters diamonds to carat <= 2.5, groups by carat_band = cut_width(carat, 0.5, boundary = 0) and clarity to compute med_price = median(price), and summarizes n_cells, n_over_12k = sum(med_price > 12000), min_med, and max_med. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Start a new chunk that finds the median price of diamonds of at most 2.5 carats for each 0.5-carat band and each clarity. Print the number of cells, how many exceed $12,000, and the lowest and highest medians. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -140,11 +140,11 @@ diamonds |>
 
 ###
 
-Across those `40` `(carat_band, clarity)` cells, median prices span from `\$613` up to `\$18,206`, with `12` upper-carat cells exceeding `\$12,000`!
+The medians reach \$18,206, and 12 cells, all of heavy diamonds, are above \$12,000.
 
 ### Exercise 2
 
-First verify how explicit scales override **ggplot2**'s implicit defaults (`scale_x_continuous()`, `scale_y_continuous()`, `scale_colour_discrete()`): replace the code in that chunk to plot `hwy` against `displ` colored by `drv` on `mpg`, overriding `x` with `scale_x_sqrt(name = "Displacement (sqrt scale)", breaks = c(2, 3, 4, 5, 7))` and `color` with `scale_color_colorblind(name = "Drivetrain", labels = c("4" = "4WD", "f" = "Front", "r" = "Rear"))`. Render.
+Replace the code with a scatterplot of `hwy` against `displ` in `mpg`, colored by `drv`. Put the x-axis on a square-root scale with breaks at 2, 3, 4, 5, and 7, and give the drivetrain legend readable labels. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -152,7 +152,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: scale-theory-out-of-bounds-handling-and-non-position-transformations-2
 #| echo: false
 learnr2::question(
-  "Plot hwy against displ colored by drv on mpg, overriding the x scale with scale_x_sqrt(breaks = c(2, 3, 4, 5, 7)) and the color scale with scale_color_colorblind() using readable Drivetrain labels. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Replace the code with a scatterplot of hwy against displ in mpg, colored by drv. Put the x-axis on a square-root scale with breaks at 2, 3, 4, 5, and 7, and give the drivetrain legend readable labels. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -181,11 +181,11 @@ ggplot(mpg, aes(x = displ, y = hwy, color = drv)) +
 
 ###
 
-Remember: `scale_x_*()` governs *every* horizontal aesthetic simultaneously (`x`, `xmin`, `xmax`, `xend`, `xintercept`), so one position scale keeps error bars, rectangles, and points locked onto the exact same axis transformation!
+An x scale controls every horizontal aesthetic, such as `xmin`, `xend`, and `xintercept`, not just `x`. That keeps points, bars, and lines on the same axis.
 
 ### Exercise 3
 
-Now see the classic `oob_censor()` trap in action on our `40`-cell `diamonds` heatmap: draw `geom_tile()` of `med_price` across `carat_band` and `clarity` with `scale_fill_viridis_c(option = "magma", limits = c(500, 12000))` (leaving the default `oob = oob_censor`). Render.
+Replace the code with a heatmap of the median prices, with `clarity` across, carat band up, and a magma fill scale limited to \$500 through \$12,000. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -193,7 +193,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: scale-theory-out-of-bounds-handling-and-non-position-transformations-3
 #| echo: false
 learnr2::question(
-  "Draw a geom_tile() heatmap of med_price across carat_band (carat <= 2.5) and clarity on diamonds using scale_fill_viridis_c(option = \"magma\", limits = c(500, 12000)) with the default oob behavior. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Replace the code with a heatmap of the median prices, with clarity across, carat band up, and a magma fill scale limited to $500 through $12,000. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -219,11 +219,11 @@ diamonds |>
 
 ###
 
-Look at those `12` dead grey rectangles across the top rows: because `oob_censor()` turns every `med_price > 12000` into `NA`, the *most expensive* diamonds look like missing data!
+The 12 most expensive cells turn grey, because the scale changed every median above \$12,000 into a missing value. The priciest diamonds now look like missing data.
 
 ### Exercise 4
 
-Fix that grey-out immediately by adding `oob = scales::oob_squish` inside `scale_fill_viridis_c(option = "magma", limits = c(500, 12000), oob = oob_squish)` so every cell above `\$12,000` clamps cleanly to the brightest top shade of `magma` while preserving steep color contrast across `\$500`–`\$12,000`! Render.
+Keep the limits, but squish the values above \$12,000 onto the top color instead of dropping them. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -231,7 +231,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: scale-theory-out-of-bounds-handling-and-non-position-transformations-4
 #| echo: false
 learnr2::question(
-  "Add oob = oob_squish to scale_fill_viridis_c(option = \"magma\", limits = c(500, 12000)) on that diamonds heatmap so cells above $12,000 clamp to the top fill color instead of turning grey. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Keep the limits, but squish the values above $12,000 onto the top color instead of dropping them. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -261,17 +261,17 @@ diamonds |>
 
 ###
 
-Whenever a handful of extreme tiles wash out color contrast across the lower `95%` of your table, narrowing `limits` with `oob = oob_squish` (and labeling the top tick `"\$12,000+"`) gives you high contrast *without* fake `NA` holes!
+Squishing keeps the contrast among the cheaper cells while still coloring the expensive ones. A top label such as "\$12k+" tells readers that the scale is capped.
 
 ### Exercise 5
 
-In your own words, explain how **ggplot2** treats axes and legends as inverse scale functions (`name`, `breaks`, `labels`), and contrast `oob_censor()`, `oob_squish()`, and `oob_keep()` when observations fall outside `limits`.
+In your own words, what is the difference between censoring and squishing values outside a scale's limits?
 
 ```{r}
 #| label: scale-theory-out-of-bounds-handling-and-non-position-transformations-5
 #| echo: false
 learnr2::question(
-  "In your own words, explain how ggplot2 treats axes and legends as inverse scale functions (name, breaks, labels), and contrast oob_censor(), oob_squish(), and oob_keep() when observations fall outside limits.",
+  "In your own words, what is the difference between censoring and squishing values outside a scale's limits?",
   type = "reflection",
   allow_audio = TRUE,
   allow_text = FALSE,
@@ -282,15 +282,15 @@ learnr2::question(
 
 ###
 
-A scale maps data values forward into visual properties, while its guide—an axis for position or a legend for color, size, or shape—inverts that mapping using `name`, `breaks`, and `labels` so viewers can read data values back off the chart. When values fall outside `limits`, `oob_censor()` turns them into `NA`, `oob_squish()` clamps them onto the nearest boundary endpoint, and `oob_keep()` leaves them intact during statistical calculations so position limits zoom like `coord_cartesian()`.
+Censoring turns values outside the limits into missing values, so they show up grey or drop out. Squishing moves them to the nearest limit, so they take the most extreme color.
 
 ###
 
-Let's verify `oob_keep()` and non-position scale transformations right now!
+A third handler keeps values outside the limits as they are. On a position scale, that makes the limits zoom the way `coord_cartesian()` does.
 
 ### Exercise 6
 
-Test `oob = oob_keep` on a position scale: plot `hwy` against `displ` with `geom_point()` and `geom_smooth()` on `mpg` using `scale_x_continuous(limits = c(4, 6), oob = oob_keep)` so the `loess` curve still trains on all `234` vehicles instead of refitting only the `81` cars inside `4`–`6` liters! Render.
+Plot `hwy` against `displ` in `mpg` with points and a loess curve, showing only 4 to 6 liters but keeping every car in the fit. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -298,7 +298,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: scale-theory-out-of-bounds-handling-and-non-position-transformations-6
 #| echo: false
 learnr2::question(
-  "Plot hwy against displ with geom_point() and geom_smooth() on mpg using scale_x_continuous(limits = c(4, 6), oob = oob_keep) so stat_smooth uses all 234 cars while zooming x to 4-6 liters. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Plot hwy against displ in mpg with points and a loess curve, showing only 4 to 6 liters but keeping every car in the fit. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -321,11 +321,11 @@ ggplot(mpg, aes(x = displ, y = hwy)) +
 
 ###
 
-`oob_keep()` bridges Chapter 10 and Chapter 15: setting `oob = oob_keep` inside `scale_x_continuous(limits = ...)` prevents out-of-range observations from being censored to `NA` before `stat_smooth()` runs!
+Keeping the values outside the limits means the curve is still fit on all 234 cars, not just the 81 between 4 and 6 liters.
 
 ### Exercise 7
 
-Scale transformations aren't limited to `x` and `y`: apply `scale_fill_viridis_c(transform = "sqrt")` to `faithfuld` (`waiting` vs `eruptions`, `geom_raster(aes(fill = density))`) so the faint low-density bridge and shoulders surrounding Old Faithful's two eruption modes emerge clearly alongside the twin peaks. Render.
+Draw the `faithfuld` density surface, `eruptions` against `waiting`, as a raster with a viridis fill on a square-root scale, so that the faint areas between the two peaks show up. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -333,7 +333,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: scale-theory-out-of-bounds-handling-and-non-position-transformations-7
 #| echo: false
 learnr2::question(
-  "Draw geom_raster(aes(fill = density)) of eruptions against waiting on faithfuld using scale_fill_viridis_c(transform = \"sqrt\") with zero axis expansion. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Draw the faithfuld density surface, eruptions against waiting, as a raster with a viridis fill on a square-root scale, so that the faint areas between the two peaks show up. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -357,11 +357,11 @@ ggplot(faithfuld, aes(x = waiting, y = eruptions, fill = density)) +
 
 ###
 
-Square-root-transforming `fill` expands perceptual color steps near zero density without altering the `(waiting, eruptions)` spatial grid at all!
+A square-root fill spreads out the colors near zero density. Transforming `fill` changes only the colors, not the grid of positions.
 
 ### Exercise 8
 
-You can even transform a `size` scale (`transform = "reverse"`) when smaller numbers mean *closer* or *higher-ranked* items! Summarize `mpg` by `class` (`mean_displ = mean(displ)`, `mean_hwy = mean(hwy)`, `rank_eff = min_rank(desc(mean_hwy))`) and plot `mean_hwy` against `mean_displ` with `size = rank_eff` and `scale_size_continuous(transform = "reverse", breaks = c(1, 3, 5, 7), range = c(2.5, 8))` so `#1`-ranked `subcompact`/`compact` classes get the *largest* circles! Render.
+Summarize `mpg` by `class`, with the mean `displ`, the mean `hwy`, and a rank by mean `hwy`. Plot mean `hwy` against mean `displ`, sized so that rank 1 gets the biggest circle, with legend breaks at 1, 3, 5, and 7. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -369,7 +369,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: scale-theory-out-of-bounds-handling-and-non-position-transformations-8
 #| echo: false
 learnr2::question(
-  "Summarize mpg by class (mean_displ, mean_hwy, and rank_eff = min_rank(desc(mean_hwy))) and plot mean_hwy against mean_displ sized by rank_eff with scale_size_continuous(transform = \"reverse\", range = c(2.5, 8)) so rank #1 gets the largest circle. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Summarize mpg by class, with the mean displ, the mean hwy, and a rank by mean hwy. Plot mean hwy against mean displ, sized so that rank 1 gets the biggest circle, with legend breaks at 1, 3, 5, and 7. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -405,11 +405,11 @@ mpg |>
 
 ###
 
-Reversing `size` lets rank `#1` (`compact`, `28.3` mpg) command the biggest visual weight while keeping the legend labeled cleanly in natural rank order (`1, 3, 5, 7`)!
+Reversing the size scale gives rank 1, compact cars at 28.3 mpg, the most visual weight. The legend still lists the ranks in their natural order.
 
 ### Exercise 9
 
-Now polish our `40`-cell `diamonds` `(carat_band, clarity)` median-price heatmap for publication: apply `scale_fill_viridis_c(option = "magma", limits = c(500, 12000), oob = oob_squish)` with custom colorbar breaks `c(1000, 4000, 8000, 12000)` labeled `c("\$1k", "\$4k", "\$8k", "\$12k+")` and a wide horizontal top `guide_colourbar()`, overlay rounded dollar text (`\$1.8k`, `\$15.5k`) inside each tile in contrasting white/dark ink, remove panel gridlines, and add a Title-Case title, takeaway subtitle citing `12` upper-carat tiles squished cleanly at `\$12k+` (up to `\$18,206`), readable axis/legend titles, and a source caption. Render.
+Improve the heatmap. Put a wide colorbar on top, labeled in thousands of dollars with a capped top break, and print each median inside its cell. Add a title, axis labels, a subtitle that states the main finding, and a caption. Give it a minimal theme. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -417,7 +417,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: scale-theory-out-of-bounds-handling-and-non-position-transformations-9
 #| echo: false
 learnr2::question(
-  "Polish the 40-cell diamonds carat-by-clarity median-price heatmap for publication: use magma fill with limits = c(500, 12000), oob = oob_squish, custom breaks ending at \"$12k+\" on a wide top colorbar, in-tile dollar labels, theme_minimal() without gridlines, and a Title-Case title, takeaway subtitle, axis/legend labels, and source caption. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Improve the heatmap. Put a wide colorbar on top, labeled in thousands of dollars with a capped top break, and print each median inside its cell. Add a title, axis labels, a subtitle that states the main finding, and a caption. Give it a minimal theme. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -482,17 +482,17 @@ diamonds |>
 
 ###
 
-Pairing `oob = oob_squish` with an explicit `"\$12k+"` top break label and exact in-tile text gives readers *both* rich low-price color discrimination and exact upper-tail magnitudes!
+The labels switch from white to dark ink on the bright cells. `scale_color_identity()` uses those color names as they are and draws no legend for them.
 
 ### Exercise 10
 
-Look at your finished squished-limit `diamonds` heatmap in `analysis.html`. Describe what this graphic shows.
+Describe what this graphic shows.
 
 ```{r}
 #| label: scale-theory-out-of-bounds-handling-and-non-position-transformations-10
 #| echo: false
 learnr2::question(
-  "Look at your finished squished-limit diamonds heatmap in analysis.html. Describe what this graphic shows.",
+  "Describe what this graphic shows.",
   type = "reflection",
   allow_audio = TRUE,
   allow_text = FALSE,
@@ -503,11 +503,11 @@ learnr2::question(
 
 ###
 
-This `40`-cell heatmap displays median diamond prices across eight GIA clarity grades from `I1` to `IF` and five half-carat weight bands up to `2.5` carats, using a `magma` colorbar squished at `\$12,000+`. Carat weight drives massive vertical jumps from `\$0.6k`–`\$1.1k` below `0.5` carats up to `\$15k`–`\$18.2k` above `2.0` carats, while clarity adds a steep left-to-right premium within mid-weight bands (`\$2.9k` in `I1` up to `\$9.3k` in `IF` for `1.0`–`1.5` carats).
+The heatmap shows the median price of diamonds up to 2.5 carats by clarity and carat band. Weight drives price most, from under \$1.1k below 0.5 carats to as much as \$18.2k above 2 carats, and better clarity adds a premium within each band.
 
 ###
 
-Notice how two scale tools worked together in that single figure: `oob_squish` prevented missing-grey censoring on `fill`, while `scale_color_identity()` switched tile label ink from white to charcoal above `\$8,500` without spawning an unwanted color legend!
+Squishing keeps the contrast among the cheap cells, and the printed values give the exact prices of the capped ones.
 
 ### Exercise 11
 
@@ -539,15 +539,15 @@ scales-and-guides $ git log --oneline -3
 
 ###
 
-Now let's master how **ggplot2** merges and splits legends across aesthetics and layers, overrides faint legend keys, customizes key glyphs, and attaches multiple independent color scales via **ggnewscale**!
+A legend can combine several aesthetics, such as color and shape, and several layers into one guide.
 
 ## Merging and splitting legends, override.aes, and custom key glyphs
 
-Position scales map one-to-one onto plot axes, whereas legends routinely combine multiple aesthetics (`color` + `shape`) and multiple layers—or, with **ggnewscale**, split a single aesthetic like `color` into two separate legends!
+An axis shows one scale, but a legend can combine several aesthetics and layers. **ggnewscale** goes the other way, giving one aesthetic two legends.
 
 ### Exercise 1
 
-Start a new chunk at the bottom of `analysis.qmd` that finds the peak median unemployment duration (`uempmed`) month during the `1981`–`1983` Volcker recession era (`year(date) %in% 1981:1983`) and the peak month during the `2008`–`2011` Great Recession aftermath (`year(date) %in% 2008:2011`) in `economics`, printing `date`, `uempmed`, `unemploy`, and `psavert` for both peaks. Render.
+Start a new chunk that finds, in `economics`, the month with the longest median unemployment duration, `uempmed`, in 1981 to 1983 and in 2008 to 2011. Show `date`, `uempmed`, `unemploy`, and `psavert` for both. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -555,7 +555,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: merging-and-splitting-legends-override-aes-and-custom-key-glyphs-1
 #| echo: false
 learnr2::question(
-  "Start a new chunk at the bottom of analysis.qmd that extracts the single highest uempmed month in 1981-1983 and the single highest uempmed month in 2008-2011 from economics, printing date, uempmed, unemploy, and psavert. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Start a new chunk that finds, in economics, the month with the longest median unemployment duration, uempmed, in 1981 to 1983 and in 2008 to 2011. Show date, uempmed, unemploy, and psavert for both. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -575,11 +575,11 @@ bind_rows(
 
 ###
 
-Look at that structural jump across three decades: after the `1981`–`1982` downturn, median unemployment duration peaked in `May 1983` at `12.3` weeks (`psavert = 9.9%`), whereas after the `2008`–`2009` crash it more than doubled to `25.2` weeks in `June 2010` (`psavert = 6.9%`)!
+The median spell of unemployment peaked at 12.3 weeks in May 1983 and at 25.2 weeks in June 2010, more than twice as long.
 
 ### Exercise 2
 
-**ggplot2** merges two discrete legends automatically *if and only if* both scales map the same variable and carry identical `name` and `labels`. Replace the code in that second chunk to plot `hwy` against `displ` on `mpg` mapping *both* `color = drv` and `shape = drv`, and pass matching `labs(color = "Drivetrain", shape = "Drivetrain")` so color and shape fuse into a single redundant, colorblind-proof legend! Render.
+Replace the code with a scatterplot of `hwy` against `displ` in `mpg`, with `drv` mapped to both color and shape, and one legend titled Drivetrain. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -587,7 +587,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: merging-and-splitting-legends-override-aes-and-custom-key-glyphs-2
 #| echo: false
 learnr2::question(
-  "Plot hwy against displ on mpg mapping both color = drv and shape = drv with matching labs(color = \"Drivetrain\", shape = \"Drivetrain\") and scale_color_colorblind() so both aesthetics merge into one legend. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Replace the code with a scatterplot of hwy against displ in mpg, with drv mapped to both color and shape, and one legend titled Drivetrain. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -610,11 +610,11 @@ ggplot(mpg, aes(x = displ, y = hwy, color = drv, shape = drv)) +
 
 ###
 
-If you ever accidentally write `labs(color = "Drivetrain")` without matching `shape = "Drivetrain"`, **ggplot2** splits them into two separate legends because `"Drivetrain"` no longer equals `"drv"`!
+**ggplot2** merges two legends when their scales show the same variable with the same title and labels. A legend that uses both color and shape stays readable for colorblind readers.
 
 ### Exercise 3
 
-When `53,940` points require `alpha = 0.06` to tame overplotting, the default legend keys become almost invisible—fix that with `guide_legend(override.aes = list(alpha = 1, size = 3.5))`! Plot `price` against `carat` (`carat <= 2.5`) colored by `cut` on `diamonds` with `alpha = 0.06` on the canvas and crisp, opaque `size = 3.5` circles in the legend. Render.
+Change the labels so that only the color legend is titled Drivetrain, and see what happens to the legend. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -622,7 +622,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: merging-and-splitting-legends-override-aes-and-custom-key-glyphs-3
 #| echo: false
 learnr2::question(
-  "Plot price against carat (carat <= 2.5) colored by cut on diamonds with alpha = 0.06 and size = 0.8 on the points, using guides(color = guide_legend(override.aes = list(alpha = 1, size = 3.5))) so legend dots remain vivid and legible. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Change the labels so that only the color legend is titled Drivetrain, and see what happens to the legend. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -634,6 +634,41 @@ learnr2::question(
 
 ```{r}
 #| label: merging-and-splitting-legends-override-aes-and-custom-key-glyphs-3-answer
+#| echo: true
+#| fig-alt: "Scatterplot of highway mpg against engine displacement with drivetrain mapped to both color and shape, now split into two legends: a color legend titled Drivetrain and a shape legend titled drv."
+ggplot(mpg, aes(x = displ, y = hwy, color = drv, shape = drv)) +
+  geom_point(size = 2.6, alpha = 0.85) +
+  scale_color_colorblind() +
+  theme_minimal() +
+  labs(color = "Drivetrain")
+```
+
+###
+
+The shape legend keeps its default title, `drv`, so the two titles no longer match and **ggplot2** draws two legends. Matching titles and labels are what let legends merge.
+
+### Exercise 4
+
+Plot `price` against `carat` for `diamonds` of at most 2.5 carats, colored by `cut`, with nearly transparent points but large, solid dots in the legend. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: merging-and-splitting-legends-override-aes-and-custom-key-glyphs-4
+#| echo: false
+learnr2::question(
+  "Plot price against carat for diamonds of at most 2.5 carats, colored by cut, with nearly transparent points but large, solid dots in the legend. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: merging-and-splitting-legends-override-aes-and-custom-key-glyphs-4-answer
 #| echo: true
 #| fig-alt: "Dense scatterplot of 53,940 diamonds (carat <= 2.5) with alpha = 0.06 points colored by cut alongside crisp, fully opaque size-3.5 legend dots produced via override.aes."
 diamonds |>
@@ -648,19 +683,19 @@ diamonds |>
 
 ###
 
-`override.aes` alters *only* how the guide renders its keys, leaving the `53,000+` translucent points on the plot panel completely untouched!
+`override.aes` changes only how the legend draws its keys. The tens of thousands of faint points on the plot stay as they were.
 
-### Exercise 4
+### Exercise 5
 
-Test Chapter 14's `show.legend = TRUE` halo trick: draw a dark outer point layer `geom_point(size = 4.2, color = "grey15", show.legend = TRUE)` underneath `geom_point(aes(color = drv), size = 2.4)` on `mpg` (`displ` vs `hwy`) so every legend key displays the exact same dark border ring as the points on the canvas! Render.
+Plot `hwy` against `displ` in `mpg` with points colored by `drv` sitting on larger dark points, and show the dark ring in the legend keys too. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
 ```{r}
-#| label: merging-and-splitting-legends-override-aes-and-custom-key-glyphs-4
+#| label: merging-and-splitting-legends-override-aes-and-custom-key-glyphs-5
 #| echo: false
 learnr2::question(
-  "Draw a dark outer border layer geom_point(size = 4.2, color = \"grey15\", show.legend = TRUE) underneath geom_point(aes(color = drv), size = 2.4) on mpg (displ vs hwy) so the legend keys inherit the dark outer ring too. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Plot hwy against displ in mpg with points colored by drv sitting on larger dark points, and show the dark ring in the legend keys too. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -671,7 +706,7 @@ learnr2::question(
 ###
 
 ```{r}
-#| label: merging-and-splitting-legends-override-aes-and-custom-key-glyphs-4-answer
+#| label: merging-and-splitting-legends-override-aes-and-custom-key-glyphs-5-answer
 #| echo: true
 #| fig-alt: "Scatterplot of highway mpg against engine displacement where every drivetrain dot sits inside a dark grey15 outer ring, and show.legend = TRUE reproduces that exact dark outer ring inside all three Drivetrain legend keys."
 ggplot(mpg, aes(x = displ, y = hwy)) +
@@ -683,36 +718,11 @@ ggplot(mpg, aes(x = displ, y = hwy)) +
 
 ###
 
-By default a layer with no mapped aesthetics omits itself from legends—setting `show.legend = TRUE` adds its dark halo circle directly behind the colored dot inside every key box!
-
-### Exercise 5
-
-In your own words, explain what conditions cause **ggplot2** to merge two legends automatically, and describe when you should reach for `override.aes`, `key_glyph`, or **ggnewscale**.
-
-```{r}
-#| label: merging-and-splitting-legends-override-aes-and-custom-key-glyphs-5
-#| echo: false
-learnr2::question(
-  "In your own words, explain what conditions cause ggplot2 to merge two legends automatically, and describe when you should reach for override.aes, key_glyph, or ggnewscale.",
-  type = "reflection",
-  allow_audio = TRUE,
-  allow_text = FALSE,
-  max_seconds = 45,
-  show_text = FALSE
-)
-```
-
-###
-
-**ggplot2** merges two discrete guides automatically whenever they map the same variable and share identical `name`, `breaks`, and `labels`. Reach for `override.aes` when low plot opacity or tiny dot sizes make legend keys hard to read, `key_glyph` when a layer's default flat line or box symbol can be replaced with a clearer miniature icon like `"timeseries"`, and **ggnewscale** in the rare multi-layer case where two layers genuinely need independent scales and legends for the same aesthetic such as `color`.
-
-###
-
-Let's put both `key_glyph = "timeseries"` and `ggnewscale::new_scale_color()` to work!
+A layer with no mapped aesthetics stays out of the legend by default. Setting `show.legend = TRUE` adds its dark ring to every key.
 
 ### Exercise 6
 
-Test `key_glyph = "timeseries"` (`draw_key_timeseries`) on `economics`: pivot `psavert` (`"Personal Savings Rate (%)"`) and `uempmed` (`"Median Unemployment (Weeks)"`) long, and plot both trajectories against `date` using `geom_line(key_glyph = "timeseries", linewidth = 0.8)` so the legend displays expressive miniature zig-zag time series instead of plain horizontal dashes! Render.
+Plot `psavert` and `uempmed` from `economics` against `date` as two colored lines, with small time-series glyphs as the legend keys instead of flat lines. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -720,7 +730,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: merging-and-splitting-legends-override-aes-and-custom-key-glyphs-6
 #| echo: false
 learnr2::question(
-  "Pivot psavert and uempmed long on economics and plot value against date colored by series using geom_line(key_glyph = \"timeseries\", linewidth = 0.8) so the legend renders miniature time-series glyphs. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Plot psavert and uempmed from economics against date as two colored lines, with small time-series glyphs as the legend keys instead of flat lines. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -753,11 +763,11 @@ economics |>
 
 ###
 
-Every geom stores a `draw_key_*` function (`draw_key_point`, `draw_key_polygon`, `draw_key_boxplot`, `draw_key_timeseries`), and `key_glyph` lets any layer swap in a more recognizable miniature symbol!
+Every geom has a function that draws its legend key. `key_glyph` lets a layer borrow a different one, such as `"timeseries"`.
 
 ### Exercise 7
 
-Now test splitting `color` across two layers with `ggnewscale::new_scale_color()` on `mpg` (`displ` vs `hwy`): first draw large circles (`size = 4.5`) colored by continuous `cty` (`scale_color_viridis_c(name = "City MPG")`), call `new_scale_color()`, and overlay small inner dots (`size = 1.6`) colored by `cyl == 4` (`scale_color_manual(name = "4-Cylinder", values = c("FALSE" = "grey85", "TRUE" = "#dc2626"))`). Render.
+Plot `hwy` against `displ` in `mpg` as large circles colored by `cty`. Then add a second color scale and draw small dots on top, red for 4-cylinder cars and grey for the rest. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -765,7 +775,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: merging-and-splitting-legends-override-aes-and-custom-key-glyphs-7
 #| echo: false
 learnr2::question(
-  "On mpg (displ vs hwy), draw size-4.5 circles colored by continuous cty with viridis, call ggnewscale::new_scale_color(), and overlay size-1.6 inner dots colored manually by cyl == 4 so two independent color legends appear. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Plot hwy against displ in mpg as large circles colored by cty. Then add a second color scale and draw small dots on top, red for 4-cylinder cars and grey for the rest. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -793,13 +803,11 @@ ggplot(mpg, aes(x = displ, y = hwy)) +
 
 ###
 
-Everything *above* `new_scale_color()` binds to the first continuous `City MPG` colorbar, while every `color` mapping and `scale_color_*()` call *below* `new_scale_color()` binds to the second discrete `4-Cylinder Engine` legend!
+Every color mapping above `new_scale_color()` uses the first scale, the city mpg colorbar. Every one below it uses the second, the 4-cylinder legend.
 
 ### Exercise 8
 
-Build a rough dual-color-scale macroeconomic graphic on `economics` combining:
-1. Continuous `uempmed` trajectory (`geom_line(aes(color = psavert), linewidth = 1, key_glyph = "timeseries")`) colored by personal savings rate `psavert` via `scale_color_viridis_c()`, and
-2. `new_scale_color()` followed by peak-month markers (`1983-05-01` at `12.3` weeks and `2010-06-01` at `25.2` weeks) colored by discrete recession `era` (`"1983 Volcker Peak"` vs `"2010 Post-GFC Peak"`). Render.
+Make a rough plot of `uempmed` against `date` in `economics`, with the line colored by `psavert`. Add a second color scale and mark the two peak months from the first exercise with points colored by peak. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -807,7 +815,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: merging-and-splitting-legends-override-aes-and-custom-key-glyphs-8
 #| echo: false
 learnr2::question(
-  "Build a rough dual-color-scale chart of uempmed against date on economics: color the main line continuously by psavert via viridis, call new_scale_color(), and overlay peak markers at 1983-05-01 and 2010-06-01 colored by discrete peak era. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Make a rough plot of uempmed against date in economics, with the line colored by psavert. Add a second color scale and mark the two peak months from the first exercise with points colored by peak. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -840,11 +848,11 @@ ggplot(economics, aes(x = date, y = uempmed)) +
 
 ###
 
-Look how cleanly **ggnewscale** separates two distinct analytical roles for color: a continuous colorbar tracking `psavert` along the `574`-month curve and a discrete callout legend identifying the two historic cycle peaks!
+**ggnewscale** gives color two jobs on one plot: a colorbar for savings along the line, and a legend naming the two peaks.
 
 ### Exercise 9
 
-Polish that dual-legend `economics` unemployment-duration graphic for publication: add subtle grey recession windows (`1981-07-01`–`1982-11-01` and `2007-12-01`–`2009-06-01`), draw the `uempmed` curve (`linewidth = 1.05`) colored by `psavert` (`scale_color_viridis_c(option = "viridis", end = 0.9, labels = label_percent(scale = 1))`) with a compact horizontal colorbar, call `new_scale_color()`, mark both cycle peaks (`1983-05-01` `12.3` wks and `2010-06-01` `25.2` wks) with vertical dashed drop lines and enlarged outlined circles (`override.aes = list(size = 4)`), apply `theme_minimal()` with top legends, and add a Title-Case title, takeaway subtitle, readable axis/legend titles, and a source caption. Render.
+Improve the plot. Shade the recessions of 1981 to 1982 and 2007 to 2009, show savings as percentages, drop dashed lines from the peaks, and put the legends on top. Add a title, axis labels, a subtitle that states the main finding, and a caption. Give it a minimal theme. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -852,7 +860,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: merging-and-splitting-legends-override-aes-and-custom-key-glyphs-9
 #| echo: false
 learnr2::question(
-  "Polish that dual-legend economics graphic for publication: shade the 1981-1982 and 2007-2009 recession bands, color the uempmed trajectory by psavert (%) on a horizontal viridis colorbar, call new_scale_color() to style vertical drop lines and peak markers for May 1983 (12.3 wks) and June 2010 (25.2 wks), place legends at the top in theme_minimal(), and add a Title-Case title, takeaway subtitle, axis/legend labels, and source caption. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Improve the plot. Shade the recessions of 1981 to 1982 and 2007 to 2009, show savings as percentages, drop dashed lines from the peaks, and put the legends on top. Add a title, axis labels, a subtitle that states the main finding, and a caption. Give it a minimal theme. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -937,17 +945,17 @@ ggplot(economics, aes(x = date, y = uempmed)) +
 
 ###
 
-Setting `order = 1` on `guide_colourbar()` and `order = 2` on `guide_legend()` locks the left-to-right sequence of multiple top guides deterministically!
+Setting `order` in each guide fixes which legend comes first. Here the savings colorbar comes first and the peaks legend second.
 
 ### Exercise 10
 
-Look at your finished dual-legend `economics` graphic in `analysis.html`. Describe what this graphic shows.
+Describe what this graphic shows.
 
 ```{r}
 #| label: merging-and-splitting-legends-override-aes-and-custom-key-glyphs-10
 #| echo: false
 learnr2::question(
-  "Look at your finished dual-legend economics graphic in analysis.html. Describe what this graphic shows.",
+  "Describe what this graphic shows.",
   type = "reflection",
   allow_audio = TRUE,
   allow_text = FALSE,
@@ -958,17 +966,17 @@ learnr2::question(
 
 ###
 
-This macroeconomic time-series graphic tracks monthly US median unemployment duration from `1967` to `2015`, coloring the curve continuously by personal savings rate (`2.2%` to `17.3%`) alongside shaded `1981`–`1982` and `2007`–`2009` recession windows and a second discrete legend marking post-recession peaks. In both downturns, peak unemployment duration arrived roughly half a year to a year *after* the official recession ended, jumping from `12.3` weeks in `May 1983` (when household savings exceeded `9.9%`) to `25.2` weeks in `June 2010` after the `2000s` low-savings credit boom.
+The line shows the median length of unemployment from 1967 to 2015, colored by the savings rate, with two recessions shaded. Both peaks came after their recessions ended, and the 25.2-week peak in 2010 was about twice the 12.3-week peak in 1983.
 
 ###
 
-Used judiciously, `oob_squish`, `override.aes`, `key_glyph`, and `new_scale_color()` solve almost every scale and legend edge case you will ever encounter in **ggplot2**.
+The two legends answer different questions. The colorbar reads values along the line, and the discrete legend names the marked points.
 
 ## Summary
 
-This tutorial covered [Chapter 14: Scales and guides](https://ggplot2-book.org/scales-guides.html) from [*ggplot2: Elegant Graphics for Data Analysis*](https://ggplot2-book.org/) by Hadley Wickham, Danielle Navarro, and Thomas Lin Pedersen. You learned how scales and inverse guides (`name`, `breaks`, `labels`) link data space to visual marks, how **scales** out-of-bounds handlers (`oob_censor()`, `oob_squish()`, `oob_keep()`) and non-position transformations prevent censored `NA` artifacts and highlight subtle density or rank structure, and how legend merging, `override.aes`, `key_glyph`, and **ggnewscale** tailor complex multi-layer legends.
+This tutorial covered [Chapter 14: Scales and guides](https://ggplot2-book.org/scales-guides.html) from [*ggplot2: Elegant Graphics for Data Analysis*](https://ggplot2-book.org/) by Hadley Wickham, Danielle Navarro, and Thomas Lin Pedersen. You learned how a scale maps data to an aesthetic, how its guide maps it back, how **scales** handles values outside a scale's limits, and how to control legends, partly with **ggnewscale**.
 
-For complete documentation on out-of-bounds handlers, label formatters, and custom scales, consult the [**scales** package reference](https://scales.r-lib.org/reference/index.html), the [**ggplot2** guides reference](https://ggplot2.tidyverse.org/reference/index.html#guides-axes-and-legends), and Elio Campitelli's [**ggnewscale** documentation](https://eliocamp.github.io/ggnewscale/).
+For more, see the [**scales** reference](https://scales.r-lib.org/reference/index.html), the [**ggplot2** guides reference](https://ggplot2.tidyverse.org/reference/index.html#guides-axes-and-legends), and the [**ggnewscale** documentation](https://eliocamp.github.io/ggnewscale/).
 
 ### Exercise 1
 
@@ -992,7 +1000,7 @@ Your answer should look like `https://github.com/your-github-username/scales-and
 
 ###
 
-Your finished Quarto page pairs a `40`-cell `oob_squish` diamond price heatmap with a dual-color-scale US unemployment and personal-savings graphic.
+Both finished plots stretch a scale with care: the heatmap squishes its top prices, and the time series gives color two scales.
 
 ### Exercise 2
 
@@ -1020,7 +1028,7 @@ Your answer should look like `https://your-github-username.github.io/scales-and-
 
 ###
 
-The next tutorial, "Coordinate Systems," explores Cartesian zooming, conditional axis flipping, fixed aspect ratios, segment munching, `coord_trans()` back-transformation, polar coordinates, and map projections.
+A coordinate system decides how the x and y scales become positions on the page. Cartesian coordinates are the default.
 
 ## Your Answers
 

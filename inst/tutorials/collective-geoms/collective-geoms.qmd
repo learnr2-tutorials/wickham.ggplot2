@@ -31,7 +31,7 @@ learnr2::student_info()
 
 ## Introduction
 
-This tutorial covers [Chapter 4: Collective geoms](https://ggplot2-book.org/collective-geoms.html) from [*ggplot2: Elegant Graphics for Data Analysis*](https://ggplot2-book.org/) by Hadley Wickham, Danielle Navarro, and Thomas Lin Pedersen. You will learn how **[ggplot2](https://ggplot2.tidyverse.org/)** connects multiple rows into collective geometric shapes through explicit grouping, per-layer overrides, discrete-axis trajectories, multi-variable interactions, and aesthetic matching across longitudinal growth data and US baby names. Open this tutorial in Chrome or Edge so its voice questions work.
+This tutorial covers [Chapter 4: Collective geoms](https://ggplot2-book.org/collective-geoms.html) from [*ggplot2: Elegant Graphics for Data Analysis*](https://ggplot2-book.org/) by Hadley Wickham, Danielle Navarro, and Thomas Lin Pedersen. You will learn how **[ggplot2](https://ggplot2.tidyverse.org/)** decides which rows to join into one line, box, or bar, using growth data for schoolboys and US baby names. Open this tutorial in Chrome or Edge, so that its voice questions work.
 
 ### Exercise 1
 
@@ -69,7 +69,7 @@ analysis_files
 
 ###
 
-Individual geoms draw one graphical mark per row of data, such as a scatterplot point. Collective geoms combine multiple rows into a single geometric object—such as a connected line, a boxplot, or a polygon—using the `group` aesthetic to decide which rows belong together.
+An individual geom, such as a point, draws one mark for each row. A collective geom, such as a line, a boxplot, or a polygon, draws one shape from many rows, and the `group` aesthetic decides which rows belong together.
 
 ### Exercise 2
 
@@ -99,15 +99,15 @@ library(scales)
 
 ###
 
-Loading **tidyverse** attaches **ggplot2** and **[dplyr](https://dplyr.tidyverse.org/)**, while **nlme** supplies longitudinal Oxford growth records and **babynames** provides US Social Security birth counts from `1880` through `2017`.
+**nlme** supplies `Oxboys`, a set of growth records for boys in Oxford. **babynames** holds counts of US births by name and sex from 1880 through 2017.
 
 ## Longitudinal trajectories and layer grouping
 
-By default, **ggplot2** defines groups from the combination of every discrete variable mapped in a plot. When both axes are continuous—or when individual trajectories and population summaries share the same canvas—you must control grouping explicitly on the right layers, as `Oxboys` demonstrates.
+By default, **ggplot2** forms groups from the discrete variables in a plot. When both axes are continuous, as in `Oxboys`, you must set the groups yourself, on the right layers.
 
 ### Exercise 1
 
-Start a new chunk in `analysis.qmd` that loads `Oxboys` from **nlme** and converts it to a tibble so you can inspect its columns and row count. Render.
+Start a new chunk that loads `Oxboys` from **nlme** and prints it as a tibble. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -115,7 +115,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: longitudinal-trajectories-and-layer-grouping-1
 #| echo: false
 learnr2::question(
-  "Start a new chunk in analysis.qmd that loads Oxboys from nlme and converts it to a tibble so you can inspect its columns and row count. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Start a new chunk that loads Oxboys from nlme and prints it as a tibble. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -132,11 +132,11 @@ as_tibble(Oxboys)
 
 ###
 
-`Oxboys` records `234` height measurements (`height`, in centimeters) across `26` schoolboys in Oxford (`Subject`) measured on `9` visits (`Occasion`) over roughly two years of standardized `age` (`-1.00` to `1.01` years around the sample midpoint). R encodes both `Subject` and `Occasion` as ordered factor columns.
+`Oxboys` holds 234 height measurements, in centimeters, of 26 boys (`Subject`), each measured on 9 occasions (`Occasion`). `age` is centered, so it runs from about -1 to 1.
 
 ### Exercise 2
 
-Summarize `Oxboys` across the nine visits (`Occasion`) by replacing the code in that chunk to compute `boys` (count of rows), `mean_age`, `mean_height`, `min_height`, and `max_height`, ordered by `Occasion`. Render.
+Replace the code to summarize `Oxboys` for each `Occasion`: the number of rows, the mean `age`, and the mean, smallest, and largest `height`. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -144,7 +144,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: longitudinal-trajectories-and-layer-grouping-2
 #| echo: false
 learnr2::question(
-  "Summarize Oxboys across the nine visits (Occasion) by replacing the code in that chunk to compute boys (count of rows), mean_age, mean_height, min_height, and max_height, ordered by Occasion. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code to summarize Oxboys for each Occasion: the number of rows, the mean age, and the mean, smallest, and largest height. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -169,11 +169,11 @@ as_tibble(Oxboys) |>
 
 ###
 
-Every single visit retains all `26` boys with zero missing observations, and mean height climbs `13.2` cm from `143.1` cm at Visit `1` (`mean_age = -1.00`) to `156.3` cm at Visit `9` (`mean_age = 1.00`). Meanwhile the gap between the shortest and tallest boy widens from `30.7` cm (`126.2` to `156.9` cm) to `40.6` cm (`134.2` to `174.8` cm).
+All 26 boys appear at every visit, and mean height climbs from 143.1 cm at the first visit to 156.3 cm at the ninth.
 
 ### Exercise 3
 
-See what goes wrong when you draw longitudinal lines without specifying which rows belong to the same person. Replace the code in that chunk to plot `height` on the y-axis against `age` on the x-axis with both points and a line layer, omitting any `group` mapping. Render.
+Replace the code with a plot of `height` against `age` that shows both points and lines, without any grouping. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -181,7 +181,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: longitudinal-trajectories-and-layer-grouping-3
 #| echo: false
 learnr2::question(
-  "See what goes wrong when you draw longitudinal lines without specifying which rows belong to the same person. Replace the code in that chunk to plot height on the y-axis against age on the x-axis with both points and a line layer, omitting any group mapping. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Replace the code with a plot of height against age that shows both points and lines, without any grouping. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -202,11 +202,11 @@ ggplot(Oxboys, aes(x = age, y = height)) +
 
 ###
 
-Because neither `age` nor `height` is discrete, **ggplot2** assigns all `234` rows to one giant group and connects points in order of `age` across different boys, producing vertical sawtooth spikes at every visit. Whenever a longitudinal line chart zigzags vertically like teeth on a saw, a missing or incomplete `group` aesthetic is the culprit.
+Neither `age` nor `height` is discrete, so **ggplot2** puts all 234 rows into one group and joins them in order of `age`, jumping from boy to boy. A line chart that zigzags up and down like this usually lacks a `group` mapping.
 
 ### Exercise 4
 
-Fix the sawtooth by separating trajectories by boy without cluttering the plot with a `26`-color legend. Replace the code in that chunk so `group` maps to `Subject` while keeping points and lines styled identically across boys. Render.
+Replace the code so that each boy gets his own line, with every line in the same color. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -214,7 +214,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: longitudinal-trajectories-and-layer-grouping-4
 #| echo: false
 learnr2::question(
-  "Fix the sawtooth by separating trajectories by boy without cluttering the plot with a 26-color legend. Replace the code in that chunk so group maps to Subject while keeping points and lines styled identically across boys. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Replace the code so that each boy gets his own line, with every line in the same color. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -235,11 +235,11 @@ ggplot(Oxboys, aes(x = age, y = height, group = Subject)) +
 
 ###
 
-Mapping `group = Subject` produces a clean longitudinal spaghetti plot where each of the `26` boys traces his own monotone upward growth path without needing `26` indistinguishable colors. You can immediately see strong rank persistence alongside faster growth slopes among taller boys entering their adolescent spurt.
+Mapping `group` to `Subject` gives each of the 26 boys his own growth path, with no need for 26 colors. Boys who start tall mostly stay tall.
 
 ### Exercise 5
 
-Test what happens when you add a linear trend line (`se = FALSE`) while `group = Subject` sits inside the global plot mapping. Replace the code in that chunk to draw the `Subject`-grouped lines plus a linear regression smoother (`se = FALSE`), keeping `group = Subject` global. Render.
+Keeping one line per boy for the whole plot, add a straight-line trend without its confidence band. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -247,7 +247,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: longitudinal-trajectories-and-layer-grouping-5
 #| echo: false
 learnr2::question(
-  "Test what happens when you add a linear trend line (se = FALSE) while group = Subject sits inside the global plot mapping. Replace the code in that chunk to draw the Subject-grouped lines plus a linear regression smoother (se = FALSE), keeping group = Subject global. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Keeping one line per boy for the whole plot, add a straight-line trend without its confidence band. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -268,11 +268,11 @@ ggplot(Oxboys, aes(x = age, y = height, group = Subject)) +
 
 ###
 
-Grouping governs statistical transformations as well as geometric connections: every layer that inherits `group = Subject` runs its model once per group, fitting `26` separate blue regression lines instead of one cohort summary!
+Grouping affects statistics as well as lines. Every layer that inherits `group = Subject` fits its model once per boy, so the plot shows 26 trend lines instead of one.
 
 ### Exercise 6
 
-Move `group = Subject` out of the global mapping and into the line layer only (`alpha = 0.5`), leaving the linear smoother (`linewidth = 1.3`, `se = FALSE`) ungrouped so it fits a single population trend across all `234` measurements. Render.
+Change the code so that the grouping by boy applies only to the lines, and the trend line fits all 234 measurements at once. Make the boys' lines lighter and the trend line thicker. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -280,7 +280,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: longitudinal-trajectories-and-layer-grouping-6
 #| echo: false
 learnr2::question(
-  "Move group = Subject out of the global mapping and into the line layer only (alpha = 0.5), leaving the linear smoother (linewidth = 1.3, se = FALSE) ungrouped so it fits a single population trend across all 234 measurements. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Change the code so that the grouping by boy applies only to the lines, and the trend line fits all 234 measurements at once. Make the boys' lines lighter and the trend line thicker. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -301,17 +301,17 @@ ggplot(Oxboys, aes(x = age, y = height)) +
 
 ###
 
-Now the line layer partitions observations into `26` individual trajectories while the smoother sees no discrete or `group` variable and estimates one cohort slope of `6.5` cm per year around a midpoint intercept of `149.4` cm.
+Now the line layer draws 26 paths, while the trend layer has no groups and fits one line through all the data.
 
 ### Exercise 7
 
-In your own words, explain why omitting `group = Subject` produced a vertical sawtooth and why keeping `group = Subject` inside the global plot call drew `26` regression lines instead of one population trend.
+In your own words, what does the `group` aesthetic do?
 
 ```{r}
 #| label: longitudinal-trajectories-and-layer-grouping-7
 #| echo: false
 learnr2::question(
-  "In your own words, explain why omitting group = Subject produced a vertical sawtooth and why keeping group = Subject inside the global plot call drew 26 regression lines instead of one population trend.",
+  "In your own words, what does the group aesthetic do?",
   type = "reflection",
   allow_audio = TRUE,
   allow_text = FALSE,
@@ -322,15 +322,15 @@ learnr2::question(
 
 ###
 
-Without a discrete variable or an explicit `group` mapping, all `234` rows fall into one group and connect in x-axis order across different boys of very different heights, creating vertical zigzags at each visit. Keeping `group = Subject` global passes `26` groups to every layer—including the smoother, which estimates one regression per group—whereas moving `group = Subject` into the line layer scopes individual grouping to the trajectories alone.
+It tells **ggplot2** which rows belong together in one shape, such as one line per boy. A layer that inherits the grouping, like a trend line, also fits one model per group.
 
 ###
 
-Let's quantify how much individual two-year growth varied around that `6.5` cm/year population slope.
+Grouping is set per layer. Putting `group` in one layer, rather than in the whole plot, keeps the other layers ungrouped.
 
 ### Exercise 8
 
-Replace the code in that chunk to sort `Oxboys` by `Subject` and `Occasion`, summarize each boy's starting height (`start_cm`), ending height (`end_cm`), and two-year growth (`gain_cm = end_cm - start_cm`), and sort from largest to smallest `gain_cm`. Render.
+Replace the code to show each boy's first height, last height, and gain in height, sorted from the largest gain to the smallest. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -338,7 +338,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: longitudinal-trajectories-and-layer-grouping-8
 #| echo: false
 learnr2::question(
-  "Replace the code in that chunk to sort Oxboys by Subject and Occasion, summarize each boy's starting height (start_cm), ending height (end_cm), and two-year growth (gain_cm = end_cm - start_cm), and sort from largest to smallest gain_cm. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code to show each boy's first height, last height, and gain in height, sorted from the largest gain to the smallest. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -362,11 +362,11 @@ as_tibble(Oxboys) |>
 
 ###
 
-Two-year height gain spans more than a two-fold range across the `26` boys: `Subject` `4` grew `19.1` cm (`155.7` to `174.8` cm) and `Subject` `19` grew `17.5` cm (`156.9` to `174.4` cm), whereas `Subject` `10`—the shortest boy in the cohort—grew `8.0` cm (`126.2` to `134.2` cm).
+Gains range from 8.0 cm for the boy who grew least to 19.1 cm for the boy who grew most, more than a two-fold difference.
 
 ### Exercise 9
 
-Now flip the problem: what happens when the x-axis *is* discrete (`Occasion`)? Replace the code in that chunk to draw boxplots of `height` across `Occasion` and overlay a semi-transparent blue line layer (`color = "steelblue"`, `alpha = 0.5`) *without* overriding `group`. Render.
+Replace the code with boxplots of `height` for each `Occasion`, with a semi-transparent steel-blue line layer on top and no grouping set. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -374,7 +374,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: longitudinal-trajectories-and-layer-grouping-9
 #| echo: false
 learnr2::question(
-  "Now flip the problem: what happens when the x-axis is discrete (Occasion)? Replace the code in that chunk to draw boxplots of height across Occasion and overlay a semi-transparent blue line layer (color = \"steelblue\", alpha = 0.5) without overriding group. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Replace the code with boxplots of height for each Occasion, with a semi-transparent steel-blue line layer on top and no grouping set. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -395,11 +395,11 @@ ggplot(Oxboys, aes(x = Occasion, y = height)) +
 
 ###
 
-Because `Occasion` is an ordered factor, **ggplot2** automatically sets `group = Occasion` for every layer! That default partitions the nine boxplots properly, but traps the line layer into drawing vertical strokes *within* each visit instead of connecting each boy *across* visits.
+Because `Occasion` is a discrete variable, **ggplot2** groups every layer by it. That splits the boxplots correctly, but the lines now run up and down within each visit instead of across visits.
 
 ### Exercise 10
 
-Override the discrete default grouping inside the line layer so `group` maps to `Subject` (`color = "steelblue"`, `alpha = 0.5`), keeping `Occasion` on the x-axis and suppressing duplicate outlier points on the boxplots (`outlier.shape = NA`). Render.
+Change the code so that the lines follow each boy across visits, and hide the outlier points on the boxplots. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -407,7 +407,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: longitudinal-trajectories-and-layer-grouping-10
 #| echo: false
 learnr2::question(
-  "Override the discrete default grouping inside the line layer so group maps to Subject (color = \"steelblue\", alpha = 0.5), keeping Occasion on the x-axis and suppressing duplicate outlier points on the boxplots (outlier.shape = NA). Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Change the code so that the lines follow each boy across visits, and hide the outlier points on the boxplots. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -428,11 +428,11 @@ ggplot(Oxboys, aes(x = Occasion, y = height)) +
 
 ###
 
-Overriding `group = Subject` inside the line layer weaves all `26` individual trajectories across the nine cross-sectional distribution boxes. Notice the reverse trick works too: when drawing boxplots across a *numeric* x-axis such as cylinder count `cyl` in `mpg`, setting `group = cyl` (or binning continuous engine size) splits one wide boxplot into separate boxes without converting x to a factor.
+Setting `group = Subject` in the line layer alone lets the boys' paths cross the nine boxes. The reverse trick also works: setting `group` on a numeric x-axis splits one wide boxplot into several.
 
 ### Exercise 11
 
-Polish this combined longitudinal-and-cross-sectional `Oxboys` chart into a finished graphic. Draw narrower light-grey boxplots (`width = 0.45`, `outlier.shape = NA`) across `Occasion`, overlay `26` semi-transparent blue `Subject` trajectories (`alpha = 0.45`) AND a single red linear trend line across visits by overriding the smoother's group to a constant (`group = 1`, `se = FALSE`), apply `theme_minimal()`, and add a Title-Case title, a takeaway subtitle noting the `13.2` cm average gain (`8.0` to `19.1` cm range) from `143.1` to `156.3` cm, readable axis labels with units, and a source caption. Render.
+Finish the plot. Make the boxplots narrower and light grey, and add one red straight-line trend across all visits. Add a title, a subtitle stating the takeaway, axis labels with units, a caption, and `theme_minimal()`. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -440,7 +440,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: longitudinal-trajectories-and-layer-grouping-11
 #| echo: false
 learnr2::question(
-  "Polish this combined longitudinal-and-cross-sectional Oxboys chart into a finished graphic. Draw narrower light-grey boxplots (width = 0.45, outlier.shape = NA) across Occasion, overlay 26 semi-transparent blue Subject trajectories (alpha = 0.45) AND a single red linear trend line across visits by overriding the smoother's group to a constant (group = 1, se = FALSE), apply theme_minimal(), and add a Title-Case title, a takeaway subtitle noting the 13.2 cm average gain (8.0 to 19.1 cm range) from 143.1 to 156.3 cm, readable axis labels with units, and a source caption. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Finish the plot. Make the boxplots narrower and light grey, and add one red straight-line trend across all visits. Add a title, a subtitle stating the takeaway, axis labels with units, a caption, and theme_minimal(). Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -477,17 +477,17 @@ ggplot(Oxboys, aes(x = Occasion, y = height)) +
 
 ###
 
-Three distinct grouping levels coexist cleanly on one graphic: `group = Occasion` (automatic) summarizes each visit's quartiles, `group = Subject` tracks all `26` individual growth paths, and `group = 1` connects all nine visits into a single linear cohort trend. Any constant value (`group = 1` or `group = 2`) produces the exact same single-group summary because every row receives the same constant identifier.
+This plot uses three levels of grouping: one group per visit for the boxes, one per boy for the lines, and a single group for the trend. Setting `group` to a constant, such as 1, puts every row in the same group.
 
 ### Exercise 12
 
-Look at your finished Oxford growth graphic in `analysis.html`. Describe what this graphic shows.
+Describe what this graphic shows.
 
 ```{r}
 #| label: longitudinal-trajectories-and-layer-grouping-12
 #| echo: false
 learnr2::question(
-  "Look at your finished Oxford growth graphic in analysis.html. Describe what this graphic shows.",
+  "Describe what this graphic shows.",
   type = "reflection",
   allow_audio = TRUE,
   allow_text = FALSE,
@@ -498,11 +498,11 @@ learnr2::question(
 
 ###
 
-This graphic combines nine cross-sectional boxplots of height in centimeters across Visits `1` through `9` with `26` blue longitudinal trajectories—one per Oxford boy—and a single red linear cohort trend line. Mean height increases by `13.2` cm from `143.1` cm at Visit `1` to `156.3` cm at Visit `9`, while individual trajectories show strong rank stability and two-year gains ranging from `8.0` cm to `19.1` cm.
+The plot shows the heights of 26 boys at nine visits, as boxplots, with one blue line per boy and a red trend line. Mean height rose from 143.1 cm to 156.3 cm, and individual gains ranged from 8.0 cm to 19.1 cm.
 
 ###
 
-Having mastered single-variable and constant-group overrides on `Oxboys`, let's commit our progress before tackling multi-variable grouping and aesthetic matching.
+A boxplot summarizes each visit, while the lines show how each boy moved between visits. Together they show both the spread and the individual paths.
 
 ### Exercise 13
 
@@ -534,15 +534,15 @@ collective-geoms $ git log --oneline -3
 
 ###
 
-Next we investigate what happens when a time series hides multiple subgroups per year—and how collective geoms reconcile conflicting aesthetics across observations.
+Hidden subgroups cause the same zigzag as a missing `group`. If a table has two rows for each year, one line through them jumps between the two.
 
 ## Multi-variable grouping and aesthetic matching
 
-Real administrative tables frequently record multiple subgroups at every time point, such as female and male birth counts for the same baby name in the same year. This section diagnoses hidden grouping bugs in US Social Security `babynames` and demonstrates how **ggplot2** matches observation-level aesthetics onto lines, bars, and polygons.
+Many tables hold several subgroups for each time point, such as girls and boys given the same name in the same year. This section finds a hidden grouping problem in `babynames` and shows how aesthetics are matched to whole lines and bars.
 
 ### Exercise 1
 
-Start a new chunk at the bottom of `analysis.qmd` that prints `babynames`. Render.
+Start a new chunk that prints `babynames`. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -550,7 +550,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: multi-variable-grouping-and-aesthetic-matching-1
 #| echo: false
 learnr2::question(
-  "Start a new chunk at the bottom of analysis.qmd that prints babynames. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Start a new chunk that prints babynames. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -566,11 +566,11 @@ babynames
 
 ###
 
-`babynames` contains `1,924,665` annual name-by-sex rows from `1880` through `2017` published by the US Social Security Administration (`year`, `sex`, `name`, birth count `n`, and within-sex annual share `prop`). For privacy, the dataset excludes any name-by-sex combination with fewer than `5` US births in a given calendar year.
+`babynames` has 1,924,665 rows, one for each name, sex, and year from 1880 through 2017. To protect privacy, it leaves out any name given to fewer than 5 babies of one sex in a year.
 
 ### Exercise 2
 
-Inspect the historical footprint of the name `"Hadley"` across sexes. Replace the code in that second chunk to filter `babynames` to `name == "Hadley"` and summarize `years` (row count), `first_year`, `last_year`, `peak_n`, and `total_n` grouped by `sex`. Render.
+Replace the code to summarize the name "Hadley" for each `sex`: the number of years it appears, its first and last year, its largest yearly count, and its total. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -578,7 +578,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: multi-variable-grouping-and-aesthetic-matching-2
 #| echo: false
 learnr2::question(
-  "Inspect the historical footprint of the name \"Hadley\" across sexes. Replace the code in that second chunk to filter babynames to name == \"Hadley\" and summarize years (row count), first_year, last_year, peak_n, and total_n grouped by sex. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code to summarize the name \"Hadley\" for each sex: the number of years it appears, its first and last year, its largest yearly count, and its total. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -603,11 +603,11 @@ babynames |>
 
 ###
 
-`"Hadley"` appears in *both* `sex` categories: male `"Hadley"` spans `109` years (`1906`–`2017`) but never exceeded `52` annual births (`1,883` total), whereas female `"Hadley"` entered the data in `1964` (`54` years) and surged to a peak of `3,011` births (`26,708` total)!
+"Hadley" appears for both sexes. As a boy's name it never passed 52 births a year, but as a girl's name it reached 3,011.
 
 ### Exercise 3
 
-See the classic `"Hadley"` time-series bug firsthand. Replace the code in that second chunk to filter `babynames` to `name == "Hadley"` and draw a line chart of annual births (`n`) against `year` without mapping `sex` or `group`. Render.
+Replace the code with a line chart of yearly births, `n`, for "Hadley" against `year`, without using `sex`. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -615,7 +615,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: multi-variable-grouping-and-aesthetic-matching-3
 #| echo: false
 learnr2::question(
-  "See the classic \"Hadley\" time-series bug firsthand. Replace the code in that second chunk to filter babynames to name == \"Hadley\" and draw a line chart of annual births (n) against year without mapping sex or group. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Replace the code with a line chart of yearly births, n, for \"Hadley\" against year, without using sex. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -637,11 +637,11 @@ babynames |>
 
 ###
 
-Before `1964`, only male rows exist so the line looks calm, then across `52` dual-sex years from `1965` to `2017` a single ungrouped line plunges vertically from thousands of girls down to a few dozen boys at each year!
+In the years with both girls and boys named Hadley, there are two rows per year. One line joins them, so it jumps between thousands of girls and a few dozen boys.
 
 ### Exercise 4
 
-Fix the `"Hadley"` sawtooth by mapping `sex` to line `color` (`linewidth = 0.9`). Render.
+Change the plot so that girls and boys get separate lines in different colors. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -649,7 +649,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: multi-variable-grouping-and-aesthetic-matching-4
 #| echo: false
 learnr2::question(
-  "Fix the \"Hadley\" sawtooth by mapping sex to line color (linewidth = 0.9). Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Change the plot so that girls and boys get separate lines in different colors. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -671,11 +671,11 @@ babynames |>
 
 ###
 
-Mapping discrete `sex` to `color` automatically adds `sex` to **ggplot2**'s default grouping, cleanly separating the late-`1990s` female boom (`3,011` peak in `2014`) from the flat male baseline (`52` peak in `2004`).
+Mapping the discrete variable `sex` to color also adds it to the grouping, which splits the one line into two.
 
 ### Exercise 5
 
-Expand the comparison to three well-known gender-crossover names—`"Hadley"`, `"Quinn"`, and `"Riley"`—from `1950` through `2017`. Replace the code in that second chunk to filter to those three names with `year >= 1950` and summarize `years_present`, `peak_n`, `peak_year`, and `total_births` by `name` and `sex`, sorted by `name` and `sex`. Render.
+Replace the code to summarize "Hadley", "Quinn", and "Riley" from 1950 on, for each name and sex: the number of years present, the largest yearly count and its year, and the total births. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -683,7 +683,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: multi-variable-grouping-and-aesthetic-matching-5
 #| echo: false
 learnr2::question(
-  "Expand the comparison to three well-known gender-crossover names—\"Hadley\", \"Quinn\", and \"Riley\"—from 1950 through 2017. Replace the code in that second chunk to filter to those three names with year >= 1950 and summarize years_present, peak_n, peak_year, and total_births by name and sex, sorted by name and sex. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code to summarize \"Hadley\", \"Quinn\", and \"Riley\" from 1950 on, for each name and sex: the number of years present, the largest yearly count and its year, and the total births. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -708,11 +708,11 @@ babynames |>
 
 ###
 
-All three names crossed from predominantly male in `1950` to predominantly female by the `2010s`: female `"Riley"` peaked at `7,131` births in `2016` vs `4,392` male `"Riley"` births in `2006`, while female `"Quinn"` reached `3,644` in `2016` vs `1,339` male `"Quinn"` births in `2009`.
+For all three names, the largest yearly count for girls is higher than for boys. Female Rileys peaked at 7,131 in 2016, against 4,392 male Rileys in 2006.
 
 ### Exercise 6
 
-When multiple discrete variables jointly define each trajectory, combining them explicitly prevents accidental merging across aesthetics. Replace the code in that second chunk to plot `n` against `year` (`1950`–`2017`) for `"Hadley"`, `"Quinn"`, and `"Riley"` on one chart, mapping `color` to `name`, `linetype` to `sex`, and `group` to the interaction of `name` and `sex` (`linewidth = 0.8`). Render.
+Replace the code with one line chart of yearly births for the three names since 1950, colored by `name`, with a different line type for each `sex`, and one line for each combination of name and sex. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -720,7 +720,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: multi-variable-grouping-and-aesthetic-matching-6
 #| echo: false
 learnr2::question(
-  "When multiple discrete variables jointly define each trajectory, combining them explicitly prevents accidental merging across aesthetics. Replace the code in that second chunk to plot n against year (1950-2017) for \"Hadley\", \"Quinn\", and \"Riley\" on one chart, mapping color to name, linetype to sex, and group to the interaction of name and sex (linewidth = 0.8). Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Replace the code with one line chart of yearly births for the three names since 1950, colored by name, with a different line type for each sex, and one line for each combination of name and sex. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -748,11 +748,11 @@ babynames |>
 
 ###
 
-Explicitly grouping by the interaction of two columns (`name` and `sex`, just like `school_id` and `student_id` in nested education studies) guarantees one trajectory per subgroup even if you later drop `linetype = sex` so all six curves share solid lines.
+Grouping by the combination of two variables, here `name` and `sex`, gives one line per subgroup. It still works if you later drop the line types.
 
 ### Exercise 7
 
-What happens when observations *inside* a single collective geom carry different values of a continuous aesthetic? Test this aesthetic-matching rule on `mpg` by replacing the code in that second chunk with a bar chart of vehicle `class` that maps bar `fill` to continuous highway mileage (`hwy`) *without* overriding `group`. Render and inspect both the plot and the warning message.
+Replace the code with a bar chart of `class` in `mpg`, with the bars filled by `hwy` and no grouping set. Render, and look at both the plot and the warning.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -760,7 +760,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: multi-variable-grouping-and-aesthetic-matching-7
 #| echo: false
 learnr2::question(
-  "What happens when observations inside a single collective geom carry different values of a continuous aesthetic? Test this aesthetic-matching rule on mpg by replacing the code in that second chunk with a bar chart of vehicle class that maps bar fill to continuous highway mileage (hwy) without overriding group. Render and inspect both the plot and the warning message. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Replace the code with a bar chart of class in mpg, with the bars filled by hwy and no grouping set. Render, and look at both the plot and the warning. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -780,11 +780,11 @@ ggplot(mpg, aes(x = class, fill = hwy)) +
 
 ###
 
-Because continuous `hwy` does not enter the default `group` aesthetic, each `class` forms a single bar spanning many different mileage values, and since one polygon cannot hold multiple fill colors at once, **ggplot2** drops `fill = hwy` with a warning and paints solid grey bars!
+`hwy` is continuous, so it does not split the groups, and each bar holds cars with many different mileages. One bar cannot have many fills at once, so **ggplot2** drops the fill, warns, and draws plain grey bars.
 
 ### Exercise 8
 
-Split each `class` bar into stacked mileage slices by adding `group = hwy` alongside `fill = hwy` on that `mpg` bar chart, with thin white bar borders (`color = "white"`, `linewidth = 0.15`) so every stacked sub-bar is visible. Render.
+Change the plot so that each bar is split into stacked slices, one for each value of `hwy`, filled by `hwy`, with thin white borders. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -792,7 +792,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: multi-variable-grouping-and-aesthetic-matching-8
 #| echo: false
 learnr2::question(
-  "Split each class bar into stacked mileage slices by adding group = hwy alongside fill = hwy on that mpg bar chart, with thin white bar borders (color = \"white\", linewidth = 0.15) so every stacked sub-bar is visible. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Change the plot so that each bar is split into stacked slices, one for each value of hwy, filled by hwy, with thin white borders. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -812,44 +812,19 @@ ggplot(mpg, aes(x = class, fill = hwy, group = hwy)) +
 
 ###
 
-Adding `group = hwy` partitions the `234` cars into `70` homogeneous class-by-mileage sub-bars whose observations share a single `hwy` value, letting **ggplot2** shade each slice from dark (`12` mpg) to light blue (`44` mpg) while preserving the exact total bar heights (`62` SUVs, `47` compacts). By contrast, lines and paths color each segment between two points using the *first* observation's color (dropping the final point's segment color) and require a constant `linetype` within each group.
+Grouping by `hwy` splits the cars into 70 slices, each with a single mileage, so each slice can take its own fill. The heights of the bars do not change: 62 SUVs and 47 compacts, as before.
 
 ### Exercise 9
 
-In your own words, explain why plotting `"Hadley"` births over time without `sex` drew a jagged sawtooth, and why mapping continuous `hwy` to bar `fill` in `mpg` produced plain grey bars until `group` was mapped to `hwy`.
+Replace the code with a rough line chart of yearly births for "Hadley", "Quinn", and "Riley" since 1950, colored by `sex`, with one panel per name. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
 
 ```{r}
 #| label: multi-variable-grouping-and-aesthetic-matching-9
 #| echo: false
 learnr2::question(
-  "In your own words, explain why plotting \"Hadley\" births over time without sex drew a jagged sawtooth, and why mapping continuous hwy to bar fill in mpg produced plain grey bars until group was mapped to hwy.",
-  type = "reflection",
-  allow_audio = TRUE,
-  allow_text = FALSE,
-  max_seconds = 45,
-  show_text = FALSE
-)
-```
-
-###
-
-Filtering `babynames` to `"Hadley"` leaves two rows per year—one female and one male—so an ungrouped line connects both points inside every calendar year and zigzags vertically between thousands of girls and a few dozen boys. In `mpg`, continuous `hwy` does not split the default `class` grouping, and because a single bar polygon can hold only one fill color when its rows disagree, **ggplot2** drops `fill` and reverts to grey until `group = hwy` splits each bar into uniform mileage slices.
-
-###
-
-Let's bring these grouping principles together in a faceted `babynames` comparison across `"Hadley"`, `"Quinn"`, and `"Riley"`.
-
-### Exercise 10
-
-Return to `babynames` in that second chunk: filter to `"Hadley"`, `"Quinn"`, and `"Riley"` from `1950` through `2017` (`364` rows) and build a rough faceted line chart (`linewidth = 0.85`) of annual births (`n`) against `year` colored by `sex`, with one wrapped panel per `name`. Render.
-
-Take a screenshot of the plot in your rendered page and paste it below.
-
-```{r}
-#| label: multi-variable-grouping-and-aesthetic-matching-10
-#| echo: false
-learnr2::question(
-  "Return to babynames in that second chunk: filter to \"Hadley\", \"Quinn\", and \"Riley\" from 1950 through 2017 (364 rows) and build a rough faceted line chart (linewidth = 0.85) of annual births (n) against year colored by sex, with one wrapped panel per name. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Replace the code with a rough line chart of yearly births for \"Hadley\", \"Quinn\", and \"Riley\" since 1950, colored by sex, with one panel per name. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -860,7 +835,7 @@ learnr2::question(
 ###
 
 ```{r}
-#| label: multi-variable-grouping-and-aesthetic-matching-10-answer
+#| label: multi-variable-grouping-and-aesthetic-matching-9-answer
 #| echo: true
 #| fig-alt: "Three-panel line chart faceted by Hadley, Quinn, and Riley showing annual US births from 1950 to 2017 colored by F and M. Each panel shows female births overtaking male births between the late 1990s and 2010s."
 babynames |>
@@ -872,19 +847,19 @@ babynames |>
 
 ###
 
-Faceting by `name` while coloring by `sex` separates all six trajectories cleanly on a shared vertical scale, making it obvious that `"Riley"` reached more than twice the peak volume of `"Hadley"` or `"Quinn"`.
+With a panel per name and a color per sex, the six lines separate cleanly on a shared scale. "Riley" reached a much higher peak than "Hadley" or "Quinn".
 
-### Exercise 11
+### Exercise 10
 
-Polish the faceted US baby-names chart (`1950`–`2017`) into a publication-ready graphic. Recode `"F"` and `"M"` to `"Female"` and `"Male"`, format the y-axis with comma separators, facet into wrapped panels by `name`, apply `theme_minimal()`, and add a Title-Case title, a takeaway subtitle noting female births overtaking male births in all three names and peaking at `7,131` female Rileys in `2016`, readable axis and legend labels, and a source caption stating `n = 364` observations. Render.
+Finish the plot. Label the sexes Female and Male, and put commas in the y-axis numbers. Add a title, a subtitle stating the takeaway, axis and legend labels, a caption, and `theme_minimal()`. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
 ```{r}
-#| label: multi-variable-grouping-and-aesthetic-matching-11
+#| label: multi-variable-grouping-and-aesthetic-matching-10
 #| echo: false
 learnr2::question(
-  "Polish the faceted US baby-names chart (1950-2017) into a publication-ready graphic. Recode \"F\" and \"M\" to \"Female\" and \"Male\", format the y-axis with comma separators, facet into wrapped panels by name, apply theme_minimal(), and add a Title-Case title, a takeaway subtitle noting female births overtaking male births in all three names and peaking at 7,131 female Rileys in 2016, readable axis and legend labels, and a source caption stating n = 364 observations. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Finish the plot. Label the sexes Female and Male, and put commas in the y-axis numbers. Add a title, a subtitle stating the takeaway, axis and legend labels, a caption, and theme_minimal(). Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -895,7 +870,7 @@ learnr2::question(
 ###
 
 ```{r}
-#| label: multi-variable-grouping-and-aesthetic-matching-11-answer
+#| label: multi-variable-grouping-and-aesthetic-matching-10-answer
 #| echo: true
 #| fig-alt: "Three-panel line chart of annual US births from 1950 to 2017 for Hadley, Quinn, and Riley colored by Female and Male with comma-formatted birth counts up to 7,131. Female trajectories surge far above Male trajectories in every panel—peaking at 3,011 in 2014 for Hadley, overtaking males in 2003 to hit 7,131 in 2016 for Riley, and overtaking males in 2010 to hit 3,644 in 2016 for Quinn."
 babynames |>
@@ -918,17 +893,17 @@ babynames |>
 
 ###
 
-Readable legend labels (`"Female"` / `"Male"`), comma-formatted counts, and small multiples turn a sawtooth data-cleaning trap into an unmistakable demographic story: once each name gained momentum among girls, male registrations plateaued and declined (`4,392` male Rileys in `2006` down to `1,454` in `2017`).
+Once each name took off among girls, the count of boys given it leveled off and fell. Male Rileys peaked in 2006.
 
-### Exercise 12
+### Exercise 11
 
-Look at your finished US baby-names graphic in `analysis.html`. Describe what this graphic shows.
+Describe what this graphic shows.
 
 ```{r}
-#| label: multi-variable-grouping-and-aesthetic-matching-12
+#| label: multi-variable-grouping-and-aesthetic-matching-11
 #| echo: false
 learnr2::question(
-  "Look at your finished US baby-names graphic in analysis.html. Describe what this graphic shows.",
+  "Describe what this graphic shows.",
   type = "reflection",
   allow_audio = TRUE,
   allow_text = FALSE,
@@ -939,17 +914,17 @@ learnr2::question(
 
 ###
 
-This three-panel line chart tracks annual US births from `1950` through `2017` on the vertical axis against birth year on the horizontal axis for `"Hadley"`, `"Quinn"`, and `"Riley"`, colored separately for `"Female"` and `"Male"` babies. Across all three panels, female births surged past male births between the late `1990s` and `2010`—peaking at `3,011` female `"Hadley"` births in `2014`, `3,644` female `"Quinn"` births in `2016`, and `7,131` female `"Riley"` births in `2016`—while male counts subsequently declined.
+The plot shows yearly US births of girls and boys named Hadley, Quinn, and Riley from 1950 to 2017, one panel per name. In all three, girls overtook boys, and female Rileys peaked at 7,131 in 2016.
 
 ###
 
-Recognizing when observations share an x-coordinate across hidden subgroups—and scoping `group` to the exact geometric or statistical layer that needs it—is the key skill behind every collective geom in **ggplot2**.
+Before drawing a line chart, check whether several rows share each x value. If they do, map the variable that separates them, or the lines will zigzag.
 
 ## Summary
 
-This tutorial covered [Chapter 4: Collective geoms](https://ggplot2-book.org/collective-geoms.html) from [*ggplot2: Elegant Graphics for Data Analysis*](https://ggplot2-book.org/) by Hadley Wickham, Danielle Navarro, and Thomas Lin Pedersen. You learned how **ggplot2** connects multiple rows into collective geometric shapes through explicit grouping, per-layer overrides, discrete-axis trajectories, multi-variable interactions, and aesthetic matching across longitudinal growth data and US baby names.
+This tutorial covered [Chapter 4: Collective geoms](https://ggplot2-book.org/collective-geoms.html) from [*ggplot2: Elegant Graphics for Data Analysis*](https://ggplot2-book.org/) by Hadley Wickham, Danielle Navarro, and Thomas Lin Pedersen. You learned how **ggplot2** decides which rows to join into one line, box, or bar, using growth data for schoolboys and US baby names.
 
-For complete reference documentation on how **ggplot2** constructs groups and orders polygons and paths, read the [`aes_group_order` grouping documentation](https://ggplot2.tidyverse.org/reference/aes_group_order.html), and explore historical US birth-registration tabulations at the [Social Security Administration Baby Names portal](https://www.ssa.gov/oact/babynames/).
+For the full rules, read the [`aes_group_order` documentation](https://ggplot2.tidyverse.org/reference/aes_group_order.html), and for more name data, see the [Social Security Administration's baby names page](https://www.ssa.gov/oact/babynames/).
 
 ### Exercise 1
 
@@ -973,7 +948,7 @@ Your answer should look like `https://github.com/your-github-username/collective
 
 ###
 
-Your completed Quarto report pairs a three-level longitudinal growth analysis of `26` Oxford boys (`13.2` cm mean height gain across nine visits) with a `68`-year demographic crossover analysis of US baby names (`"Hadley"`, `"Quinn"`, and `"Riley"`).
+A line, a boxplot, and a bar are all collective geoms. Each draws one shape from many rows, so each depends on how the rows are grouped.
 
 ### Exercise 2
 
@@ -1001,7 +976,7 @@ Your answer should look like `https://your-github-username.github.io/collective-
 
 ###
 
-The next tutorial, "Statistical Summaries," shows how **ggplot2** summarizes uncertainty, counts overplotting in two dimensions, weights observations, and displays contours and binned surfaces.
+When a collective geom looks wrong, check its groups first. A zigzag line or a grey bar usually means the rows are grouped differently from what you meant.
 
 ## Your Answers
 
